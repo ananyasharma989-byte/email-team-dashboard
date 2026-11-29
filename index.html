@@ -366,6 +366,27 @@
   .tl.miss .n{color:#B4372A;font-weight:600}
   .tl.miss .v{color:#B4372A}
   .tl .why{flex-basis:100%;font-size:13.5px;color:#7A3228}
+  .at-slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .at-slots .chip{text-align:center;padding:9px 4px;position:relative}
+  .at-slots .chip.saved::after{content:"";position:absolute;top:7px;right:7px;width:8px;height:8px;border-radius:50%;background:#0F7A58}
+  .at-p{list-style:none;border-top:1px solid var(--line)}
+  .at-p:first-child{border-top:0}
+  .at-t{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;font-size:15.5px;text-align:left;background:transparent}
+  .at-t .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .at-t .v{color:var(--muted);font-weight:600;font-size:13px}
+  .at-box{flex:0 0 22px;height:22px;border-radius:7px;border:1.5px solid #B7B2D3;background:#fff;display:grid;place-items:center}
+  .at-p.on .at-box{background:#0F7A58;border-color:#0F7A58}
+  .at-p.on .at-box::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+  .at-p.off{background:#FFF3F1}
+  .at-p.off .n{color:#B4372A;font-weight:600}
+  .at-x{padding:0 12px 12px 44px}
+  .at-st{display:flex;gap:8px}
+  .at-st button{flex:1;padding:8px 6px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-size:13.5px;font-weight:600}
+  .at-st button[aria-pressed="true"]{border-color:var(--orchid);background:#F0EDFF}
+  .at-note{width:100%;height:42px;margin-top:8px;border-radius:10px;border:1.5px solid #D9D5EE;background:#fff;padding:0 12px;font:inherit;font-size:15px}
+  .at-note:focus{border-color:var(--orchid);outline:none}
+  .at-rem{margin-top:16px}
+  .at-rem input{font-size:16px;font-weight:500}
   .ext-note{margin-top:10px;padding:10px 12px;border-radius:12px;background:#FFF1D1;color:#6B4600;font-size:14.5px;font-weight:500}
   .ext-note[hidden]{display:none}
 </style>
@@ -580,6 +601,28 @@
       <p class="upd-msg" id="teamMsg" role="status" aria-live="polite"></p>
     </section>
 
+    </div>
+
+    <div class="view" data-view="att" hidden>
+    <section class="card admin-card" id="attView" aria-labelledby="hAtt" hidden>
+      <div class="tv-head"><h2 id="hAtt">Shift attendance</h2><button type="button" class="linkbtn" id="attRefresh">Refresh</button></div>
+      <div class="chips" id="attDays" role="group" aria-label="Day"></div>
+      <div class="chips at-slots" id="attSlots" role="group" aria-label="Shift"></div>
+      <div class="tiles" id="attTiles"></div>
+      <div id="attLists"></div>
+      <div id="attBottom" hidden>
+        <label class="f at-rem"><span>Remarks for Emails (optional)</span>
+          <input id="attRemarks" type="text" maxlength="200" autocomplete="off" placeholder="Anything to add to the update"></label>
+        <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="attSave">Save attendance</button></div>
+        <img class="share-img" id="attImg" alt="Attendance update as a picture" hidden>
+        <div class="share-btns"><button type="button" class="btn-share" id="attPhoto" disabled>Share photo</button></div>
+        <div class="share-btns">
+          <button type="button" class="btn-copy" id="attText">Share text</button>
+          <button type="button" class="btn-copy" id="attCopy">Copy text</button>
+        </div>
+      </div>
+      <p class="upd-msg" id="attMsg" role="status" aria-live="polite"></p>
+    </section>
     </div>
 
     <div class="view" data-view="admin" hidden>
@@ -801,6 +844,7 @@ function showHome(me){
   Logins.init(me);
   People.init(me);
   TeamView.init(me);
+  Attendance.init(me);
   TeamRoster.init(me);
   AllRoster.init(me);
   Nav.setup(me);
@@ -1937,9 +1981,10 @@ const Nav = (() => {
     home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>',
     roster: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
     team: '<circle cx="9" cy="9" r="3"/><path d="M3.5 19c.6-3 3-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><circle cx="17" cy="10" r="2.4"/><path d="M16 14.7c2.4-.2 4.2 1 4.8 3.8"/>',
+    att: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 12.5l2.2 2.2 4.3-4.6"/>',
     admin: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>'
   };
-  const LABEL = { home: 'Home', roster: 'Roster', team: 'Team', admin: 'Admin' };
+  const LABEL = { home: 'Home', roster: 'Roster', team: 'Team', att: 'Attendance', admin: 'Admin' };
   const SEGS = {
     roster: { el: 'rosterSeg', opts: [['myRoster', 'My roster'], ['teamRoster', 'Team roster'], ['allRoster', 'All roster']] },
     admin:  { el: 'adminSeg',  opts: [['people', 'People'], ['adminRoster', 'Roster upload'], ['adminLogins', 'Sign-ins']] }
@@ -1959,6 +2004,7 @@ const Nav = (() => {
   function opened(view){
     if (view === 'roster') { MyRoster.refresh(); TeamRoster.refresh(); AllRoster.refresh(); }
     if (view === 'team') TeamView.refresh();
+    if (view === 'att') Attendance.refresh();
     if (view === 'admin') People.refresh();
   }
   function go(name, quiet){
@@ -1972,7 +2018,7 @@ const Nav = (() => {
   function setup(person){
     me = person;
     const staff = me.role === 'admin' || me.role === 'supervisor';
-    tabs = ['home', 'roster'].concat(staff ? ['team', 'admin'] : []);
+    tabs = ['home', 'roster'].concat(staff ? ['team', 'att', 'admin'] : []);
     bar.innerHTML = tabs.map(t => `<button type="button" class="tab" data-v="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[t]}</svg>${LABEL[t]}<span class="badge" data-badge="${t}"></span></button>`).join('');
     bar.hidden = false;
     picked.roster = picked.admin = null;
@@ -2385,6 +2431,109 @@ const CardImage = (() => {
     return y - 22 + PAD;
   }
 
+  /* ----- attendance picture ----- */
+  function drawAtt(ctx, dry, m, dateStr, slotLabel, H){
+    let y = PAD;
+    if (!dry) {
+      const g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, C.midnight); g.addColorStop(1, C.deep);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      const r = ctx.createRadialGradient(W * 0.88, 0, 10, W * 0.88, 0, 620);
+      r.addColorStop(0, 'rgba(108,77,246,.55)'); r.addColorStop(1, 'rgba(108,77,246,0)');
+      ctx.fillStyle = r; ctx.fillRect(0, 0, W, H);
+      rr(ctx, PAD, y, 56, 56, 16); ctx.fillStyle = C.orchid; ctx.fill();
+      ctx.strokeStyle = C.saffron; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      rr(ctx, PAD + 12, y + 18, 32, 22, 4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(PAD + 13, y + 19); ctx.lineTo(PAD + 28, y + 31); ctx.lineTo(PAD + 43, y + 19); ctx.stroke();
+      ctx.fillStyle = C.soft; ctx.font = `600 28px ${BODY}`; ctx.textAlign = 'left';
+      ctx.fillText('Email Team Dashboard', PAD + 72, y + 38);
+    }
+    y += 56 + 56;
+    if (!dry) { ctx.fillStyle = C.saffron; ctx.font = `600 34px ${BODY}`; ctx.textAlign = 'left'; ctx.fillText(fmtDay(dateStr, {weekday:'long', day:'numeric', month:'long'}), PAD, y); }
+    y += 28 + 24 + 66;
+    if (!dry) { ctx.fillStyle = C.white; ctx.font = `700 66px ${DISPLAY}`; ctx.fillText(`Attendance | ${slotLabel}`, PAD, y); }
+    y += 50;
+
+    const e = m.procs[0];
+    // shift times
+    ctx.font = `500 28px ${BODY}`;
+    const shiftLines = wrap(ctx, 'Shift: ' + (m.shifts.length ? m.shifts.join('  /  ') : '-'), IN).slice(0, 3);
+    shiftLines.forEach(l => { if (!dry) { ctx.fillStyle = C.soft; ctx.font = `500 28px ${BODY}`; ctx.textAlign = 'left'; ctx.fillText(l, PAD, y); } y += 40; });
+    y += 18;
+
+    // Emails numbers
+    const tiles = [['Planned', e.planned, C.white], ['Present', e.present, C.mint], ['Not reported', e.absent, e.absent ? C.coral : C.white]];
+    const tw = (IN - 48) / 3;
+    if (!dry) tiles.forEach((t, i) => {
+      const x = PAD + i * (tw + 24);
+      rr(ctx, x, y, tw, 168, 28); ctx.fillStyle = C.panel; ctx.fill(); ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.stroke();
+      ctx.textAlign = 'left'; ctx.fillStyle = t[2]; ctx.font = `700 84px ${DISPLAY}`; ctx.fillText(String(t[1]), x + 28, y + 102);
+      ctx.fillStyle = C.soft; ctx.font = `500 27px ${BODY}`; ctx.fillText(t[0], x + 28, y + 142);
+    });
+    y += 168 + 14;
+    if (!dry) { ctx.fillStyle = C.soft; ctx.font = `600 26px ${BODY}`; ctx.textAlign = 'left'; ctx.fillText('Emails', PAD + 4, y + 22); }
+    y += 40;
+    if (m.remarks) {
+      ctx.font = `500 28px ${BODY}`;
+      const rl = wrap(ctx, 'Remarks: ' + m.remarks, IN).slice(0, 3);
+      rl.forEach(l => { if (!dry) { ctx.fillStyle = C.white; ctx.font = `500 28px ${BODY}`; ctx.textAlign = 'left'; ctx.fillText(l, PAD, y + 24); } y += 38; });
+      y += 10;
+    }
+    y += 14;
+
+    // other processes
+    if (!dry) { ctx.textAlign = 'left'; ctx.fillStyle = C.saffron; ctx.font = `700 36px ${DISPLAY}`; ctx.fillText('Other processes', PAD, y + 36); }
+    y += 36 + 24;
+    m.procs.slice(1).forEach(p => {
+      const ok = p.absent === 0;
+      if (!dry) {
+        rr(ctx, PAD, y, IN, 70, 18); ctx.fillStyle = C.panel; ctx.fill();
+        ctx.textAlign = 'left'; ctx.fillStyle = C.white; ctx.font = `700 33px ${DISPLAY}`; ctx.fillText(p.title, PAD + 28, y + 46);
+        ctx.textAlign = 'right'; ctx.fillStyle = p.planned ? (ok ? C.mint : C.coral) : C.soft; ctx.font = `700 36px ${DISPLAY}`;
+        ctx.fillText(`${p.present} / ${p.planned}`, PAD + IN - 28, y + 47);
+      }
+      y += 70 + 14;
+    });
+    y += 18;
+
+    // attendance remarks
+    if (!dry) { ctx.textAlign = 'left'; ctx.fillStyle = m.absentList.length ? C.coral : C.mint; ctx.font = `700 36px ${DISPLAY}`; ctx.fillText('Attendance remarks', PAD, y + 36); }
+    y += 36 + 24;
+    if (!m.absentList.length) {
+      if (!dry) { ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.font = `500 30px ${BODY}`; ctx.textAlign = 'left'; ctx.fillText('Everyone reported.', PAD, y + 30); }
+      y += 52;
+    } else {
+      m.absentList.forEach(a => {
+        ctx.font = `700 30px ${DISPLAY}`;
+        const nm = a.name + (a.tag ? `  (${a.tag})` : '');
+        ctx.font = `500 26px ${BODY}`;
+        const sub = `Not reported; information ${a.status === 'received' ? 'received' : 'awaited'}` + (a.note ? ` – ${a.note}` : '');
+        const sl = wrap(ctx, sub, IN - 64).slice(0, 3);
+        const bh = 20 + 40 + sl.length * 36 + 14;
+        if (!dry) {
+          rr(ctx, PAD, y, IN, bh, 22);
+          ctx.fillStyle = a.status === 'received' ? 'rgba(255,179,33,.12)' : 'rgba(255,122,107,.14)'; ctx.fill();
+          ctx.strokeStyle = a.status === 'received' ? 'rgba(255,179,33,.55)' : 'rgba(255,122,107,.55)'; ctx.lineWidth = 2; ctx.stroke();
+          ctx.textAlign = 'left'; ctx.fillStyle = C.white; ctx.font = `700 31px ${DISPLAY}`; ctx.fillText(fit(ctx, nm, IN - 64), PAD + 32, y + 52);
+          ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.font = `500 26px ${BODY}`;
+          sl.forEach((l, i) => ctx.fillText(l, PAD + 32, y + 52 + 40 + i * 36 - 6));
+        }
+        y += bh + 14;
+      });
+    }
+    return y + PAD - 8;
+  }
+  async function renderAtt(m, dateStr, slotLabel){
+    try { await Promise.all([document.fonts.load(`700 40px "Bricolage Grotesque"`), document.fonts.load(`500 28px "Instrument Sans"`)]); } catch (e) {}
+    const scratch = document.createElement('canvas').getContext('2d');
+    const H = Math.max(Math.ceil(drawAtt(scratch, true, m, dateStr, slotLabel, 0)), 900);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    drawAtt(cv.getContext('2d'), false, m, dateStr, slotLabel, H);
+    const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+    if (!blob) throw new Error('image');
+    return blob;
+  }
+
   async function renderTeam(m, dateStr){
     try { await Promise.all([document.fonts.load(`700 40px "Bricolage Grotesque"`), document.fonts.load(`500 28px "Instrument Sans"`)]); } catch (e) {}
     const scratch = document.createElement('canvas').getContext('2d');
@@ -2395,7 +2544,7 @@ const CardImage = (() => {
     if (!blob) throw new Error('image');
     return blob;
   }
-  return { render, renderTeam, praiseFor, PRAISE };
+  return { render, renderTeam, renderAtt, praiseFor, PRAISE };
 })();
 
 /* =====================================================================
@@ -2559,6 +2708,261 @@ const TeamView = (() => {
     buildChips(); date = istDate(0); markChip(); load();
   }
   return { init, compute, textOf, refresh: () => (date ? load() : null) };
+})();
+
+/* =====================================================================
+   SHIFT ATTENDANCE  (supervisor and admin: tick who reported, share the update)
+   ===================================================================== */
+const Attendance = (() => {
+  const g = id => document.getElementById(id);
+  const f = { sec: g('attView'), days: g('attDays'), slots: g('attSlots'), tiles: g('attTiles'), lists: g('attLists'), bottom: g('attBottom'),
+              rem: g('attRemarks'), save: g('attSave'), img: g('attImg'), photo: g('attPhoto'), text: g('attText'), copy: g('attCopy'),
+              msg: g('attMsg'), refresh: g('attRefresh') };
+  const SLOTS = [{ id: '8am', label: '8 AM' }, { id: '11am', label: '11 AM' }, { id: '3pm', label: '3 PM' }, { id: 'night', label: 'Night' }];
+  const PROCS = [{ team: 'Email', title: 'Emails' }, { team: 'CDM', title: 'CDM' }, { team: 'GTR', title: 'GTR' }, { team: 'Marsha', title: 'Marsha' }];
+  const RE = /^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const pad2 = n => String(n).padStart(2, '0');
+  let me = null, date = '', slot = '8am', people = [], rosterMap = new Map(), saved = new Set(), seq = 0, imgSeq = 0, timer = 0, busy = false;
+  let blob = null, blobUrl = '';
+  const absent = {};          // `${slot}|${id}` -> { status, note }
+  const remarks = {};         // slot -> text
+
+  /* ----- pure helpers ----- */
+  function slotOf(code){
+    const m = RE.exec(code || ''); if (!m) return null;
+    const h = +m[1];
+    return h < 10 ? '8am' : h < 13 ? '11am' : h < 17 ? '3pm' : 'night';
+  }
+  function t12(h, m){ return `${pad2(h % 12 || 12)}:${pad2(m)} ${h >= 12 && h < 24 ? 'PM' : 'AM'}`; }
+  function longShift(code){ const m = RE.exec(code || ''); return m ? `${t12(+m[1], +m[2])} – ${t12(+m[3], +m[4])}` : String(code || ''); }
+  function shortShift(code){
+    const m = RE.exec(code || ''); if (!m) return String(code || '');
+    const h = x => `${+x % 12 || 12}${+x >= 12 && +x < 24 ? 'PM' : 'AM'}`;
+    return `${h(m[1])}–${h(m[3])}`;
+  }
+  /* people + that day's roster  ->  { Email: [...], CDM: [...], ... } for one slot */
+  function groups(ppl, rmap, slotId){
+    const out = {};
+    PROCS.forEach(p => { out[p.team] = []; });
+    ppl.forEach(p => {
+      if (!p.active || !out[p.team]) return;
+      const code = rmap.get(p.id);
+      if (slotOf(code) !== slotId) return;
+      out[p.team].push({ id: p.id, name: p.name, code });
+    });
+    Object.keys(out).forEach(k => out[k].sort((a, b) => a.code.localeCompare(b.code) || a.name.localeCompare(b.name)));
+    return out;
+  }
+  /* The numbers, text lines and picture model for one slot */
+  function compute(grp, marks, slotRemark){
+    const m = { procs: [], shifts: [], absentList: [], remarks: slotRemark || '' };
+    PROCS.forEach(p => {
+      const rows = grp[p.team] || [];
+      const abs = rows.filter(r => marks[r.id]);
+      m.procs.push({ team: p.team, title: p.title, planned: rows.length, present: rows.length - abs.length, absent: abs.length });
+    });
+    const codes = [...new Set((grp.Email || []).map(r => r.code))];
+    m.shifts = codes.map(longShift);
+    const multi = codes.length > 1;
+    PROCS.forEach(p => (grp[p.team] || []).forEach(r => {
+      const mk = marks[r.id]; if (!mk) return;
+      const tag = p.team === 'Email' ? (multi ? shortShift(r.code) : '') : p.title;
+      m.absentList.push({ name: r.name, tag, status: mk.status || 'awaited', note: mk.note || '' });
+    }));
+    return m;
+  }
+  const lineOf = a => `${a.name}${a.tag ? ` (${a.tag})` : ''} – Not reported; information ${a.status === 'received' ? 'received' : 'awaited'}${a.note ? ` – ${a.note}` : ''}`;
+  function textOf(m, dateStr){
+    const e = m.procs[0];
+    const L = [`Daily Attendance Update | ${fmtDay(dateStr, { day: 'numeric', month: 'short', year: 'numeric' })}`, '',
+      'Process: Emails',
+      `- Shift: ${m.shifts.length ? m.shifts.join(' / ') : '-'}`,
+      `- Planned HC: ${pad2(e.planned)}`,
+      `- Present HC: ${pad2(e.present)}`,
+      `- Absent / Not Reported: ${pad2(e.absent)}`,
+      `- Remarks-${m.remarks ? ' ' + m.remarks : ''}`, '', 'Other Processes'];
+    m.procs.slice(1).forEach(p => L.push(`- ${p.title}: ${pad2(p.present)}/${pad2(p.planned)}`));
+    L.push('', 'Attendance Remarks:');
+    if (m.absentList.length) m.absentList.forEach(a => L.push(`- ${lineOf(a)}`)); else L.push('- Everyone reported');
+    return L.join('\n');
+  }
+
+  /* ----- state ----- */
+  const key = id => `${slot}|${id}`;
+  const marksFor = () => { const o = {}; Object.keys(absent).forEach(k => { if (k.startsWith(slot + '|')) o[k.slice(slot.length + 1)] = absent[k]; }); return o; };
+  const grp = () => groups(people, rosterMap, slot);
+  const model = () => compute(grp(), marksFor(), remarks[slot]);
+  const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
+
+  function defaultSlot(d){
+    if (d !== istDate(0)) return '8am';
+    const h = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }).format(new Date());
+    return h < 10 ? '8am' : h < 13 ? '11am' : h < 17 ? '3pm' : 'night';
+  }
+
+  /* ----- painting ----- */
+  function buildDays(){
+    f.days.innerHTML = '';
+    [0, -1, -2].forEach(off => {
+      const d = istDate(off), b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.dataset.d = d;
+      b.innerHTML = `<b>${off === 0 ? 'Today' : off === -1 ? 'Yesterday' : fmtDay(d, { weekday: 'long' })}</b><small>${fmtDay(d, { day: 'numeric', month: 'short' })}</small>`;
+      f.days.appendChild(b);
+    });
+  }
+  function paintChips(){
+    [...f.days.children].forEach(c => c.classList.toggle('on', c.dataset.d === date));
+    f.slots.innerHTML = SLOTS.map(s => {
+      const n = groups(people, rosterMap, s.id).Email.length;
+      return `<button type="button" class="chip${s.id === slot ? ' on' : ''}${saved.has(s.id) ? ' saved' : ''}" data-s="${s.id}"><b>${s.label}</b><small>${n} Emails</small></button>`;
+    }).join('');
+  }
+  function paint(){
+    paintChips();
+    const gr = grp(), m = compute(gr, marksFor(), remarks[slot]);
+    const total = m.procs.reduce((n, p) => n + p.planned, 0);
+    f.bottom.hidden = !total;
+    if (!total) { f.tiles.innerHTML = ''; f.lists.innerHTML = '<p class="note">Nobody is rostered for this shift.</p>'; return; }
+    const e = m.procs[0];
+    f.tiles.innerHTML = `<div class="tile"><b>${e.planned}</b><span>Planned</span></div><div class="tile met"><b>${e.present}</b><span>Present</span></div><div class="tile miss"><b>${e.absent}</b><span>Not reported</span></div>`;
+    const marks = marksFor();
+    f.lists.innerHTML = PROCS.map(p => {
+      const rows = gr[p.team], pr = m.procs.find(x => x.team === p.team);
+      const multi = p.team === 'Email' && new Set(rows.map(r => r.code)).size > 1;
+      const head = `<h3 class="tl-h">${p.title} ${pr.present}/${pr.planned}</h3>`;
+      if (!rows.length) return head + '<p class="note" style="margin-top:0">No one rostered in this shift.</p>';
+      return head + `<ul class="tl" data-team="${p.team}">` + rows.map(r => {
+        const mk = marks[r.id];
+        return `<li class="at-p ${mk ? 'off' : 'on'}" data-id="${esc(r.id)}"><button type="button" class="at-t" aria-pressed="${!mk}"><span class="at-box"></span><span class="n">${esc(r.name)}</span>${multi ? `<span class="v">${esc(shortShift(r.code))}</span>` : ''}</button>` +
+          (mk ? `<div class="at-x"><div class="at-st"><button type="button" data-st="awaited" aria-pressed="${mk.status !== 'received'}">Information awaited</button><button type="button" data-st="received" aria-pressed="${mk.status === 'received'}">Information received</button></div><input class="at-note" type="text" maxlength="120" autocomplete="off" placeholder="Remark (optional)" value="${esc(mk.note || '')}"></div>` : '') + '</li>';
+      }).join('') + '</ul>';
+    }).join('');
+    f.rem.value = remarks[slot] || '';
+    scheduleImage();
+  }
+
+  function scheduleImage(){
+    clearTimeout(timer);
+    const mine = ++imgSeq;
+    f.photo.disabled = true;
+    timer = setTimeout(async () => {
+      try {
+        const b = await CardImage.renderAtt(model(), date, SLOTS.find(s => s.id === slot).label);
+        if (mine !== imgSeq) return;
+        if (blobUrl) URL.revokeObjectURL(blobUrl);
+        blob = b; blobUrl = URL.createObjectURL(b);
+        f.img.src = blobUrl; f.img.hidden = false; f.photo.disabled = false;
+      } catch (e) { if (mine === imgSeq) { blob = null; f.img.hidden = true; setMsg("Couldn't make the picture. You can still share the text."); } }
+    }, 350);
+  }
+
+  /* ----- loading and saving ----- */
+  async function load(){
+    const mine = ++seq;
+    setMsg(''); f.tiles.innerHTML = ''; f.lists.innerHTML = '<p class="note">Loading…</p>'; f.bottom.hidden = true;
+    try {
+      const [a, r, p, k] = await Promise.all([
+        sb.from('associates').select('id,name,team,active'),
+        sb.from('roster_days').select('associate_id,code').eq('roster_date', date).limit(2000),
+        sb.from('attendance_posts').select('slot,remarks').eq('att_date', date),
+        sb.from('attendance_marks').select('slot,associate_id,status,note').eq('att_date', date).limit(2000)
+      ]);
+      [a, r, p, k].forEach(x => { if (x.error) throw x.error; });
+      if (mine !== seq) return;
+      people = a.data || [];
+      rosterMap = new Map((r.data || []).map(x => [x.associate_id, x.code]));
+      Object.keys(absent).forEach(x => delete absent[x]); Object.keys(remarks).forEach(x => delete remarks[x]);
+      saved = new Set();
+      (p.data || []).forEach(x => { saved.add(x.slot); if (x.remarks) remarks[x.slot] = x.remarks; });
+      (k.data || []).forEach(x => { absent[`${x.slot}|${x.associate_id}`] = { status: x.status, note: x.note || '' }; });
+      paint();
+    } catch (err) {
+      if (mine !== seq) return;
+      f.lists.innerHTML = ''; setMsg("Couldn't load attendance. Check your connection and try again.");
+      if (err && /attendance_(posts|marks)|relation|schema cache/i.test(String(err.message || ''))) setMsg('Attendance is not set up yet. Run the Step 14 SQL in Supabase first.');
+    }
+  }
+  async function save(quiet){
+    if (busy) return false;
+    busy = true; f.save.disabled = true; if (!quiet) setMsg('Saving…');
+    const sl = slot, d = date;
+    try {
+      const marks = marksFor(), gr = grp();
+      const ids = new Set(); PROCS.forEach(p => gr[p.team].forEach(r => ids.add(r.id)));
+      const rows = Object.keys(marks).filter(id => ids.has(id)).map(id => ({ att_date: d, slot: sl, associate_id: id, status: marks[id].status || 'awaited', note: (marks[id].note || '').trim() || null }));
+      const del = await sb.from('attendance_marks').delete().eq('att_date', d).eq('slot', sl);
+      if (del.error) throw del.error;
+      if (rows.length) { const ins = await sb.from('attendance_marks').insert(rows); if (ins.error) throw ins.error; }
+      const up = await sb.from('attendance_posts').upsert({ att_date: d, slot: sl, remarks: (remarks[sl] || '').trim() || null, saved_by: me.id }, { onConflict: 'att_date,slot' });
+      if (up.error) throw up.error;
+      saved.add(sl); paintChips();
+      if (!quiet) setMsg('Attendance saved.', true);
+      return true;
+    } catch (err) {
+      setMsg("Couldn't save attendance. Check your connection and try again.");
+      return false;
+    } finally { busy = false; f.save.disabled = false; }
+  }
+
+  /* ----- sharing ----- */
+  async function sharePhoto(){
+    if (!blob) return;
+    await save(true);
+    const file = new File([blob], `attendance-${date}-${slot}.png`, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = blobUrl; a.download = file.name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setMsg('Picture saved to your phone. Open WhatsApp and attach it.');
+  }
+  async function shareText(){
+    await save(true);
+    const t = textOf(model(), date);
+    if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  }
+  async function copyText(){
+    await save(true);
+    const t = textOf(model(), date);
+    try { await navigator.clipboard.writeText(t); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} document.body.removeChild(ta); }
+    f.copy.textContent = 'Copied'; setTimeout(() => { f.copy.textContent = 'Copy text'; }, 1600);
+  }
+
+  /* ----- events ----- */
+  f.days.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b && b.dataset.d !== date) { date = b.dataset.d; slot = defaultSlot(date); load(); } });
+  f.slots.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b && b.dataset.s !== slot) { slot = b.dataset.s; paint(); } });
+  f.lists.addEventListener('click', e => {
+    const li = e.target.closest('.at-p'); if (!li) return;
+    const id = li.dataset.id;
+    const st = e.target.closest('[data-st]');
+    if (st) { absent[key(id)].status = st.dataset.st; paint(); return; }
+    if (e.target.closest('.at-t')) {
+      if (absent[key(id)]) delete absent[key(id)]; else absent[key(id)] = { status: 'awaited', note: '' };
+      paint();
+    }
+  });
+  f.lists.addEventListener('input', e => {
+    const li = e.target.closest('.at-p'); if (!li || !e.target.classList.contains('at-note')) return;
+    absent[key(li.dataset.id)].note = e.target.value; scheduleImage();
+  });
+  f.rem.addEventListener('input', () => { remarks[slot] = f.rem.value; scheduleImage(); });
+  f.save.addEventListener('click', () => save(false));
+  f.refresh.addEventListener('click', load);
+  f.photo.addEventListener('click', sharePhoto);
+  f.text.addEventListener('click', shareText);
+  f.copy.addEventListener('click', copyText);
+
+  function init(person){
+    me = person;
+    const staff = me.role === 'admin' || me.role === 'supervisor';
+    f.sec.hidden = !staff;
+    if (!staff) return;
+    buildDays(); date = istDate(0); slot = defaultSlot(date); load();
+  }
+  return { init, compute, groups, textOf, slotOf, refresh: () => (date ? load() : null) };
 })();
 
 /* =====================================================================
