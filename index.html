@@ -452,6 +452,14 @@
   .br-i .st{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:13.5px;font-weight:600}
   .br-i .mini{padding:6px 12px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-size:13.5px;font-weight:600}
   .br-i .mini.bad{color:#B4372A}
+  .br-count{display:block;margin-top:4px;text-align:right;font-size:12.5px;color:var(--muted)}
+  .br-search{position:relative;margin-top:16px}
+  .br-search svg{position:absolute;left:14px;top:50%;width:20px;height:20px;margin-top:-10px;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round}
+  .br-search input{width:100%;height:50px;border-radius:14px;border:1.5px solid #D9D5EE;background:#FBFAFF;padding:0 44px 0 44px;font:inherit;font-size:16.5px;color:var(--ink);-webkit-appearance:none;appearance:none}
+  .br-search input:focus{border-color:var(--orchid);outline:none;box-shadow:0 0 0 3px rgba(108,77,246,.18)}
+  .br-search input::-webkit-search-cancel-button{display:none}
+  .br-search button{position:absolute;right:6px;top:50%;width:38px;height:38px;margin-top:-19px;border-radius:12px;font-size:24px;line-height:1;color:var(--muted);background:transparent}
+  .br-i mark{background:#FFE08A;color:inherit;border-radius:3px;padding:0 1px}
   .ext-note{margin-top:10px;padding:10px 12px;border-radius:12px;background:#FFF1D1;color:#6B4600;font-size:14.5px;font-weight:500}
   .ext-note[hidden]{display:none}
 </style>
@@ -658,11 +666,17 @@
     <section class="card admin-card" aria-labelledby="hBrief" style="margin-top:12px">
       <h2 id="hBrief">Briefing</h2>
       <div id="brComposeWrap" hidden>
-        <label class="f" style="margin-top:12px"><span>Title</span><input id="brTitle" type="text" maxlength="120" autocomplete="off" placeholder="What is this about?"></label>
-        <label class="f reason" style="margin-top:10px"><span>Message</span><textarea id="brBody" maxlength="2000" rows="5" placeholder="Write the briefing for the team"></textarea></label>
+        <label class="f" style="margin-top:12px"><span>Title</span><input id="brTitle" type="text" maxlength="240" autocomplete="off" placeholder="What is this about?"></label>
+        <label class="f reason" style="margin-top:10px"><span>Message</span><textarea id="brBody" maxlength="4000" rows="6" placeholder="Write the briefing for the team"></textarea><span class="br-count" id="brCount">0 / 4000</span></label>
         <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="brPost">Post briefing</button></div>
         <p class="upd-msg" id="brMsg" role="status" aria-live="polite"></p>
       </div>
+      <div class="br-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <input id="brSearch" type="search" maxlength="60" autocomplete="off" autocapitalize="off" placeholder="Search briefings" aria-label="Search briefings">
+        <button type="button" id="brClear" aria-label="Clear search" hidden>&times;</button>
+      </div>
+      <p class="hint" id="brInfo" style="margin-top:8px"></p>
       <ul class="tl br-list" id="brList"></ul>
       <p class="note" id="brNote"></p>
     </section>
@@ -3461,9 +3475,11 @@ const Requests = (() => {
 const Briefing = (() => {
   const g = id => document.getElementById(id);
   const f = { compose: g('brComposeWrap'), title: g('brTitle'), body: g('brBody'), post: g('brPost'), msg: g('brMsg'), list: g('brList'), note: g('brNote'),
-              sub: g('tileBriefSub'), tile: g('tileBrief'), badge: g('tileBriefBadge') };
+              sub: g('tileBriefSub'), tile: g('tileBrief'), badge: g('tileBriefBadge'),
+              search: g('brSearch'), clear: g('brClear'), info: g('brInfo'), count: g('brCount') };
+  const LIMIT = 50;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  let me = null, staff = false, isAdmin = false, items = [], myReads = new Set(), reads = [], people = [], busy = false, seq = 0, confirming = '', open = new Set();
+  let me = null, staff = false, isAdmin = false, items = [], found = [], q = '', myReads = new Set(), reads = [], people = [], busy = false, seq = 0, seqS = 0, timer = 0, confirming = '', open = new Set();
 
   const isRead = b => myReads.has(b.id) || b.created_by === me.id;
   const unreadCount = (list, mine, meId) => list.filter(b => !mine.has(b.id) && b.created_by !== meId).length;
@@ -3475,6 +3491,9 @@ const Briefing = (() => {
   };
   const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
   const nameOf = id => (people.find(p => p.id === id) || {}).name || '';
+  const authorOf = b => b.author_name || nameOf(b.created_by);
+  const hl = (text) => { const t = esc(text); if (!q) return t; const e = esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); try { return t.replace(new RegExp('(' + e + ')', 'gi'), '<mark>$1</mark>'); } catch (x) { return t; } };
+  const safeQ = v => v.replace(/[,()*%"\\]/g, ' ').replace(/\s+/g, ' ').trim();
 
   function paintBadge(){
     const n = me ? unreadCount(items, myReads, me.id) : 0;
@@ -3484,10 +3503,13 @@ const Briefing = (() => {
     const tab = document.querySelector('[data-badge="home"]'); if (tab) tab.textContent = n ? String(n) : '';
   }
   function paintList(){
-    if (!items.length) { f.list.innerHTML = ''; f.note.textContent = 'No briefings yet.'; return; }
+    const view = q ? found : items;
+    if (q) f.info.textContent = view.length ? `${view.length} ${view.length === 1 ? 'result' : 'results'} for "${q}"${view.length >= LIMIT ? '. Showing the latest ' + LIMIT + '.' : ''}` : '';
+    else f.info.textContent = items.length >= LIMIT ? `Showing the latest ${LIMIT} briefings. Search to find older ones.` : '';
+    if (!view.length) { f.list.innerHTML = ''; f.note.textContent = q ? `No briefing found for "${q}".` : 'No briefings yet.'; return; }
     f.note.textContent = '';
     const audience = people.filter(p => p.active && p.app_access !== false);
-    f.list.innerHTML = items.map(b => {
+    f.list.innerHTML = view.map(b => {
       const read = isRead(b);
       let foot = '';
       if (staff) {
@@ -3502,7 +3524,7 @@ const Briefing = (() => {
       }
       if (!read) foot += '<button type="button" class="br-got" data-a="got">Got it</button>';
       else if (b.created_by !== me.id) foot += '<div class="st"><span class="pill ok">Read</span></div>';
-      return `<li class="br-i${read ? '' : ' new'}" data-id="${esc(b.id)}"><div class="top"><b>${esc(b.title)}</b>${read ? '' : '<span class="pill">New</span>'}</div><span class="why">${esc(when(b.created_at))}${nameOf(b.created_by) ? ' · ' + esc(nameOf(b.created_by)) : ''}</span><p class="br-body">${esc(b.body)}</p>${foot}</li>`;
+      return `<li class="br-i${read ? '' : ' new'}" data-id="${esc(b.id)}"><div class="top"><b>${hl(b.title)}</b>${read ? '' : '<span class="pill">New</span>'}</div><span class="why">${authorOf(b) ? 'Posted by ' + hl(authorOf(b)) + ' on ' : 'Posted '}${esc(when(b.created_at))}</span><p class="br-body">${hl(b.body)}</p>${foot}</li>`;
     }).join('');
   }
 
@@ -3510,7 +3532,7 @@ const Briefing = (() => {
     if (!me) return;
     const mine = ++seq;
     try {
-      const calls = [sb.from('briefings').select('*').order('created_at', { ascending: false }).limit(30),
+      const calls = [sb.from('briefings').select('*').order('created_at', { ascending: false }).limit(LIMIT),
                      sb.from('briefing_reads').select('briefing_id,associate_id').eq('associate_id', me.id).limit(500)];
       if (staff) { calls.push(sb.from('briefing_reads').select('briefing_id,associate_id').limit(5000)); }
       const need = [sb.from('associates').select('id,name,active,app_access')];
@@ -3520,7 +3542,7 @@ const Briefing = (() => {
       items = res[0].data || []; myReads = new Set((res[1].data || []).map(x => x.briefing_id));
       reads = staff ? (res[2].data || []) : [];
       people = res[res.length - 1].data || [];
-      paintBadge(); paintList();
+      paintBadge(); if (q) search(); else paintList();
     } catch (e) {
       if (mine !== seq) return;
       const m = String(e && e.message || '');
@@ -3535,9 +3557,9 @@ const Briefing = (() => {
     if (!body) return setMsg('Write the message.');
     busy = true; f.post.disabled = true; setMsg('Posting…');
     try {
-      const r = await sb.from('briefings').insert({ title, body, created_by: me.id }).select().maybeSingle();
+      const r = await sb.from('briefings').insert({ title, body, created_by: me.id, author_name: me.name }).select().maybeSingle();
       if (r.error) throw r.error;
-      f.title.value = ''; f.body.value = ''; setMsg('Briefing posted. Everyone will see it on Home.', true);
+      f.title.value = ''; f.body.value = ''; paintCount(); setMsg('Briefing posted. Everyone will see it on Home.', true);
       await refresh();
     } catch (e) { setMsg("Couldn't post the briefing. Check your connection and try again."); }
     finally { busy = false; f.post.disabled = false; }
@@ -3560,6 +3582,22 @@ const Briefing = (() => {
       }
     } catch (err) { f.note.textContent = "Couldn't do that. Check your connection and try again."; }
   }
+  function paintCount(){ const n = f.body.value.length; f.count.textContent = `${n} / 4000`; }
+  async function search(){
+    const s = safeQ(f.search.value);
+    f.clear.hidden = !f.search.value;
+    if (s.length < 2) { q = ''; found = []; paintList(); return; }
+    const mine = ++seqS;
+    try {
+      const r = await sb.from('briefings').select('*').or(`title.ilike.*${s}*,body.ilike.*${s}*,author_name.ilike.*${s}*`).order('created_at', { ascending: false }).limit(LIMIT);
+      if (r.error) throw r.error;
+      if (mine !== seqS) return;
+      q = s; found = r.data || []; paintList();
+    } catch (e) { if (mine === seqS) { q = ''; f.info.textContent = ''; f.note.textContent = "Couldn't search. Check your connection and try again."; } }
+  }
+  f.search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(search, 300); f.clear.hidden = !f.search.value; });
+  f.clear.addEventListener('click', () => { f.search.value = ''; f.clear.hidden = true; q = ''; found = []; paintList(); f.search.focus(); });
+  f.body.addEventListener('input', paintCount);
   f.post.addEventListener('click', post);
   f.list.addEventListener('click', click);
 
