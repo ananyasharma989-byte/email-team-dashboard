@@ -1163,18 +1163,20 @@ const Logins = (() => {
     const r = await sb.functions.invoke('manage-logins', { body });
     if (!r.error) return r.data;
     let code = '';
-    try { code = (await r.error.context.json()).error || ''; } catch (e) {}
+    let detail = '';
+    try { const j = await r.error.context.json(); code = j.error || ''; detail = j.detail || j.message || ''; } catch (e) {}
     const status = r.error.context && r.error.context.status;
-    const err = new Error(code || 'fn'); err.fn = code; err.status = status;
+    const err = new Error(code || 'fn'); err.fn = code; err.status = status; err.detail = detail;
     throw err;
   }
   function fnError(e){
     const m = { bad_pin: 'Enter a 6-digit PIN first.', not_allowed: "You don't have permission to do this.", admin_only: 'Only an admin can create sign-ins.',
       no_login_yet: 'This person has no sign-in yet. Create sign-ins first.', no_such_person: 'No one has that Employee ID.',
       bad_id: 'Enter the Employee ID like PRAXIS1234.', not_signed_in: 'Sign in again and retry.' }[e && e.fn];
-    if (m) return m;
+    const more = e && e.detail ? ` (${e.detail})` : '';
+    if (m) return m + more;
     if (e && e.status === 404 && !e.fn) return "The sign-in service isn't set up yet. Deploy the manage-logins function first.";
-    return errorText(e).startsWith('Something went wrong') ? "Couldn't finish. Try again in a moment." : errorText(e);
+    return (errorText(e).startsWith('Something went wrong') ? "Couldn't finish. Try again in a moment." : errorText(e)) + more;
   }
 
   async function refresh(){
