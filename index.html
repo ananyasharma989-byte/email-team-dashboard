@@ -268,6 +268,19 @@
   .pp-tag{flex:none;font-size:12.5px;font-weight:700;border-radius:999px;padding:4px 9px;background:#EDE9FF;color:#4B34C9}
   .pp-tag.off{background:#EEE;color:#666}
   .pp-small{flex:none;font-size:14px;font-weight:600;padding:8px 12px;border-radius:10px;border:1.5px solid #CFC9EC;color:var(--ink)}
+  .pp-tap{cursor:pointer;border-radius:10px}
+  .pp-tap:hover{background:#FAF8FF}
+  .pp-tap:focus-visible{outline:3px solid rgba(108,77,246,.5);outline-offset:1px}
+  .pp-edit{margin:2px 0 12px;padding:14px;border-radius:16px;background:#F7F5FD}
+  .pp-l{display:block;margin-top:10px;font-size:13.5px;font-weight:600;color:var(--muted)}
+  .pp-l:first-child{margin-top:0}
+  .pp-in{display:block;width:100%;height:46px;margin-top:5px;border-radius:12px;border:1.5px solid #D9D5EE;background:#fff;padding:0 12px;font:inherit;font-size:16px;font-weight:600;color:var(--ink)}
+  .pp-in:focus{border-color:var(--orchid);outline:none;box-shadow:0 0 0 3px rgba(108,77,246,.18)}
+  .pp-in:disabled{background:#F1F0F6;color:#8A87A3}
+  .pp-n{margin:8px 0 0;font-size:13.5px;color:var(--muted)}
+  .pp-sep{height:1px;background:#E3DEF5;margin:16px 0 4px}
+  .pp-danger{color:#B4372A;border-color:#F0B9B1}
+  .pp-danger:disabled{opacity:.45}
   .pp-count{margin-top:12px;font-size:14px;color:var(--muted)}
   /* ---------- Tabs ---------- */
   .view[hidden]{display:none}
@@ -1321,7 +1334,7 @@ const People = (() => {
               count: g('ppCount'), list: g('ppList'), msg: g('ppMsg'), refresh: g('ppRefresh') };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const FILTERS = [['active', 'Active'], ['admin', 'Admins'], ['all', 'Everyone'], ['inactive', 'Removed']];
-  let me = null, all = [], leavers = [], filter = 'active', busy = false, armed = false;
+  let me = null, all = [], leavers = [], filter = 'active', busy = false, armed = false, openId = '';
   const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
   const isAdmin = () => me && me.role === 'admin';
 
@@ -1340,7 +1353,7 @@ const People = (() => {
   async function load(keepMsg){
     f.list.innerHTML = ''; f.count.textContent = 'Loading…';
     try {
-      const a = await sb.from('associates').select('id,emp_id,name,team,role,active,does_productivity,default_target').order('name', { ascending: true });
+      const a = await sb.from('associates').select('id,emp_id,name,team,lob,role,active,does_audit,does_crm,does_productivity,productivity_locked,default_target,auth_user_id').order('name', { ascending: true });
       if (a.error) throw a.error;
       all = a.data || [];
       const from = istDate(-1), to = istDate(7);
@@ -1375,6 +1388,20 @@ const People = (() => {
     f.rm.textContent = n ? `Remove ${n} ${n === 1 ? 'person' : 'people'}` : 'Remove';
   }
 
+  const OWNER_ID = 'PRAXIS1923';
+  const rosterRule = p => p.team === 'Email' && !/floor/i.test(p.lob || '');
+  const usesTarget = p => !p.does_audit && !p.does_crm;
+  const prodMode = p => !p.productivity_locked ? 'roster' : (p.does_productivity ? 'always' : 'never');
+  const adminCount = () => all.filter(p => p.active && p.role === 'admin').length;
+  const isOwner = p => p.emp_id === OWNER_ID;
+  /* Why a role change or removal is not allowed (empty text = allowed) */
+  function lockWhy(p){
+    if (p.id === me.id) return "You can't change your own role or remove yourself.";
+    if (isOwner(p) && me.emp_id !== OWNER_ID) return 'This account is protected.';
+    if (p.role === 'admin' && p.active && adminCount() <= 1) return 'This is the last admin. Make someone else an admin first.';
+    return '';
+  }
+
   function drawList(){
     const q = f.q.value.trim().toLowerCase();
     const rows = all.filter(p => {
@@ -1385,10 +1412,106 @@ const People = (() => {
     });
     f.chips.innerHTML = FILTERS.map(([k, t]) => `<button type="button" class="pp-chip" data-k="${k}" aria-pressed="${k === filter}">${t}</button>`).join('');
     f.count.textContent = `${rows.length} ${rows.length === 1 ? 'person' : 'people'}`;
-    f.list.innerHTML = rows.map(p => `<div class="pp-row"><span class="pp-main"><b>${esc(p.name)}</b><span>${esc(p.emp_id)} · ${esc(p.team)}</span></span>
+    f.list.innerHTML = rows.map(p => {
+      const bits = [esc(p.emp_id), esc(p.team)];
+      if (p.active && usesTarget(p) && p.does_productivity !== false && p.default_target) bits.push('Target ' + p.default_target);
+      if (p.active && p.does_productivity === false) bits.push('No daily update');
+      const open = openId === p.id && p.active;
+      return `<div class="pp-row pp-tap" role="button" tabindex="0" data-open="${esc(p.id)}" aria-expanded="${open}"><span class="pp-main"><b>${esc(p.name)}</b><span>${bits.join(' · ')}</span></span>
       ${p.active ? (p.role !== 'associate' ? `<span class="pp-tag">${esc(sentenceCase(p.role))}</span>` : '')
-                 : `<span class="pp-tag off">Removed</span><button type="button" class="pp-small" data-restore="${esc(p.id)}">Restore</button>`}</div>`).join('')
-      || '<p class="hint" style="margin-top:12px">No one matches. Clear the search or pick another filter.</p>';
+                 : `<span class="pp-tag off">Removed</span><button type="button" class="pp-small" data-restore="${esc(p.id)}">Restore</button>`}</div>` + (open ? editHtml(p) : '');
+    }).join('') || '<p class="hint" style="margin-top:12px">No one matches. Clear the search or pick another filter.</p>';
+  }
+
+  function editHtml(p){
+    const why = lockWhy(p), sel = (v, cur) => v === cur ? ' selected' : '';
+    const mode = prodMode(p);
+    return `<div class="pp-edit" data-for="${esc(p.id)}">
+      <label class="pp-l">Name<input class="pp-in" data-f="name" type="text" maxlength="60" value="${esc(p.name)}" autocomplete="off"></label>
+      ${usesTarget(p) ? `<label class="pp-l">Emails target per day<input class="pp-in" data-f="target" type="text" inputmode="numeric" maxlength="3" value="${p.default_target == null ? '' : esc(p.default_target)}" placeholder="For example 65" autocomplete="off"></label>` : '<p class="pp-n">CRM and audit work is counted by leads, SR and audits, so there is no email target.</p>'}
+      <label class="pp-l">Daily update
+        <select class="pp-in" data-f="prod">
+          <option value="roster"${sel('roster', mode)}>Follow the roster (${rosterRule(p) ? 'posts' : 'does not post'})</option>
+          <option value="always"${sel('always', mode)}>Always posts</option>
+          <option value="never"${sel('never', mode)}>Never posts</option>
+        </select></label>
+      <label class="pp-l">Role
+        <select class="pp-in" data-f="role"${why ? ' disabled' : ''}>
+          <option value="associate"${sel('associate', p.role)}>Associate</option>
+          <option value="supervisor"${sel('supervisor', p.role)}>Supervisor</option>
+          <option value="admin"${sel('admin', p.role)}>Admin</option>
+        </select></label>
+      ${why ? `<p class="pp-n">${esc(why)}</p>` : ''}
+      <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" data-act="save">Save changes</button><button type="button" class="btn-copy" data-act="close">Close</button></div>
+      <div class="pp-sep"></div>
+      <label class="pp-l">Reset PIN (type the 6-digit first PIN)<input class="pp-in" data-f="pin" type="text" inputmode="numeric" maxlength="6" placeholder="6 digits" autocomplete="off"></label>
+      <div class="share-btns" style="margin-top:10px"><button type="button" class="btn-copy" data-act="pin">Reset PIN</button>
+        <button type="button" class="btn-copy pp-danger" data-act="remove"${why ? ' disabled' : ''}>Remove</button></div>
+      <p class="upd-msg" data-f="msg" role="status" aria-live="polite"></p>
+    </div>`;
+  }
+
+  const panel = id => f.list.querySelector(`.pp-edit[data-for="${CSS.escape(id)}"]`);
+  const pm = (el, t, ok) => { const m = el.querySelector('[data-f=msg]'); m.textContent = t || ''; m.classList.toggle('ok', !!ok); };
+  const val = (el, k) => el.querySelector(`[data-f=${k}]`).value;
+
+  async function savePerson(p, el){
+    if (busy) return;
+    const name = val(el, 'name').replace(/\s+/g, ' ').trim();
+    if (name.length < 2) { pm(el, 'Enter the name.'); return; }
+    const patch = { name };
+    if (usesTarget(p)) {
+      const t = val(el, 'target').trim();
+      if (!/^\d{1,3}$/.test(t) || +t < 1) { pm(el, 'Enter the target as a number, like 65.'); return; }
+      patch.default_target = +t;
+    }
+    const mode = val(el, 'prod');
+    if (mode === 'roster') { patch.productivity_locked = false; patch.does_productivity = rosterRule(p); }
+    else { patch.productivity_locked = true; patch.does_productivity = mode === 'always'; }
+    const roleEl = el.querySelector('[data-f=role]');
+    if (!roleEl.disabled && roleEl.value !== p.role) {
+      if (p.role === 'admin' && roleEl.value !== 'admin' && adminCount() <= 1) { pm(el, 'This is the last admin. Make someone else an admin first.'); return; }
+      patch.role = roleEl.value;
+    }
+    busy = true; pm(el, 'Saving…', true);
+    try {
+      const r = await sb.from('associates').update(patch).eq('id', p.id);
+      if (r.error) throw r.error;
+      Object.assign(p, patch);
+      openId = '';
+      setMsg(`Saved ${name}.`, true);
+      drawList();
+    } catch (e) { pm(el, "Couldn't save. Try again in a moment."); }
+    finally { busy = false; }
+  }
+
+  async function resetPin(p, el){
+    if (busy) return;
+    if (isOwner(p) && me.emp_id !== OWNER_ID) { pm(el, 'This account is protected.'); return; }
+    const pin = val(el, 'pin');
+    if (!/^\d{6}$/.test(pin)) { pm(el, 'Enter a 6-digit PIN first.'); return; }
+    if (!p.auth_user_id) { pm(el, 'This person has no sign-in yet. Create it under Admin, Sign-ins.'); return; }
+    busy = true; pm(el, 'Resetting…', true);
+    try {
+      const d = await Logins.call({ action: 'reset', pin, emp_id: p.emp_id });
+      pm(el, `PIN reset for ${d.reset.name}. They choose a new PIN when they sign in.`, true);
+      el.querySelector('[data-f=pin]').value = '';
+    } catch (e) { pm(el, Logins.fnError(e)); }
+    finally { busy = false; }
+  }
+
+  async function removeOne(p, el, btn){
+    if (busy) return;
+    const why = lockWhy(p);
+    if (why) { pm(el, why); return; }
+    if (btn.dataset.armed !== '1') { btn.dataset.armed = '1'; btn.textContent = 'Tap again to remove'; pm(el, 'They will no longer be able to sign in. Their past data stays.'); return; }
+    busy = true; pm(el, 'Removing…', true);
+    try {
+      await setActive([p.id], false);
+      p.active = false; openId = ''; setMsg(`Removed ${p.name}. You can bring them back from the Removed filter.`, true);
+      await load(true); Logins.refresh();
+    } catch (e) { pm(el, "Couldn't remove. Try again in a moment."); }
+    finally { busy = false; }
   }
 
   async function setActive(ids, value){
@@ -1423,7 +1546,23 @@ const People = (() => {
   f.rm.addEventListener('click', removePicked);
   f.q.addEventListener('input', drawList);
   f.chips.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { filter = b.dataset.k; drawList(); } });
-  f.list.addEventListener('click', e => { const b = e.target.closest('[data-restore]'); if (b) restore(b.dataset.restore); });
+  f.list.addEventListener('click', e => {
+    const r = e.target.closest('[data-restore]'); if (r) { restore(r.dataset.restore); return; }
+    const ed = e.target.closest('.pp-edit');
+    if (ed) {
+      const b = e.target.closest('[data-act]'); if (!b) return;
+      const p = all.find(x => x.id === ed.dataset.for); if (!p) return;
+      if (b.dataset.act === 'close') { openId = ''; drawList(); }
+      else if (b.dataset.act === 'save') savePerson(p, ed);
+      else if (b.dataset.act === 'pin') resetPin(p, ed);
+      else if (b.dataset.act === 'remove') removeOne(p, ed, b);
+      return;
+    }
+    const row = e.target.closest('[data-open]');
+    if (row) { openId = openId === row.dataset.open ? '' : row.dataset.open; drawList(); if (openId) { const el = panel(openId); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }
+  });
+  f.list.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-open]')) { e.preventDefault(); e.target.click(); } });
+  f.list.addEventListener('input', e => { if (e.target.matches('[data-f=pin]')) e.target.value = e.target.value.replace(/\D+/g, '').slice(0, 6); if (e.target.matches('[data-f=target]')) e.target.value = e.target.value.replace(/\D+/g, '').slice(0, 3); });
   f.refresh.addEventListener('click', () => load());
 
   function init(person){
@@ -1791,7 +1930,7 @@ const Logins = (() => {
     f.res.hidden = true; setMsg('');
     return refresh();
   }
-  return { init, refresh };
+  return { init, refresh, call, fnError };
 })();
 
 /* =====================================================================
@@ -2352,7 +2491,7 @@ const Entry = (() => {
 
   /* ----- fill the form for one date ----- */
   function fill(entry, audits){
-    const base = lastTarget !== null ? lastTarget : me.default_target;
+    const base = (me.default_target !== null && me.default_target !== undefined) ? me.default_target : lastTarget;
     setVal(f.target, entry ? entry.email_target : (base === null || base === undefined ? null : base + (extended ? EXTENDED_SHIFT_BONUS : 0)));
     f.extNote.hidden = !(extended && showTarget());
     setVal(f.actioned, entry ? entry.emails_actioned : '');
