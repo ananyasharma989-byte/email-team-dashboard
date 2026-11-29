@@ -163,6 +163,12 @@
   .share h3{font-family:var(--display);font-weight:600;font-size:18px}
   .share pre{white-space:pre-wrap;word-break:break-word;font-family:var(--body);font-size:15px;line-height:1.55;background:#F3F1FB;border-radius:14px;padding:14px;margin:12px 0}
   .share-btns{display:flex;gap:10px}
+  .share-btns + .share-btns{margin-top:10px}
+  .share-img{display:block;width:100%;max-width:420px;margin:12px auto 14px;border-radius:16px;border:1.5px solid var(--line);background:var(--midnight)}
+  .share-img[hidden]{display:none}
+  .share details{margin:14px 0 0}
+  .share summary{font-size:14.5px;font-weight:600;color:var(--muted);cursor:pointer;padding:6px 0}
+  .share .hint{margin-top:10px;min-height:0}
   .btn-share{flex:1.4;height:50px;border-radius:14px;background:var(--saffron);color:var(--ink);font-weight:700;font-size:16px}
   .btn-share:hover{background:#FFC04D}
   .btn-copy{flex:1;height:50px;border-radius:14px;border:1.5px solid #CFC9EC;font-weight:600;font-size:16px;color:var(--ink)}
@@ -327,11 +333,19 @@
 
       <section class="share" id="shareCard" hidden aria-labelledby="hShare">
         <h3 id="hShare">Share with the team</h3>
-        <pre id="shareText"></pre>
+        <img class="share-img" id="shareImg" alt="Your daily update as a picture" hidden>
         <div class="share-btns">
-          <button type="button" class="btn-share" id="shareBtn">Share on WhatsApp</button>
+          <button type="button" class="btn-share" id="photoBtn">Share photo</button>
+        </div>
+        <div class="share-btns">
+          <button type="button" class="btn-copy" id="shareBtn">Share text</button>
           <button type="button" class="btn-copy" id="copyBtn">Copy text</button>
         </div>
+        <p class="hint" id="shareMsg" role="status" aria-live="polite"></p>
+        <details>
+          <summary>Text version</summary>
+          <pre id="shareText"></pre>
+        </details>
       </section>
     </section>
   </main>
@@ -589,6 +603,191 @@ function buildShareText(me, dateStr, d, audits){
 }
 
 /* =====================================================================
+   PHOTO CARD  (draws the day's update as a picture for WhatsApp)
+   ===================================================================== */
+const CardImage = (() => {
+  const W = 1080, PAD = 72, IN = W - PAD * 2;
+  const C = { midnight:'#12102E', deep:'#1D1A4A', orchid:'#6C4DF6', saffron:'#FFB321', mint:'#3DDC97', coral:'#FF7A6B', white:'#FFFFFF', soft:'rgba(255,255,255,.66)', panel:'rgba(255,255,255,.07)', line:'rgba(255,255,255,.12)' };
+  const DISPLAY = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif';
+  const BODY = '"Instrument Sans", system-ui, -apple-system, sans-serif';
+  const PRAISE = [
+    'Target poora, shabaash!',
+    'Kya baat hai, aaj ka din tumhara tha!',
+    'Full marks aaj ke liye. Aise hi chalte raho!',
+    'Consistency ka koi jawab nahi. Shabaash!',
+    'Ek aur target, ek aur jeet!',
+    'Team ko tum par naaz hai. Shabaash!'
+  ];
+  const num = v => Number(v) || 0;
+
+  function praiseFor(me, dateStr){
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const day = Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+    let h = 0; for (const ch of String(me.emp_id || '')) h = (h * 31 + ch.charCodeAt(0)) % 9973;
+    return PRAISE[(day + h) % PRAISE.length];
+  }
+
+  function wrap(ctx, text, maxW){
+    const words = String(text).split(/\s+/).filter(Boolean), lines = [];
+    let cur = '';
+    for (const w of words) {
+      const t = cur ? cur + ' ' + w : w;
+      if (ctx.measureText(t).width <= maxW || !cur) cur = t; else { lines.push(cur); cur = w; }
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+  function rr(ctx, x, y, w, h, r){
+    ctx.beginPath(); ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  /* Draws everything. With dry=true nothing visible matters, it only returns the height used. */
+  function draw(ctx, dry, me, dateStr, d, audits, H){
+    let y = PAD;
+    if (!dry) {
+      const g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, C.midnight); g.addColorStop(1, C.deep);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      const r = ctx.createRadialGradient(W * 0.88, 0, 10, W * 0.88, 0, 620);
+      r.addColorStop(0, 'rgba(108,77,246,.55)'); r.addColorStop(1, 'rgba(108,77,246,0)');
+      ctx.fillStyle = r; ctx.fillRect(0, 0, W, H);
+    }
+    ctx.textBaseline = 'alphabetic';
+
+    // brand + date
+    if (!dry) {
+      rr(ctx, PAD, y, 56, 56, 16); ctx.fillStyle = C.orchid; ctx.fill();
+      ctx.strokeStyle = C.saffron; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      rr(ctx, PAD + 12, y + 18, 32, 22, 4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(PAD + 13, y + 19); ctx.lineTo(PAD + 28, y + 31); ctx.lineTo(PAD + 43, y + 19); ctx.stroke();
+      ctx.fillStyle = C.soft; ctx.font = `600 28px ${BODY}`; ctx.textAlign = 'left';
+      ctx.fillText('Email Team Dashboard', PAD + 72, y + 38);
+    }
+    y += 56 + 56;
+
+    // date + name
+    const dayText = fmtDay(dateStr, {weekday:'long', day:'numeric', month:'long'});
+    if (!dry) { ctx.fillStyle = C.saffron; ctx.font = `600 34px ${BODY}`; ctx.textAlign = 'left'; ctx.fillText(dayText, PAD, y); }
+    y += 28 + 20;
+    let size = 78; ctx.font = `700 ${size}px ${DISPLAY}`;
+    let nameLines = wrap(ctx, me.name || '', IN);
+    if (nameLines.length > 2) { size = 58; ctx.font = `700 ${size}px ${DISPLAY}`; nameLines = wrap(ctx, me.name || '', IN).slice(0, 2); }
+    nameLines.forEach(l => {
+      y += size;
+      if (!dry) { ctx.fillStyle = C.white; ctx.font = `700 ${size}px ${DISPLAY}`; ctx.fillText(l, PAD, y); }
+      y += 6;
+    });
+    y += 38;
+    if (!dry) { ctx.fillStyle = C.soft; ctx.font = `500 30px ${BODY}`; ctx.fillText(`${me.team || 'Email'} team  |  ${me.emp_id || ''}`, PAD, y); }
+    y += 30 + 52;
+
+    // hero ring (people who have an email target)
+    const hasTarget = d.email_target !== null && d.email_target !== undefined && d.email_target !== '' && num(d.email_target) > 0;
+    const actioned = num(d.emails_actioned), target = num(d.email_target);
+    const pct = hasTarget ? Math.round(actioned / target * 100) : 0;
+    const met = hasTarget && actioned >= target;
+    if (hasTarget) {
+      const R = 150, cx = PAD + R + 14, cy = y + R + 14;
+      if (!dry) {
+        ctx.lineWidth = 34; ctx.lineCap = 'round';
+        ctx.strokeStyle = C.line; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = met ? C.mint : C.saffron;
+        ctx.beginPath(); ctx.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, pct / 100)); ctx.stroke();
+        ctx.fillStyle = C.white; ctx.textAlign = 'center';
+        ctx.font = `700 ${pct >= 1000 ? 70 : 88}px ${DISPLAY}`; ctx.fillText(pct + '%', cx, cy + 22);
+        ctx.fillStyle = C.soft; ctx.font = `500 26px ${BODY}`; ctx.fillText('of target', cx, cy + 62);
+        const tx = cx + R + 70;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = C.soft; ctx.font = `500 30px ${BODY}`; ctx.fillText('Emails actioned', tx, cy - 56);
+        ctx.fillStyle = C.white; ctx.font = `700 118px ${DISPLAY}`; ctx.fillText(String(actioned), tx, cy + 58);
+        const aw = ctx.measureText(String(actioned)).width;
+        ctx.fillStyle = C.soft; ctx.font = `600 44px ${BODY}`; ctx.fillText('/ ' + target, tx + aw + 18, cy + 58);
+      }
+      y += (R + 14) * 2 + 52;
+    }
+
+    // stat panel helper
+    const panel = (title, tiles, note) => {
+      const cols = tiles.length > 2 ? 3 : tiles.length, gap = 24, pw = IN, inner = pw - 64;
+      const tw = (inner - gap * (cols - 1)) / cols;
+      ctx.font = `500 26px ${BODY}`;
+      const noteLines = note ? wrap(ctx, note, inner) : [];
+      const rows = Math.ceil(tiles.length / cols);
+      const ph = 36 + 36 + 44 + rows * 118 + (noteLines.length ? 14 + noteLines.length * 38 : 0) + 8;
+      if (!dry) {
+        rr(ctx, PAD, y, pw, ph, 28); ctx.fillStyle = C.panel; ctx.fill();
+        ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.stroke();
+        ctx.textAlign = 'left'; ctx.fillStyle = C.saffron; ctx.font = `700 30px ${DISPLAY}`; ctx.fillText(title, PAD + 32, y + 36 + 28);
+        tiles.forEach((t, i) => {
+          const col = i % cols, row = Math.floor(i / cols);
+          const tx = PAD + 32 + col * (tw + gap), ty = y + 36 + 36 + 44 + row * 118;
+          ctx.fillStyle = C.soft; ctx.font = `500 25px ${BODY}`; ctx.fillText(t[0], tx, ty);
+          ctx.fillStyle = C.white; ctx.font = `700 64px ${DISPLAY}`; ctx.fillText(String(t[1]), tx, ty + 70);
+        });
+        ctx.fillStyle = C.soft; ctx.font = `500 26px ${BODY}`;
+        noteLines.forEach((l, i) => ctx.fillText(l, PAD + 32, y + 36 + 36 + 44 + rows * 118 + 14 + 28 + i * 38));
+      }
+      y += ph + 28;
+    };
+
+    const emailTiles = [];
+    if (!hasTarget) emailTiles.push(['Emails actioned', actioned]);
+    emailTiles.push(['Reservation', num(d.reservation)], ['Rates and availability', num(d.rates_availability)]);
+    if (hasTarget || actioned || num(d.reservation) || num(d.rates_availability)) panel('Emails', emailTiles);
+    if (me.does_crm && (num(d.crm_leads) || num(d.crm_sr))) panel('CRM', [['Leads posted', num(d.crm_leads)], ['SR created', num(d.crm_sr)]]);
+    if (me.does_audit && (audits.length || num(d.audit_l1_errors))) {
+      const total = audits.reduce((s, a) => s + num(a.count), 0);
+      const note = audits.length ? 'Audited on: ' + audits.map(a => `${fmtDay(a.date, {day:'numeric', month:'short'})} (${num(a.count)})`).join(', ') : '';
+      panel('Audit', [['Audits done', total], ['Level 1 errors', num(d.audit_l1_errors)]], note);
+    }
+
+    // praise
+    if (met) {
+      const line = praiseFor(me, dateStr);
+      ctx.font = `700 42px ${DISPLAY}`;
+      const ls = wrap(ctx, line, IN - 80), bh = 48 + ls.length * 58;
+      if (!dry) {
+        rr(ctx, PAD, y, IN, bh, 28); ctx.fillStyle = C.saffron; ctx.fill();
+        ctx.fillStyle = C.midnight; ctx.font = `700 42px ${DISPLAY}`; ctx.textAlign = 'center';
+        ls.forEach((l, i) => ctx.fillText(l, W / 2, y + 24 + 42 + i * 58));
+      }
+      y += bh + 28;
+    }
+
+    // reason
+    if (d.shortfall_reason) {
+      ctx.font = `500 32px ${BODY}`;
+      const ls = wrap(ctx, d.shortfall_reason, IN - 64), bh = 36 + 34 + 20 + ls.length * 44 + 28;
+      if (!dry) {
+        rr(ctx, PAD, y, IN, bh, 28); ctx.fillStyle = 'rgba(255,122,107,.14)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(255,122,107,.55)'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.textAlign = 'left'; ctx.fillStyle = C.coral; ctx.font = `700 28px ${DISPLAY}`; ctx.fillText('Reason for shortfall', PAD + 32, y + 36 + 26);
+        ctx.fillStyle = C.white; ctx.font = `500 32px ${BODY}`;
+        ls.forEach((l, i) => ctx.fillText(l, PAD + 32, y + 36 + 34 + 20 + 32 + i * 44));
+      }
+      y += bh + 28;
+    }
+    return y - 28 + PAD;
+  }
+
+  async function render(me, dateStr, d, audits){
+    try {
+      await Promise.all([document.fonts.load(`700 40px "Bricolage Grotesque"`), document.fonts.load(`500 28px "Instrument Sans"`)]);
+    } catch (e) { /* fall back to system fonts */ }
+    const scratch = document.createElement('canvas').getContext('2d');
+    const H = Math.max(Math.ceil(draw(scratch, true, me, dateStr, d, audits, 0)), 1000);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    draw(cv.getContext('2d'), false, me, dateStr, d, audits, H);
+    const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+    if (!blob) throw new Error('image');
+    return blob;
+  }
+  return { render, praiseFor, PRAISE };
+})();
+
+/* =====================================================================
    DAILY UPDATE  (form, save, share)
    ===================================================================== */
 const Entry = (() => {
@@ -600,7 +799,7 @@ const Entry = (() => {
     reservation: g('inReservation'), rates: g('inRates'), leads: g('inLeads'), sr: g('inSr'), l1: g('inL1'),
     auditRows: g('auditRows'), addAudit: g('addAuditRow'), auditTotal: g('auditTotal'),
     meter: g('meter'), fill: g('meterFill'), meterText: g('meterText'),
-    share: g('shareCard'), shareText: g('shareText'), shareBtn: g('shareBtn'), copyBtn: g('copyBtn')
+    share: g('shareCard'), shareImg: g('shareImg'), photoBtn: g('photoBtn'), shareMsg: g('shareMsg'), shareText: g('shareText'), shareBtn: g('shareBtn'), copyBtn: g('copyBtn')
   };
   let me = null, date = '', lastTarget = null, seq = 0, saving = false;
 
@@ -701,6 +900,39 @@ const Entry = (() => {
     if (!entry) { f.share.hidden = true; return; }
     f.shareText.textContent = buildShareText(me, date, entry, audits);
     f.share.hidden = false;
+    paintCard(entry, audits);
+  }
+
+  /* ----- photo card ----- */
+  let cardBlob = null, cardUrl = '', cardSeq = 0, cardDate = '';
+  async function paintCard(entry, audits){
+    const mine = ++cardSeq;
+    f.shareMsg.textContent = '';
+    f.photoBtn.disabled = true;
+    try {
+      const blob = await CardImage.render(me, date, entry, audits);
+      if (mine !== cardSeq) return;
+      if (cardUrl) URL.revokeObjectURL(cardUrl);
+      cardBlob = blob; cardDate = date; cardUrl = URL.createObjectURL(blob);
+      f.shareImg.src = cardUrl; f.shareImg.hidden = false;
+      f.photoBtn.disabled = false;
+    } catch (e) {
+      if (mine !== cardSeq) return;
+      cardBlob = null; f.shareImg.hidden = true;
+      f.shareMsg.textContent = "Couldn't make the picture. You can still share the text.";
+    }
+  }
+  async function sharePhoto(){
+    if (!cardBlob) return;
+    const file = new File([cardBlob], `email-update-${cardDate}.png`, {type: 'image/png'});
+    if (navigator.canShare && navigator.canShare({files: [file]})) {
+      try { await navigator.share({files: [file]}); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a');
+    a.href = cardUrl; a.download = file.name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    f.shareMsg.textContent = 'Picture saved to your phone. Open WhatsApp and attach it.';
   }
 
   async function load(){
@@ -861,6 +1093,7 @@ const Entry = (() => {
     recalc();
   });
   f.shareBtn.addEventListener('click', shareNow);
+  f.photoBtn.addEventListener('click', sharePhoto);
   f.copyBtn.addEventListener('click', copyNow);
 
   /* ----- public ----- */
