@@ -3071,14 +3071,14 @@ const Requests = (() => {
   const dm = s => fmtDay(s, { day: 'numeric', month: 'short' });
   const dmy = s => fmtDay(s, { day: 'numeric', month: 'short', year: 'numeric' });
   const wdm = s => fmtDay(s, { weekday: 'short', day: 'numeric', month: 'short' });
-  const range = r => r.from_date === r.to_date ? dm(r.from_date) : `${dm(r.from_date)} to ${dm(r.to_date)}`;
+  const range = r => r.second_date ? `${dm(r.from_date)} and ${dm(r.second_date)}` : r.from_date === r.to_date ? dm(r.from_date) : `${dm(r.from_date)} to ${dm(r.to_date)}`;
   const needsEmail = r => r.kind === 'leave' && r.to_date > r.from_date;
 
   /* ----- pure: one week's picture (or all requests), csv and text ----- */
   const live = r => r.status !== 'cancelled';
   function weekModel(reqs, nameOf, start){
     const all = !start || start === 'all', end = all ? '' : addDays(start, 6);
-    const rows = reqs.filter(r => all || (r.from_date <= end && r.to_date >= start))
+    const rows = reqs.filter(r => all || (r.from_date <= end && r.to_date >= start) || (r.second_date && r.second_date >= start && r.second_date <= end))
       .map(r => Object.assign({}, r, { name: (nameOf(r.associate_id) || {}).name || 'Unknown', emp: (nameOf(r.associate_id) || {}).emp_id || '', lob: (nameOf(r.associate_id) || {}).lob || '' }))
       .sort((a, b) => all ? a.from_date.localeCompare(b.from_date) || a.name.localeCompare(b.name) : a.name.localeCompare(b.name) || a.from_date.localeCompare(b.from_date));
     const n = k => rows.filter(r => r.kind === k && live(r)).length;
@@ -3095,8 +3095,8 @@ const Requests = (() => {
   }
   const csvCell = v => { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   function csvOf(m){
-    const head = ['Name', 'Employee ID', 'LOB', 'Request', 'From', 'To', 'Days', 'Reason', 'Leave email', 'Status', 'Submitted'];
-    const lines = [head].concat(m.rows.map(r => [r.name, r.emp, r.lob, KINDS[r.kind], r.from_date, r.to_date, spanDays(r.from_date, r.to_date), r.reason || '', emailText(r), live(r) ? 'Active' : 'Cancelled', r.created_at ? String(r.created_at).slice(0, 10) : '']));
+    const head = ['Name', 'Employee ID', 'LOB', 'Request', 'From', 'To', 'Second day', 'Days', 'Reason', 'Leave email', 'Status', 'Submitted'];
+    const lines = [head].concat(m.rows.map(r => [r.name, r.emp, r.lob, KINDS[r.kind], r.from_date, r.to_date, r.second_date || '', r.second_date ? 2 : spanDays(r.from_date, r.to_date), r.reason || '', emailText(r), live(r) ? 'Active' : 'Cancelled', r.created_at ? String(r.created_at).slice(0, 10) : '']));
     return lines.map(l => l.map(csvCell).join(',')).join('\r\n');
   }
   function mailtoUrl(to, cc, subject, body){
@@ -3249,10 +3249,12 @@ const Requests = (() => {
       if (!isAdmin && !weekOpen(mondayOf(s2), t)) return setMsg(`Requests for that week closed on ${wdm(cutoffOf(mondayOf(s2)))}, 11:59 PM. Please talk to your manager.`);
       dates.push(s2);
     }
-    if (dates.some(d => mine.some(r => live(r) && r.kind === kind && r.from_date === d && r.to_date === (kind === 'leave' ? to : d)))) return setMsg('You already have this request.');
+    const taken = new Set(); mine.filter(r => live(r) && r.kind === kind).forEach(r => { if (kind === 'leave') { if (r.from_date === from && r.to_date === to) taken.add(from); } else { taken.add(r.from_date); if (r.second_date) taken.add(r.second_date); } });
+    if (dates.some(d => taken.has(d))) return setMsg('You already have this request.');
+    dates.sort();
     busy = true; f.submit.disabled = true; setMsg('Submitting…');
     try {
-      const rows = dates.map(d => ({ associate_id: sub.id, kind, from_date: d, to_date: kind === 'leave' ? to : d, reason: f.reason.value.trim() || null, email_sent: false }));
+      const rows = [{ associate_id: sub.id, kind, from_date: dates[0], to_date: kind === 'leave' ? to : dates[0], second_date: kind === 'weekoff' && dates[1] ? dates[1] : null, reason: f.reason.value.trim() || null, email_sent: false }];
       const r = await sb.from('leave_requests').insert(rows).select();
       if (r.error) throw r.error;
       lastReq = (r.data && r.data[0]) || rows[0]; setMsg('');
