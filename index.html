@@ -132,6 +132,11 @@
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px}
   .f{display:block;min-width:0}
   .f.wide{grid-column:1 / -1}
+  .reason{margin-top:14px}
+  .reason[hidden]{display:none}
+  .reason span{display:block;font-size:14px;font-weight:600;color:#B4372A;margin-bottom:6px}
+  .reason textarea{width:100%;min-height:76px;border-radius:12px;border:1.5px solid #F0B8B0;background:#FFF9F8;padding:12px 14px;font:inherit;font-size:16px;color:var(--ink);resize:vertical}
+  .reason textarea:focus{border-color:var(--orchid);outline:none;box-shadow:0 0 0 3px rgba(108,77,246,.18)}
   .f span{display:block;font-size:14px;font-weight:500;color:var(--muted);margin-bottom:6px}
   .f input,.arow input{width:100%;height:52px;border-radius:12px;border:1.5px solid #D9D5EE;background:#FBFAFF;padding:0 14px;font:inherit;font-size:18px;font-weight:600;color:var(--ink);transition:border-color .15s, box-shadow .15s}
   .f input:focus,.arow input:focus{border-color:var(--orchid);outline:none;box-shadow:0 0 0 3px rgba(108,77,246,.18)}
@@ -286,6 +291,8 @@
             <label class="f"><span>Rates and availability</span>
               <input class="num" id="inRates" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="0"></label>
           </div>
+          <label class="f reason" id="fReason" hidden><span>Why was the target not met?</span>
+            <textarea id="inReason" maxlength="200" rows="3" placeholder="Write the reason in a line or two"></textarea></label>
           <div class="meter" id="meter" hidden>
             <div class="bar"><div class="fill" id="meterFill"></div></div>
             <p id="meterText"></p>
@@ -567,6 +574,7 @@ function buildShareText(me, dateStr, d, audits){
     L.push(line);
     L.push(`Reservation: ${num(d.reservation)}`);
     L.push(`Rates and availability: ${num(d.rates_availability)}`);
+    if (d.shortfall_reason) L.push(`Reason for shortfall: ${d.shortfall_reason}`);
   }
   if (me.does_crm && (num(d.crm_leads) || num(d.crm_sr))) {
     L.push('', '*CRM*', `Leads posted: ${num(d.crm_leads)}`, `SR created: ${num(d.crm_sr)}`);
@@ -588,7 +596,7 @@ const Entry = (() => {
   const f = {
     chips: g('dateChips'), hint: g('updHint'), form: g('updForm'), msg: g('updMsg'), save: g('saveBtn'),
     secCrm: g('secCrm'), secAudit: g('secAudit'),
-    fTarget: g('fTarget'), target: g('inTarget'), fActioned: g('fActioned'), actioned: g('inActioned'),
+    fReason: g('fReason'), reason: g('inReason'), fTarget: g('fTarget'), target: g('inTarget'), fActioned: g('fActioned'), actioned: g('inActioned'),
     reservation: g('inReservation'), rates: g('inRates'), leads: g('inLeads'), sr: g('inSr'), l1: g('inL1'),
     auditRows: g('auditRows'), addAudit: g('addAuditRow'), auditTotal: g('auditTotal'),
     meter: g('meter'), fill: g('meterFill'), meterText: g('meterText'),
@@ -599,6 +607,13 @@ const Entry = (() => {
   const toInt = v => { v = String(v == null ? '' : v).trim(); return v === '' ? 0 : parseInt(v, 10); };
   const setVal = (el, v) => { el.value = (v === null || v === undefined) ? '' : String(v); };
   const showTarget = () => !(me.does_audit || me.does_crm);
+
+  const REASON_GAP = 7;   // a reason is needed when actioned is more than this far below the target
+  function needReason(){
+    if (!showTarget()) return false;
+    const t = toInt(f.target.value);
+    return t - toInt(f.actioned.value) > REASON_GAP;
+  }
 
   function setMsg(text, ok){
     f.msg.textContent = text || '';
@@ -643,6 +658,7 @@ const Entry = (() => {
 
   /* ----- live numbers ----- */
   function recalc(){
+    f.fReason.hidden = !(needReason() && f.actioned.value.trim() !== '');
     const t = toInt(f.target.value), a = toInt(f.actioned.value);
     if (showTarget() && t > 0 && f.actioned.value.trim() !== '') {
       const pct = Math.round(a / t * 100);
@@ -663,6 +679,7 @@ const Entry = (() => {
   function fill(entry, audits){
     setVal(f.target, entry ? entry.email_target : (lastTarget !== null ? lastTarget : me.default_target));
     setVal(f.actioned, entry ? entry.emails_actioned : '');
+    setVal(f.reason, entry ? entry.shortfall_reason : '');
     setVal(f.reservation, entry ? entry.reservation : '');
     setVal(f.rates, entry ? entry.rates_availability : '');
     setVal(f.leads, entry ? entry.crm_leads : '');
@@ -728,12 +745,17 @@ const Entry = (() => {
   function collect(){
     const out = {payload: null, audits: [], error: ''};
     if (showTarget() && f.target.value.trim() === '') { out.error = 'Enter your email target.'; return out; }
+    if (needReason() && f.reason.value.trim() === '') {
+      f.fReason.hidden = false; f.reason.focus();
+      out.error = 'Write why the target was not met.'; return out;
+    }
     const p = {
       associate_id: me.id, entry_date: date, entered_by: me.id,
       emails_actioned: toInt(f.actioned.value),
       reservation: toInt(f.reservation.value),
       rates_availability: toInt(f.rates.value),
-      email_target: showTarget() ? toInt(f.target.value) : null
+      email_target: showTarget() ? toInt(f.target.value) : null,
+      shortfall_reason: needReason() ? f.reason.value.trim() : null
     };
     if (me.does_crm)   { p.crm_leads = toInt(f.leads.value); p.crm_sr = toInt(f.sr.value); }
     if (me.does_audit) {
