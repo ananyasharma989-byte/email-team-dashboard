@@ -112,9 +112,50 @@
   .who-name{font-family:var(--display);font-weight:600;font-size:19px;line-height:1.2}
   .who-meta{font-size:14.5px;color:var(--muted);margin-top:3px}
   .role{background:#FFEBBF;color:#6B4700;font-size:12.5px;font-weight:600;padding:2px 10px;border-radius:999px}
-  .soon{margin-top:18px;border:1.5px dashed #CFC9EC;border-radius:18px;padding:22px 22px}
-  .soon h2{font-family:var(--display);font-weight:600;font-size:18px}
-  .soon p{margin-top:4px;color:var(--muted);font-size:15px;max-width:46ch}
+  /* ---------- Daily update ---------- */
+  .update{margin-top:36px}
+  .update h2{font-family:var(--display);font-weight:700;font-size:24px;letter-spacing:-.02em}
+  .chips{display:flex;gap:8px;margin-top:14px}
+  .chip{flex:1 1 0;min-width:0;padding:10px 12px;border-radius:14px;border:1.5px solid var(--line);background:#fff;text-align:left;line-height:1.25;transition:border-color .15s, background .15s}
+  .chip b{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chip small{color:var(--muted);font-size:13px}
+  .chip.on{border-color:var(--orchid);background:#F0EDFF;box-shadow:inset 0 0 0 1px var(--orchid)}
+  .hint{margin-top:12px;font-size:14.5px;color:var(--muted);min-height:22px}
+  .card{background:#fff;border-radius:20px;padding:18px 18px 20px;margin-top:14px;box-shadow:0 1px 2px rgba(27,24,64,.05)}
+  .card h3{font-family:var(--display);font-weight:600;font-size:18px;margin-bottom:14px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px}
+  .f{display:block;min-width:0}
+  .f.wide{grid-column:1 / -1}
+  .f span{display:block;font-size:14px;font-weight:500;color:var(--muted);margin-bottom:6px}
+  .f input,.arow input{width:100%;height:52px;border-radius:12px;border:1.5px solid #D9D5EE;background:#FBFAFF;padding:0 14px;font:inherit;font-size:18px;font-weight:600;color:var(--ink);transition:border-color .15s, box-shadow .15s}
+  .f input:focus,.arow input:focus{border-color:var(--orchid);outline:none;box-shadow:0 0 0 3px rgba(108,77,246,.18)}
+  .f input::placeholder,.arow input::placeholder{color:#B7B2D3;font-weight:500}
+  .meter{margin-top:18px}
+  .bar{height:10px;border-radius:99px;background:#ECE9FA;overflow:hidden}
+  .fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--orchid),#9A82FF);transition:width .4s ease}
+  .meter.met .fill{background:linear-gradient(90deg,var(--mint),#7BE0BD)}
+  .meter p{margin-top:8px;font-size:14.5px;font-weight:600}
+  .arow{display:grid;grid-template-columns:minmax(0,1fr) 92px 44px;gap:8px;align-items:center;margin-bottom:10px}
+  .arow.head span{font-size:14px;font-weight:500;color:var(--muted)}
+  .arow input[type=date]{padding:0 10px;font-size:16px}
+  .rm{height:52px;border-radius:12px;font-size:22px;color:var(--muted)}
+  .rm:hover{background:#F3F1FB;color:var(--ink)}
+  .ghostbtn{color:var(--orchid);font-weight:600;font-size:15px;padding:6px 0}
+  .total{margin:6px 0 16px;font-size:14.5px;color:var(--muted);font-weight:500}
+  .upd-msg{min-height:22px;margin-top:14px;font-size:14.5px;color:#B8402E}
+  .upd-msg.ok{color:#0F7A58;font-weight:600}
+  .primary{width:100%;height:56px;margin-top:6px;border-radius:16px;background:var(--orchid);color:#fff;font-family:var(--display);font-weight:700;font-size:18px;transition:background .15s, transform .1s}
+  .primary:hover{background:#5A3CE0}
+  .primary:active{transform:scale(.985)}
+  .primary:disabled{opacity:.6;cursor:default}
+  .share{margin-top:24px;background:#fff;border-radius:20px;padding:18px;border:1.5px solid var(--line)}
+  .share h3{font-family:var(--display);font-weight:600;font-size:18px}
+  .share pre{white-space:pre-wrap;word-break:break-word;font-family:var(--body);font-size:15px;line-height:1.55;background:#F3F1FB;border-radius:14px;padding:14px;margin:12px 0}
+  .share-btns{display:flex;gap:10px}
+  .btn-share{flex:1.4;height:50px;border-radius:14px;background:var(--saffron);color:var(--ink);font-weight:700;font-size:16px}
+  .btn-share:hover{background:#FFC04D}
+  .btn-copy{flex:1;height:50px;border-radius:14px;border:1.5px solid #CFC9EC;font-weight:600;font-size:16px;color:var(--ink)}
+  .btn-copy:hover{background:#F3F1FB}
 
   @media (min-width:760px){
     .lock-body{max-width:360px}
@@ -207,10 +248,65 @@
       </div>
     </div>
 
-    <div class="soon">
-      <h2>Your daily update will live here</h2>
-      <p>Productivity entry, your roster and team briefings are being added next.</p>
-    </div>
+    <section class="update" aria-labelledby="updTitle">
+      <h2 id="updTitle">Daily update</h2>
+      <div class="chips" id="dateChips" role="group" aria-label="Shift date"></div>
+      <p class="hint" id="updHint"></p>
+
+      <form id="updForm" novalidate autocomplete="off">
+        <section class="card" id="secEmails" aria-labelledby="hEmails">
+          <h3 id="hEmails">Emails</h3>
+          <div class="grid2">
+            <label class="f" id="fTarget"><span>Email target</span>
+              <input class="num" id="inTarget" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="0"></label>
+            <label class="f" id="fActioned"><span>Emails actioned</span>
+              <input class="num" id="inActioned" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="0"></label>
+            <label class="f"><span>Reservation</span>
+              <input class="num" id="inReservation" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="0"></label>
+            <label class="f"><span>Rates and availability</span>
+              <input class="num" id="inRates" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="0"></label>
+          </div>
+          <div class="meter" id="meter" hidden>
+            <div class="bar"><div class="fill" id="meterFill"></div></div>
+            <p id="meterText"></p>
+          </div>
+        </section>
+
+        <section class="card" id="secCrm" aria-labelledby="hCrm" hidden>
+          <h3 id="hCrm">CRM</h3>
+          <div class="grid2">
+            <label class="f"><span>Leads posted</span>
+              <input class="num" id="inLeads" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="0"></label>
+            <label class="f"><span>SR created</span>
+              <input class="num" id="inSr" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="0"></label>
+          </div>
+        </section>
+
+        <section class="card" id="secAudit" aria-labelledby="hAudit" hidden>
+          <h3 id="hAudit">Audit</h3>
+          <div class="arow head" aria-hidden="true"><span>Date audited</span><span>Audits</span><span></span></div>
+          <div id="auditRows"></div>
+          <button type="button" class="ghostbtn" id="addAuditRow">+ Add another date</button>
+          <p class="total" id="auditTotal"></p>
+          <div class="grid2">
+            <label class="f"><span>Level 1 errors</span>
+              <input class="num" id="inL1" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="0"></label>
+          </div>
+        </section>
+
+        <p class="upd-msg" id="updMsg" role="alert" aria-live="polite"></p>
+        <button class="primary" id="saveBtn" type="submit">Save update</button>
+      </form>
+
+      <section class="share" id="shareCard" hidden aria-labelledby="hShare">
+        <h3 id="hShare">Share with the team</h3>
+        <pre id="shareText"></pre>
+        <div class="share-btns">
+          <button type="button" class="btn-share" id="shareBtn">Share on WhatsApp</button>
+          <button type="button" class="btn-copy" id="copyBtn">Copy text</button>
+        </div>
+      </section>
+    </section>
   </main>
 </section>
 
@@ -353,6 +449,7 @@ function showHome(me){
   els.whoRole.textContent = sentenceCase(me.role);
   show('home');
   window.scrollTo(0,0);
+  Entry.init(me);
 }
 
 /* =====================================================================
@@ -360,7 +457,7 @@ function showHome(me){
    ===================================================================== */
 async function loadMe(userId){
   const { data, error } = await sb.from('associates')
-    .select('emp_id,name,team,role,active')
+    .select('id,emp_id,name,team,role,active,does_audit,does_crm,default_target')
     .eq('auth_user_id', userId)
     .maybeSingle();
   if (error) throw error;
@@ -419,6 +516,325 @@ els.signOut.addEventListener('click', async () => {
   try { await sb.auth.signOut(); } catch (e) {}
   showLogin();
 });
+
+/* =====================================================================
+   DATE + TEXT HELPERS FOR THE DAILY UPDATE
+   ===================================================================== */
+function istDate(offsetDays){            // 'YYYY-MM-DD' in India time, offset in days
+  const t = new Date(Date.now() + (offsetDays || 0) * 86400000);
+  return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(t);
+}
+function fmtDay(dateStr, opts){
+  return new Intl.DateTimeFormat('en-IN', Object.assign({timeZone:'Asia/Kolkata'}, opts))
+    .format(new Date(dateStr + 'T12:00:00+05:30'));
+}
+const EXTENDED_SHIFT_BONUS = 20;          // added to the email target on 12-hour shifts (comes from the roster later)
+
+/* The WhatsApp message. Sections that do not apply to this person are left out. */
+function buildShareText(me, dateStr, d, audits){
+  const num = v => Number(v) || 0;
+  const hasTarget = d.email_target !== null && d.email_target !== undefined && d.email_target !== '';
+  const L = [];
+  L.push('*Email Team – Daily Update*');
+  L.push(`${me.name} | ${fmtDay(dateStr, {weekday:'short', day:'numeric', month:'short'})}`);
+
+  const hasEmails = hasTarget || num(d.emails_actioned) || num(d.reservation) || num(d.rates_availability);
+  if (hasEmails) {
+    L.push('', '*Emails*');
+    if (hasTarget) L.push(`Target: ${num(d.email_target)}`);
+    let line = `Emails actioned: ${num(d.emails_actioned)}`;
+    if (hasTarget && num(d.email_target) > 0) line += ` (${Math.round(num(d.emails_actioned) / num(d.email_target) * 100)}%)`;
+    L.push(line);
+    L.push(`Reservation: ${num(d.reservation)}`);
+    L.push(`Rates and availability: ${num(d.rates_availability)}`);
+  }
+  if (me.does_crm && (num(d.crm_leads) || num(d.crm_sr))) {
+    L.push('', '*CRM*', `Leads posted: ${num(d.crm_leads)}`, `SR created: ${num(d.crm_sr)}`);
+  }
+  if (me.does_audit && (audits.length || num(d.audit_l1_errors))) {
+    const total = audits.reduce((s, a) => s + num(a.count), 0);
+    L.push('', '*Audit*', `Audits done: ${total}`);
+    audits.forEach(a => L.push(`• ${fmtDay(a.date, {day:'numeric', month:'short'})}: ${num(a.count)}`));
+    L.push(`Level 1 errors: ${num(d.audit_l1_errors)}`);
+  }
+  return L.join('\n');
+}
+
+/* =====================================================================
+   DAILY UPDATE  (form, save, share)
+   ===================================================================== */
+const Entry = (() => {
+  const g = id => document.getElementById(id);
+  const f = {
+    chips: g('dateChips'), hint: g('updHint'), form: g('updForm'), msg: g('updMsg'), save: g('saveBtn'),
+    secCrm: g('secCrm'), secAudit: g('secAudit'),
+    fTarget: g('fTarget'), target: g('inTarget'), fActioned: g('fActioned'), actioned: g('inActioned'),
+    reservation: g('inReservation'), rates: g('inRates'), leads: g('inLeads'), sr: g('inSr'), l1: g('inL1'),
+    auditRows: g('auditRows'), addAudit: g('addAuditRow'), auditTotal: g('auditTotal'),
+    meter: g('meter'), fill: g('meterFill'), meterText: g('meterText'),
+    share: g('shareCard'), shareText: g('shareText'), shareBtn: g('shareBtn'), copyBtn: g('copyBtn')
+  };
+  let me = null, date = '', lastTarget = null, seq = 0, saving = false;
+
+  const toInt = v => { v = String(v == null ? '' : v).trim(); return v === '' ? 0 : parseInt(v, 10); };
+  const setVal = (el, v) => { el.value = (v === null || v === undefined) ? '' : String(v); };
+  const showTarget = () => !(me.does_audit || me.does_crm);
+
+  function setMsg(text, ok){
+    f.msg.textContent = text || '';
+    f.msg.classList.toggle('ok', !!ok);
+  }
+
+  /* ----- date chips ----- */
+  function buildChips(){
+    f.chips.innerHTML = '';
+    [0, -1, -2].forEach(off => {
+      const d = istDate(off);
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.dataset.d = d;
+      const name = off === 0 ? 'Today' : off === -1 ? 'Yesterday' : fmtDay(d, {weekday:'long'});
+      b.innerHTML = `<b>${name}</b><small>${fmtDay(d, {day:'numeric', month:'short'})}</small>`;
+      f.chips.appendChild(b);
+    });
+  }
+  function markChip(){
+    [...f.chips.children].forEach(c => c.classList.toggle('on', c.dataset.d === date));
+  }
+
+  /* ----- audit rows ----- */
+  function addAuditRow(d, c){
+    const row = document.createElement('div');
+    row.className = 'arow';
+    row.innerHTML =
+      '<input type="date" class="ad" aria-label="Date audited">' +
+      '<input type="text" class="ac num" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0" aria-label="Audits on that date">' +
+      '<button type="button" class="rm" aria-label="Remove this date">×</button>';
+    row.querySelector('.ad').max = date;
+    if (d) row.querySelector('.ad').value = d;
+    if (c) row.querySelector('.ac').value = c;
+    f.auditRows.appendChild(row);
+  }
+  function readAuditRows(){
+    return [...f.auditRows.querySelectorAll('.arow')].map(r => ({
+      date: r.querySelector('.ad').value,
+      count: r.querySelector('.ac').value.trim()
+    }));
+  }
+
+  /* ----- live numbers ----- */
+  function recalc(){
+    const t = toInt(f.target.value), a = toInt(f.actioned.value);
+    if (showTarget() && t > 0 && f.actioned.value.trim() !== '') {
+      const pct = Math.round(a / t * 100);
+      f.meter.hidden = false;
+      f.meter.classList.toggle('met', pct >= 100);
+      f.fill.style.width = Math.min(100, pct) + '%';
+      f.meterText.textContent = pct >= 100 ? `${pct}% of target, target met` : `${pct}% of target`;
+    } else {
+      f.meter.hidden = true;
+    }
+    if (me.does_audit) {
+      const total = readAuditRows().reduce((s, r) => s + toInt(r.count), 0);
+      f.auditTotal.textContent = `Total audits: ${total}`;
+    }
+  }
+
+  /* ----- fill the form for one date ----- */
+  function fill(entry, audits){
+    setVal(f.target, entry ? entry.email_target : (lastTarget !== null ? lastTarget : me.default_target));
+    setVal(f.actioned, entry ? entry.emails_actioned : '');
+    setVal(f.reservation, entry ? entry.reservation : '');
+    setVal(f.rates, entry ? entry.rates_availability : '');
+    setVal(f.leads, entry ? entry.crm_leads : '');
+    setVal(f.sr, entry ? entry.crm_sr : '');
+    setVal(f.l1, entry ? entry.audit_l1_errors : '');
+    f.auditRows.innerHTML = '';
+    if (me.does_audit) {
+      (audits || []).forEach(a => addAuditRow(a.audited_date, a.audits_count));
+      if (!(audits || []).length) addAuditRow('', '');
+    }
+    f.hint.textContent = entry
+      ? `Saved for ${fmtDay(date, {weekday:'long', day:'numeric', month:'long'})}. Change anything and save again.`
+      : 'Nothing saved for this date yet.';
+    recalc();
+    renderShare(entry, audits ? audits.map(a => ({date: a.audited_date, count: a.audits_count})) : []);
+  }
+
+  function renderShare(entry, audits){
+    if (!entry) { f.share.hidden = true; return; }
+    f.shareText.textContent = buildShareText(me, date, entry, audits);
+    f.share.hidden = false;
+  }
+
+  async function load(){
+    const mine = ++seq;
+    setMsg('');
+    f.hint.textContent = 'Loading…';
+    try {
+      const [e, a] = await Promise.all([
+        sb.from('productivity_entries').select('*').eq('associate_id', me.id).eq('entry_date', date).maybeSingle(),
+        me.does_audit
+          ? sb.from('audit_dates').select('audited_date,audits_count').eq('associate_id', me.id).eq('entry_date', date).order('audited_date', {ascending: true})
+          : Promise.resolve({data: []})
+      ]);
+      if (e.error) throw e.error;
+      if (a.error) throw a.error;
+      if (mine !== seq) return;
+      fill(e.data || null, a.data || []);
+    } catch (err) {
+      if (mine !== seq) return;
+      f.hint.textContent = '';
+      setMsg(errorText(err).replace('Something went wrong. Try again in a moment.', "Couldn't load this date. Check your connection and try again."));
+    }
+  }
+
+  async function fetchLastTarget(){
+    lastTarget = null;
+    if (!showTarget()) return;
+    try {
+      const r = await sb.from('productivity_entries').select('email_target,entry_date')
+        .eq('associate_id', me.id).not('email_target', 'is', null)
+        .order('entry_date', {ascending: false}).limit(1);
+      if (r.data && r.data.length) lastTarget = r.data[0].email_target;
+    } catch (e) { /* the target just starts empty */ }
+  }
+
+  function select(d){
+    date = d; markChip();
+    return load();
+  }
+
+  /* ----- read + check the form ----- */
+  function collect(){
+    const out = {payload: null, audits: [], error: ''};
+    if (showTarget() && f.target.value.trim() === '') { out.error = 'Enter your email target.'; return out; }
+    const p = {
+      associate_id: me.id, entry_date: date, entered_by: me.id,
+      emails_actioned: toInt(f.actioned.value),
+      reservation: toInt(f.reservation.value),
+      rates_availability: toInt(f.rates.value),
+      email_target: showTarget() ? toInt(f.target.value) : null
+    };
+    if (me.does_crm)   { p.crm_leads = toInt(f.leads.value); p.crm_sr = toInt(f.sr.value); }
+    if (me.does_audit) {
+      p.audit_l1_errors = toInt(f.l1.value);
+      const seen = new Set();
+      for (const r of readAuditRows()) {
+        if (!r.date && !r.count) continue;                       // empty row, skip
+        if (!r.date)  { out.error = 'Pick the date for each audit row.'; return out; }
+        if (toInt(r.count) < 1) { out.error = 'Enter how many audits you did on each date.'; return out; }
+        if (r.date > date) { out.error = "An audit date can't be after the day you did the audits."; return out; }
+        if (seen.has(r.date)) { out.error = 'Each audit date can appear only once. Combine the counts.'; return out; }
+        seen.add(r.date);
+        out.audits.push({date: r.date, count: toInt(r.count)});
+      }
+    }
+    out.payload = p;
+    return out;
+  }
+
+  function saveErrorText(e){
+    if (e && (e.code === '42501' || /row-level security/i.test(e.message || ''))) {
+      return 'You can save only for today and the last two days.';
+    }
+    const t = errorText(e);
+    return t.startsWith('Something went wrong') ? "Couldn't save. Try again in a moment." : t;
+  }
+
+  async function save(ev){
+    ev.preventDefault();
+    if (saving) return;
+    const c = collect();
+    if (c.error) { setMsg(c.error); return; }
+    saving = true; f.save.disabled = true; f.save.textContent = 'Saving…'; setMsg('');
+    try {
+      const r1 = await sb.from('productivity_entries').upsert(c.payload, {onConflict: 'associate_id,entry_date'});
+      if (r1.error) throw r1.error;
+      if (me.does_audit) {
+        if (c.audits.length) {
+          const rows = c.audits.map(a => ({associate_id: me.id, entry_date: date, audited_date: a.date, audits_count: a.count}));
+          const r2 = await sb.from('audit_dates').upsert(rows, {onConflict: 'associate_id,entry_date,audited_date'});
+          if (r2.error) throw r2.error;
+        }
+        const old = await sb.from('audit_dates').select('audited_date').eq('associate_id', me.id).eq('entry_date', date);
+        if (old.error) throw old.error;
+        const keep = new Set(c.audits.map(a => a.date));
+        const drop = (old.data || []).map(x => x.audited_date).filter(d => !keep.has(d));
+        if (drop.length) {
+          const r3 = await sb.from('audit_dates').delete().eq('associate_id', me.id).eq('entry_date', date).in('audited_date', drop);
+          if (r3.error) throw r3.error;
+        }
+      }
+      if (c.payload.email_target !== null) lastTarget = c.payload.email_target;
+      setMsg('Saved.', true);
+      f.hint.textContent = `Saved for ${fmtDay(date, {weekday:'long', day:'numeric', month:'long'})}. Change anything and save again.`;
+      renderShare(c.payload, c.audits);
+      f.share.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+    } catch (e) {
+      setMsg(saveErrorText(e));
+    } finally {
+      saving = false; f.save.disabled = false; f.save.textContent = 'Save update';
+    }
+  }
+
+  /* ----- share ----- */
+  async function shareNow(){
+    const text = f.shareText.textContent;
+    if (navigator.share) {
+      try { await navigator.share({text}); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  }
+  async function copyNow(){
+    const text = f.shareText.textContent;
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e2) {}
+      document.body.removeChild(ta);
+    }
+    f.copyBtn.textContent = 'Copied';
+    setTimeout(() => { f.copyBtn.textContent = 'Copy text'; }, 1600);
+  }
+
+  /* ----- wiring (once) ----- */
+  f.form.addEventListener('submit', save);
+  f.form.addEventListener('input', e => {
+    if (e.target.classList.contains('num')) e.target.value = e.target.value.replace(/\D+/g, '');
+    recalc();
+  });
+  f.chips.addEventListener('click', e => {
+    const b = e.target.closest('.chip');
+    if (b && b.dataset.d !== date) select(b.dataset.d);
+  });
+  f.addAudit.addEventListener('click', () => addAuditRow('', ''));
+  f.auditRows.addEventListener('click', e => {
+    const b = e.target.closest('.rm');
+    if (!b) return;
+    b.closest('.arow').remove();
+    if (!f.auditRows.children.length) addAuditRow('', '');
+    recalc();
+  });
+  f.shareBtn.addEventListener('click', shareNow);
+  f.copyBtn.addEventListener('click', copyNow);
+
+  /* ----- public ----- */
+  async function init(person){
+    me = person;
+    f.fTarget.hidden = !showTarget();
+    f.fActioned.classList.toggle('wide', !showTarget());
+    f.secCrm.hidden = !me.does_crm;
+    f.secAudit.hidden = !me.does_audit;
+    f.share.hidden = true;
+    buildChips();
+    await fetchLastTarget();
+    await select(istDate(0));
+  }
+  return { init };
+})();
 
 /* =====================================================================
    START
