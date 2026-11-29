@@ -249,6 +249,26 @@
   .admin-card .chip b{font-size:14px}
   .admin-card .chip small{font-size:12.5px}
   @media (max-width:350px){.admin-card .chip{padding:9px 6px}.admin-card .chip b{font-size:12.5px}}
+  .pp-tools{display:flex;gap:8px;margin-top:12px}
+  .pp-tools input{flex:1;min-width:0;height:46px;border-radius:12px;border:1.5px solid #D9D5EE;background:#FBFAFF;padding:0 14px;font:inherit;font-size:16px;color:var(--ink)}
+  .pp-tools input:focus{border-color:var(--orchid);outline:none;box-shadow:0 0 0 3px rgba(108,77,246,.18)}
+  .pp-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .pp-chip{padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-size:14.5px;font-weight:600;color:var(--ink)}
+  .pp-chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+  .pp-box{margin-top:16px;padding:14px;border-radius:16px;background:#FFF6E0}
+  .pp-box h3{font-family:var(--display);font-size:17px;margin:0 0 4px}
+  .pp-box p{margin:0 0 8px;font-size:14.5px;color:#6B5200}
+  .pp-row{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid #EEEAF8}
+  .pp-row:last-child{border-bottom:0}
+  .pp-box .pp-row{border-color:#F0E2B8}
+  .pp-row input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--orchid)}
+  .pp-main{flex:1;min-width:0}
+  .pp-main b{display:block;font-size:16px;overflow-wrap:anywhere}
+  .pp-main span{font-size:13.5px;color:var(--muted)}
+  .pp-tag{flex:none;font-size:12.5px;font-weight:700;border-radius:999px;padding:4px 9px;background:#EDE9FF;color:#4B34C9}
+  .pp-tag.off{background:#EEE;color:#666}
+  .pp-small{flex:none;font-size:14px;font-weight:600;padding:8px 12px;border-radius:10px;border:1.5px solid #CFC9EC;color:var(--ink)}
+  .pp-count{margin-top:12px;font-size:14px;color:var(--muted)}
   .tv-head{display:flex;align-items:center;justify-content:space-between}
   .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
   .tile{border-radius:16px;padding:12px 12px 10px;background:#F3F1FB}
@@ -472,6 +492,21 @@
       <p class="upd-msg" id="rosterMsg" role="status" aria-live="polite"></p>
     </section>
 
+    <section class="card admin-card" id="people" aria-labelledby="hPeople" hidden>
+      <div class="tv-head"><h2 id="hPeople">People</h2><button type="button" class="linkbtn" id="ppRefresh">Refresh</button></div>
+      <div class="pp-box" id="ppLeavers" hidden>
+        <h3>Not in the latest roster</h3>
+        <p>These people are active but have no shift in the current roster. Untick anyone who is still working.</p>
+        <div id="ppLeaverList"></div>
+        <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="ppRemove">Remove</button></div>
+      </div>
+      <div class="pp-tools"><input id="ppSearch" type="search" placeholder="Search name or ID" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search people"></div>
+      <div class="pp-chips" id="ppChips" role="group" aria-label="Show"></div>
+      <p class="pp-count" id="ppCount"></p>
+      <div id="ppList"></div>
+      <p class="upd-msg" id="ppMsg" role="status" aria-live="polite"></p>
+    </section>
+
     <section class="card admin-card" id="adminLogins" aria-labelledby="hLogins" hidden>
       <h2 id="hLogins">Sign-in accounts</h2>
       <p class="hint" id="loginStat"></p>
@@ -639,6 +674,7 @@ function showHome(me){
   MyRoster.init(me);
   RosterAdmin.init(me);
   Logins.init(me);
+  People.init(me);
   TeamView.init(me);
 }
 
@@ -1191,6 +1227,120 @@ const SetPin = (() => {
 /* =====================================================================
    SIGN-IN ACCOUNTS  (admin creates logins, admin and supervisors reset PINs)
    ===================================================================== */
+const People = (() => {
+  const g = id => document.getElementById(id);
+  const f = { sec: g('people'), box: g('ppLeavers'), lv: g('ppLeaverList'), rm: g('ppRemove'), q: g('ppSearch'), chips: g('ppChips'),
+              count: g('ppCount'), list: g('ppList'), msg: g('ppMsg'), refresh: g('ppRefresh') };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const FILTERS = [['active', 'Active'], ['admin', 'Admins'], ['all', 'Everyone'], ['inactive', 'Removed']];
+  let me = null, all = [], leavers = [], filter = 'active', busy = false, armed = false;
+  const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
+  const isAdmin = () => me && me.role === 'admin';
+
+  /* Pure: who is active but missing from the current roster window.
+     Needs older roster history, so people who were never rostered (the bosses) are not listed. */
+  function findLeavers(people, recentIds, everIds, selfId){
+    return people.filter(p => p.active && p.id !== selfId && !recentIds.has(p.id) && everIds.has(p.id));
+  }
+
+  async function load(keepMsg){
+    f.list.innerHTML = ''; f.count.textContent = 'Loading…';
+    try {
+      const a = await sb.from('associates').select('id,emp_id,name,team,role,active,does_productivity,default_target').order('name', { ascending: true });
+      if (a.error) throw a.error;
+      all = a.data || [];
+      const from = istDate(-1), to = istDate(7);
+      const rr = await sb.from('roster_days').select('associate_id').gte('roster_date', from).lte('roster_date', to).limit(5000);
+      if (rr.error) throw rr.error;
+      const recent = new Set((rr.data || []).map(r => r.associate_id));
+      const maybe = all.filter(p => p.active && p.id !== me.id && !recent.has(p.id)).map(p => p.id);
+      let ever = new Set();
+      if (maybe.length) {
+        const eh = await sb.from('roster_days').select('associate_id').in('associate_id', maybe).limit(5000);
+        if (eh.error) throw eh.error;
+        ever = new Set((eh.data || []).map(r => r.associate_id));
+      }
+      leavers = findLeavers(all, recent, ever, me.id);
+      if (!keepMsg) setMsg('');
+      drawLeavers(); drawList();
+    } catch (e) { f.count.textContent = ''; setMsg(errorText(e)); }
+  }
+
+  function drawLeavers(){
+    armed = false;
+    f.box.hidden = leavers.length === 0;
+    f.lv.innerHTML = leavers.map(p => `<label class="pp-row"><input type="checkbox" data-id="${esc(p.id)}"${p.role === 'associate' ? ' checked' : ''}>
+      <span class="pp-main"><b>${esc(p.name)}</b><span>${esc(p.emp_id)} · ${esc(p.team)}${p.role !== 'associate' ? ' · ' + esc(sentenceCase(p.role)) : ''}</span></span></label>`).join('');
+    updateRm();
+  }
+  function picked(){ return [...f.lv.querySelectorAll('input:checked')].map(i => i.dataset.id); }
+  function updateRm(){
+    const n = picked().length;
+    armed = false;
+    f.rm.disabled = n === 0;
+    f.rm.textContent = n ? `Remove ${n} ${n === 1 ? 'person' : 'people'}` : 'Remove';
+  }
+
+  function drawList(){
+    const q = f.q.value.trim().toLowerCase();
+    const rows = all.filter(p => {
+      if (filter === 'active' && !p.active) return false;
+      if (filter === 'inactive' && p.active) return false;
+      if (filter === 'admin' && !(p.active && p.role === 'admin')) return false;
+      return !q || p.name.toLowerCase().includes(q) || p.emp_id.toLowerCase().includes(q);
+    });
+    f.chips.innerHTML = FILTERS.map(([k, t]) => `<button type="button" class="pp-chip" data-k="${k}" aria-pressed="${k === filter}">${t}</button>`).join('');
+    f.count.textContent = `${rows.length} ${rows.length === 1 ? 'person' : 'people'}`;
+    f.list.innerHTML = rows.map(p => `<div class="pp-row"><span class="pp-main"><b>${esc(p.name)}</b><span>${esc(p.emp_id)} · ${esc(p.team)}</span></span>
+      ${p.active ? (p.role !== 'associate' ? `<span class="pp-tag">${esc(sentenceCase(p.role))}</span>` : '')
+                 : `<span class="pp-tag off">Removed</span><button type="button" class="pp-small" data-restore="${esc(p.id)}">Restore</button>`}</div>`).join('')
+      || '<p class="hint" style="margin-top:12px">No one matches. Clear the search or pick another filter.</p>';
+  }
+
+  async function setActive(ids, value){
+    const r = await sb.from('associates').update({ active: value }).in('id', ids);
+    if (r.error) throw r.error;
+  }
+
+  async function removePicked(){
+    if (busy) return;
+    const ids = picked();
+    if (!ids.length) return;
+    if (!armed) { armed = true; f.rm.textContent = `Tap again to remove ${ids.length}`; setMsg('They will no longer be able to sign in. Their past data stays.'); return; }
+    busy = true; f.rm.disabled = true; setMsg('Removing…', true);
+    try {
+      await setActive(ids.filter(id => id !== me.id), false);
+      setMsg(`Removed ${ids.length} ${ids.length === 1 ? 'person' : 'people'}. You can bring anyone back from the Removed filter.`, true);
+      await load(true);
+      Logins.refresh();
+    } catch (e) { setMsg("Couldn't remove them. Try again in a moment."); updateRm(); }
+    finally { busy = false; }
+  }
+
+  async function restore(id){
+    if (busy) return;
+    busy = true; setMsg('Restoring…', true);
+    try { await setActive([id], true); setMsg('Restored.', true); await load(true); Logins.refresh(); }
+    catch (e) { setMsg("Couldn't restore. Try again in a moment."); }
+    finally { busy = false; }
+  }
+
+  f.lv.addEventListener('change', updateRm);
+  f.rm.addEventListener('click', removePicked);
+  f.q.addEventListener('input', drawList);
+  f.chips.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { filter = b.dataset.k; drawList(); } });
+  f.list.addEventListener('click', e => { const b = e.target.closest('[data-restore]'); if (b) restore(b.dataset.restore); });
+  f.refresh.addEventListener('click', () => load());
+
+  function init(person){
+    me = person;
+    f.sec.hidden = !isAdmin();
+    setMsg(''); f.q.value = ''; filter = 'active';
+    if (isAdmin()) load();
+  }
+  return { init, findLeavers };
+})();
+
 const Logins = (() => {
   const g = id => document.getElementById(id);
   const f = { sec: g('adminLogins'), stat: g('loginStat'), part: g('loginAdminPart'), pin: g('firstPin'),
