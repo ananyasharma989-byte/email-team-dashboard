@@ -616,6 +616,7 @@
       <div class="rq-dates">
         <label class="f"><span id="rqFromLabel">From</span><input type="date" id="rqFrom"></label>
         <label class="f" id="rqToWrap"><span>To</span><input type="date" id="rqTo"></label>
+        <label class="f" id="rqSecondWrap" hidden><span>Second week off (optional)</span><input type="date" id="rqSecond"></label>
       </div>
       <label class="f" style="margin-top:12px"><span>Reason (optional)</span><input id="rqReason" type="text" maxlength="200" autocomplete="off" placeholder="A few words"></label>
       <p class="hint" id="rqHint" style="margin-top:10px"></p>
@@ -745,10 +746,10 @@
       <p class="hint" id="arqCut" style="margin-top:10px"></p>
       <div class="tiles" id="arqTiles"></div>
       <div id="arqList"></div>
-      <div class="share-btns" id="arqBtns" hidden>
+      <div class="share-btns" id="arqBtns">
         <button type="button" class="btn-share" id="arqCsv">Download Excel (CSV)</button>
       </div>
-      <div class="share-btns" id="arqBtns2" hidden>
+      <div class="share-btns" id="arqBtns2">
         <button type="button" class="btn-copy" id="arqMail">Email me this list</button>
         <button type="button" class="btn-copy" id="arqCopy">Copy list</button>
       </div>
@@ -3048,7 +3049,7 @@ const Attendance = (() => {
    ===================================================================== */
 const Requests = (() => {
   const g = id => document.getElementById(id);
-  const f = { my: g('myReq'), forWrap: g('rqForWrap'), forSel: g('rqFor'), kinds: g('rqKinds'), from: g('rqFrom'), to: g('rqTo'), toWrap: g('rqToWrap'),
+  const f = { my: g('myReq'), forWrap: g('rqForWrap'), forSel: g('rqFor'), kinds: g('rqKinds'), from: g('rqFrom'), to: g('rqTo'), toWrap: g('rqToWrap'), second: g('rqSecond'), secondWrap: g('rqSecondWrap'),
               fromLabel: g('rqFromLabel'), reason: g('rqReason'), hint: g('rqHint'), submit: g('rqSubmit'), thanks: g('rqThanks'), thanksText: g('rqThanksText'),
               thanksMail: g('rqThanksMail'), msg: g('rqMsg'), list: g('rqList'), note: g('rqNote'),
               adm: g('adminReq'), weeks: g('arqWeeks'), cut: g('arqCut'), tiles: g('arqTiles'), alist: g('arqList'), btns: g('arqBtns'), btns2: g('arqBtns2'),
@@ -3073,27 +3074,29 @@ const Requests = (() => {
   const range = r => r.from_date === r.to_date ? dm(r.from_date) : `${dm(r.from_date)} to ${dm(r.to_date)}`;
   const needsEmail = r => r.kind === 'leave' && r.to_date > r.from_date;
 
-  /* ----- pure: one week's picture, csv and text ----- */
+  /* ----- pure: one week's picture (or all requests), csv and text ----- */
+  const live = r => r.status !== 'cancelled';
   function weekModel(reqs, nameOf, start){
-    const end = addDays(start, 6);
-    const rows = reqs.filter(r => r.from_date <= end && r.to_date >= start)
+    const all = !start || start === 'all', end = all ? '' : addDays(start, 6);
+    const rows = reqs.filter(r => all || (r.from_date <= end && r.to_date >= start))
       .map(r => Object.assign({}, r, { name: (nameOf(r.associate_id) || {}).name || 'Unknown', emp: (nameOf(r.associate_id) || {}).emp_id || '', lob: (nameOf(r.associate_id) || {}).lob || '' }))
-      .sort((a, b) => a.name.localeCompare(b.name) || a.from_date.localeCompare(b.from_date));
-    const n = k => rows.filter(r => r.kind === k).length;
-    return { start, end, rows, leave: n('leave'), weekoff: n('weekoff'), compoff: n('compoff'), pendingMail: rows.filter(r => needsEmail(r) && !r.email_sent).length };
+      .sort((a, b) => all ? a.from_date.localeCompare(b.from_date) || a.name.localeCompare(b.name) : a.name.localeCompare(b.name) || a.from_date.localeCompare(b.from_date));
+    const n = k => rows.filter(r => r.kind === k && live(r)).length;
+    return { all, start: all ? '' : start, end, rows, leave: n('leave'), weekoff: n('weekoff'), compoff: n('compoff'), pendingMail: rows.filter(r => live(r) && needsEmail(r) && !r.email_sent).length };
   }
   const emailText = r => !needsEmail(r) ? 'Not needed' : r.email_sent ? 'Sent' : 'Not sent yet';
   function textOf(m){
-    const L = [`Leave, week off and comp off requests: ${dm(m.start)} to ${dm(m.end)}`, ''];
-    if (!m.rows.length) L.push('No requests.');
-    m.rows.forEach(r => L.push(`${r.name} (${r.emp}) – ${KINDS[r.kind]}, ${range(r)}${needsEmail(r) ? `, ${spanDays(r.from_date, r.to_date)} days, email ${r.email_sent ? 'sent' : 'not sent yet'}` : ''}${r.reason ? ` – ${r.reason}` : ''}`));
+    const L = [m.all ? 'Leave, week off and comp off requests: all' : `Leave, week off and comp off requests: ${dm(m.start)} to ${dm(m.end)}`, ''];
+    const rows = m.rows.filter(live);
+    if (!rows.length) L.push('No requests.');
+    rows.forEach(r => L.push(`${r.name} (${r.emp}) – ${KINDS[r.kind]}, ${range(r)}${needsEmail(r) ? `, ${spanDays(r.from_date, r.to_date)} days, email ${r.email_sent ? 'sent' : 'not sent yet'}` : ''}${r.reason ? ` – ${r.reason}` : ''}`));
     L.push('', `Leave ${m.leave}, Week off ${m.weekoff}, Comp off ${m.compoff}`);
     return L.join('\n');
   }
   const csvCell = v => { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   function csvOf(m){
-    const head = ['Name', 'Employee ID', 'LOB', 'Request', 'From', 'To', 'Days', 'Reason', 'Leave email', 'Submitted'];
-    const lines = [head].concat(m.rows.map(r => [r.name, r.emp, r.lob, KINDS[r.kind], r.from_date, r.to_date, spanDays(r.from_date, r.to_date), r.reason || '', emailText(r), r.created_at ? String(r.created_at).slice(0, 10) : '']));
+    const head = ['Name', 'Employee ID', 'LOB', 'Request', 'From', 'To', 'Days', 'Reason', 'Leave email', 'Status', 'Submitted'];
+    const lines = [head].concat(m.rows.map(r => [r.name, r.emp, r.lob, KINDS[r.kind], r.from_date, r.to_date, spanDays(r.from_date, r.to_date), r.reason || '', emailText(r), live(r) ? 'Active' : 'Cancelled', r.created_at ? String(r.created_at).slice(0, 10) : '']));
     return lines.map(l => l.map(csvCell).join(',')).join('\r\n');
   }
   function mailtoUrl(to, cc, subject, body){
@@ -3111,7 +3114,7 @@ const Requests = (() => {
 
   /* ----- state ----- */
   let me = null, staff = false, isAdmin = false, kind = 'leave', people = [], settings = { to: '', cc: '', summary: '' };
-  let mine = [], asking = '', confirming = '', lastReq = null, busy = false, seqMine = 0, seqWeek = 0, week = '', weekData = null, allReqs = [];
+  let mine = [], asking = '', confirming = '', lastReq = null, busy = false, seqMine = 0, seqWeek = 0, week = '', weekStarts = [], allReqs = [];
   const today = () => istDate(0);
   const nameOf = id => people.find(p => p.id === id) || (me && me.id === id ? me : null);
   const subject = () => (isAdmin && f.forSel.value && nameOf(f.forSel.value)) || me;
@@ -3124,25 +3127,28 @@ const Requests = (() => {
     [...f.kinds.children].forEach(b => b.classList.toggle('on', b.dataset.k === kind));
     f.fromLabel.textContent = kind === 'leave' ? 'From' : 'Date';
     f.toWrap.hidden = kind !== 'leave';
+    f.secondWrap.hidden = kind !== 'weekoff';
+    f.second.min = f.from.min;
     f.from.min = kind === 'leave' || isAdmin ? t : tw;
     f.to.min = f.from.value || f.from.min;
     if (kind === 'leave') f.hint.textContent = 'Leave can be requested for any upcoming date. If it is more than one day, you will send a short email from here after submitting.';
-    else f.hint.textContent = `Requests for the week of ${dm(tw)} close on ${wdm(cutoffOf(tw))}, 11:59 PM.` + (isAdmin ? ' As admin you can add after that too.' : '');
+    else f.hint.textContent = (kind === 'weekoff' ? 'Pick one week off, or two if you want both. ' : '') + `Requests for the week of ${dm(tw)} close on ${wdm(cutoffOf(tw))}, 11:59 PM.` + (isAdmin ? ' As admin you can add after that too.' : '');
   }
   function paintMine(){
     if (!mine.length) { f.list.innerHTML = ''; f.note.textContent = 'No requests yet.'; return; }
     f.note.textContent = '';
     const t = today();
     f.list.innerHTML = mine.map(r => {
-      const canCancel = isAdmin || (r.kind === 'leave' ? r.from_date >= t : weekOpen(mondayOf(r.from_date), t));
-      let st = '<span class="pill ok">Submitted</span>';
-      if (needsEmail(r)) {
+      const gone = !live(r);
+      const canCancel = !gone && (isAdmin || (r.kind === 'leave' ? r.from_date >= t : weekOpen(mondayOf(r.from_date), t)));
+      let st = gone ? '<span class="pill warn">Cancelled</span>' : '<span class="pill ok">Submitted</span>';
+      if (needsEmail(r) && !gone) {
         if (r.email_sent) st += '<span class="pill ok">Email sent</span>';
         else if (asking === r.id) st += '<span>Did you send the email?</span><button type="button" class="mini go" data-a="yes">Yes, sent</button><button type="button" class="mini" data-a="no">Not yet</button>';
         else st += '<span class="pill warn">Email not sent yet</span><button type="button" class="mini go" data-a="mail">Send email</button>';
       }
       if (canCancel) st += confirming === r.id ? '<span>Cancel this request?</span><button type="button" class="mini bad" data-a="del">Yes, cancel</button><button type="button" class="mini" data-a="keep">Keep</button>' : '<button type="button" class="mini" data-a="ask">Cancel request</button>';
-      return `<li class="rq-i" data-id="${esc(r.id)}"><div class="top"><b>${KINDS[r.kind]}</b><span>${esc(range(r))}${r.to_date > r.from_date ? ` (${spanDays(r.from_date, r.to_date)} days)` : ''}</span></div>${r.reason ? `<span class="why">${esc(r.reason)}</span>` : ''}<div class="st">${st}</div></li>`;
+      return `<li class="rq-i" data-id="${esc(r.id)}"${gone ? ' style="opacity:.6"' : ''}><div class="top"><b>${KINDS[r.kind]}</b><span>${esc(range(r))}${r.to_date > r.from_date ? ` (${spanDays(r.from_date, r.to_date)} days)` : ''}</span></div>${r.reason ? `<span class="why">${esc(r.reason)}</span>` : ''}<div class="st">${st}</div></li>`;
     }).join('');
   }
 
@@ -3181,10 +3187,9 @@ const Requests = (() => {
   }
   async function loadWeek(){
     const mine2 = ++seqWeek;
-    f.alist.innerHTML = '<p class="note">Loading…</p>'; f.tiles.innerHTML = ''; f.btns.hidden = f.btns2.hidden = true; setAMsg('');
+    f.alist.innerHTML = '<p class="note">Loading…</p>'; f.tiles.innerHTML = ''; setAMsg('');
     try {
-      const start = week, end = addDays(week, 6);
-      const r = await sb.from('leave_requests').select('*').lte('from_date', end).gte('to_date', start).limit(2000);
+      const r = await sb.from('leave_requests').select('*').order('from_date', { ascending: true }).limit(3000);
       if (r.error) throw r.error;
       if (mine2 !== seqWeek) return;
       allReqs = r.data || []; paintWeek();
@@ -3196,25 +3201,31 @@ const Requests = (() => {
   }
   function buildWeeks(){
     const t = today(), m0 = mondayOf(t), tw = targetWeek(t);
-    f.weeks.innerHTML = [0, 1, 2, 3].map(i => {
-      const s = addDays(m0, i * 7);
-      return `<button type="button" class="chip" data-w="${s}"><b>${dm(s)}</b><small>${i === 0 ? 'This week' : s === tw ? 'Open now' : 'Week of'}</small></button>`;
-    }).join('');
-    if (!week) week = tw;
+    weekStarts = [0, 1, 2, 3].map(i => addDays(m0, i * 7));
+    if (!week) week = 'all';
+    paintChips();
+    return tw;
+  }
+  function paintChips(){
+    const t = today(), tw = targetWeek(t), nameFn = nameOf;
+    const cnt = st => weekModel(allReqs, nameFn, st).rows.filter(live).length;
+    f.weeks.innerHTML = `<button type="button" class="chip" data-w="all"><b>All</b><small>${cnt('all')} requests</small></button>` +
+      weekStarts.map((s, i) => `<button type="button" class="chip" data-w="${s}"><b>${dm(s)}</b><small>${cnt(s)} · ${i === 0 ? 'this week' : s === tw ? 'open now' : 'week'}</small></button>`).join('');
   }
   function paintWeek(){
     const t = today(), m = weekModel(allReqs, nameOf, week);
+    paintChips();
     [...f.weeks.children].forEach(c => c.classList.toggle('on', c.dataset.w === week));
-    const open = weekOpen(week, t);
-    f.cut.textContent = `Week ${dm(week)} to ${dm(addDays(week, 6))}. Cutoff: ${wdm(cutoffOf(week))}, 11:59 PM (${open ? 'open' : 'closed'}).`;
+    if (m.all) f.cut.textContent = 'All requests, for any date. Pick a week to see its cutoff.';
+    else f.cut.textContent = `Week ${dm(week)} to ${dm(addDays(week, 6))}. Cutoff: ${wdm(cutoffOf(week))}, 11:59 PM (${weekOpen(week, t) ? 'open' : 'closed'}).`;
     f.tiles.innerHTML = `<div class="tile"><b>${m.leave}</b><span>Leave</span></div><div class="tile"><b>${m.weekoff}</b><span>Week off</span></div><div class="tile"><b>${m.compoff}</b><span>Comp off</span></div>`;
-    if (!m.rows.length) { f.alist.innerHTML = '<p class="note">No requests for this week yet.</p>'; f.btns.hidden = f.btns2.hidden = true; return; }
-    f.btns.hidden = f.btns2.hidden = false;
+    if (!m.rows.length) { f.alist.innerHTML = '<p class="note">No requests here yet.</p>'; return; }
     f.alist.innerHTML = `<ul class="tl rq-list">` + m.rows.map(r => {
-      let st = '';
-      if (needsEmail(r)) st = r.email_sent ? '<span class="pill ok">Email sent</span>' : '<span class="pill warn">Email not sent yet</span>';
-      if (needsEmail(r) && isAdmin) st += `<button type="button" class="mini" data-a="flip">${r.email_sent ? 'Undo' : 'Mark sent'}</button>`;
-      return `<li class="rq-i" data-id="${esc(r.id)}"><div class="top"><b>${esc(r.name)}</b><span>${KINDS[r.kind]}</span></div><span class="why" style="color:var(--ink)">${esc(range(r))}${r.to_date > r.from_date ? ` (${spanDays(r.from_date, r.to_date)} days)` : ''}</span>${r.reason ? `<span class="why">${esc(r.reason)}</span>` : ''}${st ? `<div class="st">${st}</div>` : ''}</li>`;
+      const gone = !live(r);
+      let st = gone ? '<span class="pill warn">Cancelled</span>' : '';
+      if (needsEmail(r) && !gone) st = r.email_sent ? '<span class="pill ok">Email sent</span>' : '<span class="pill warn">Email not sent yet</span>';
+      if (needsEmail(r) && !gone && isAdmin) st += `<button type="button" class="mini" data-a="flip">${r.email_sent ? 'Undo' : 'Mark sent'}</button>`;
+      return `<li class="rq-i" data-id="${esc(r.id)}"${gone ? ' style="opacity:.6"' : ''}><div class="top"><b>${esc(r.name)}</b><span>${KINDS[r.kind]}</span></div><span class="why" style="color:var(--ink)">${esc(range(r))}${r.to_date > r.from_date ? ` (${spanDays(r.from_date, r.to_date)} days)` : ''}</span>${r.reason ? `<span class="why">${esc(r.reason)}</span>` : ''}${st ? `<div class="st">${st}</div>` : ''}</li>`;
     }).join('') + '</ul>';
   }
 
@@ -3230,17 +3241,25 @@ const Requests = (() => {
     if (kind !== 'leave' && !isAdmin && !weekOpen(mondayOf(from), t)) {
       return setMsg(`Requests for that week closed on ${wdm(cutoffOf(mondayOf(from)))}, 11:59 PM. Please talk to your manager.`);
     }
-    if (mine.some(r => r.kind === kind && r.from_date === from && r.to_date === to)) return setMsg('You already have this request.');
+    const dates = [from];
+    if (kind === 'weekoff' && f.second.value) {
+      const s2 = f.second.value;
+      if (s2 === from) return setMsg('Pick two different days for the two week offs.');
+      if (s2 < t) return setMsg('Choose a date from today onwards.');
+      if (!isAdmin && !weekOpen(mondayOf(s2), t)) return setMsg(`Requests for that week closed on ${wdm(cutoffOf(mondayOf(s2)))}, 11:59 PM. Please talk to your manager.`);
+      dates.push(s2);
+    }
+    if (dates.some(d => mine.some(r => live(r) && r.kind === kind && r.from_date === d && r.to_date === (kind === 'leave' ? to : d)))) return setMsg('You already have this request.');
     busy = true; f.submit.disabled = true; setMsg('Submitting…');
     try {
-      const row = { associate_id: sub.id, kind, from_date: from, to_date: to, reason: f.reason.value.trim() || null, email_sent: false };
-      const r = await sb.from('leave_requests').insert(row).select().maybeSingle();
+      const rows = dates.map(d => ({ associate_id: sub.id, kind, from_date: d, to_date: kind === 'leave' ? to : d, reason: f.reason.value.trim() || null, email_sent: false }));
+      const r = await sb.from('leave_requests').insert(rows).select();
       if (r.error) throw r.error;
-      lastReq = r.data || row; setMsg('');
+      lastReq = (r.data && r.data[0]) || rows[0]; setMsg('');
       f.thanksText.textContent = THANKS;
       f.thanksMail.hidden = !needsEmail(lastReq); f.thanksMail.dataset.id = lastReq.id || '';
       f.thanks.hidden = false;
-      f.from.value = ''; f.to.value = ''; f.reason.value = ''; paintForm();
+      f.from.value = ''; f.to.value = ''; f.second.value = ''; f.reason.value = ''; paintForm();
       await loadMine();
       if (staff && week) loadWeek();
     } catch (e) {
@@ -3269,7 +3288,7 @@ const Requests = (() => {
       else if (a === 'ask') { confirming = id; paintMine(); }
       else if (a === 'keep') { confirming = ''; paintMine(); }
       else if (a === 'del') {
-        const d = await sb.from('leave_requests').delete().eq('id', id); if (d.error) throw d.error;
+        const d = await sb.from('leave_requests').update({ status: 'cancelled', cancelled_at: new Date().toISOString(), email_sent: r.email_sent }).eq('id', id); if (d.error) throw d.error;
         confirming = ''; await loadMine(); if (staff && week) loadWeek();
       }
     } catch (err) { setMsg("Couldn't do that. Check your connection and try again."); }
@@ -3295,13 +3314,13 @@ const Requests = (() => {
     const m = weekModel(allReqs, nameOf, week);
     const blob = new Blob(['﻿' + csvOf(m)], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = `requests-${week}.csv`; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    a.href = url; a.download = `requests-${week || 'all'}.csv`; document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
   function mailSummary(){
     const m = weekModel(allReqs, nameOf, week);
     let body = textOf(m); if (body.length > 1800) body = body.slice(0, 1750).replace(/\n[^\n]*$/, '') + '\n…(list shortened, use the CSV for the full list)';
-    const a = document.createElement('a'); a.href = mailtoUrl(settings.summary, '', `Requests: week of ${dm(m.start)}`, body);
+    const a = document.createElement('a'); a.href = mailtoUrl(settings.summary, '', m.all ? 'Requests: all' : `Requests: week of ${dm(m.start)}`, body);
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
   }
   async function copyList(){
@@ -3333,7 +3352,7 @@ const Requests = (() => {
     paintForm();
     await Promise.all([loadSettings(), staff ? loadPeople() : Promise.resolve()]);
     loadMine();
-    if (staff) { buildWeeks(); loadWeek(); }
+    if (staff) { week = ''; buildWeeks(); loadWeek(); }
   }
   function refresh(){ if (!me) return; loadSettings(); loadMine(); if (staff && week) loadWeek(); }
   return { init, refresh, weekModel, textOf, csvOf, mailtoUrl, leaveMail, mondayOf, cutoffOf, weekOpen, targetWeek, addDays };
