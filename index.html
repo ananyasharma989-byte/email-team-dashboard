@@ -387,6 +387,28 @@
   .at-note:focus{border-color:var(--orchid);outline:none}
   .at-rem{margin-top:16px}
   .at-rem input{font-size:16px;font-weight:500}
+  .f select{width:100%;height:52px;border-radius:12px;border:1.5px solid #D9D5EE;background:#FBFAFF;padding:0 12px;font:inherit;font-size:17px;font-weight:600;color:var(--ink)}
+  .rq-dates{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .rq-dates .f input{font-size:15px;padding:0 8px}
+  .rq-dates:has(#rqToWrap[hidden]){grid-template-columns:1fr}
+  .rq-thanks{margin-top:14px;padding:14px;border-radius:14px;background:#E3F6EE;color:#0B5B42;font-size:15px;font-weight:500}
+  .rq-thanks[hidden]{display:none}
+  .rq-thanks p{margin:0 0 4px}
+  .rq-thanks button{margin-top:10px}
+  .rq-list li.rq-i{display:block;padding:12px}
+  .rq-i .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+  .rq-i .top b{font-size:15.5px}
+  .rq-i .top span{color:var(--muted);font-size:13.5px;font-weight:600;white-space:nowrap}
+  .rq-i .why{display:block;margin-top:2px;font-size:13.5px;color:var(--muted)}
+  .rq-i .st{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;font-size:13.5px;font-weight:600}
+  .rq-i .pill{padding:3px 10px;border-radius:99px;background:#F0EDFF;color:#4B36C9}
+  .rq-i .pill.ok{background:#E3F6EE;color:#0F7A58}
+  .rq-i .pill.warn{background:#FFF1D1;color:#6B4600}
+  .rq-i .mini{padding:6px 12px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-size:13.5px;font-weight:600}
+  .rq-i .mini.go{border-color:var(--orchid);background:#F0EDFF}
+  .rq-i .mini.bad{color:#B4372A}
+  .rq-weeks .chip small{display:block}
+  .rq-weeks .chip.cut{opacity:.78}
   .ext-note{margin-top:10px;padding:10px 12px;border-radius:12px;background:#FFF1D1;color:#6B4600;font-size:14.5px;font-weight:500}
   .ext-note[hidden]{display:none}
 </style>
@@ -582,6 +604,32 @@
       <div class="ar-wrap" id="arWrap"><table class="ar-t" id="arTable"></table></div>
       <p class="note" id="arNote" role="status" aria-live="polite"></p>
     </section>
+    <section class="card admin-card" id="myReq" aria-labelledby="hReq" hidden>
+      <h2 id="hReq">Requests</h2>
+      <p class="hint">Ask for leave, a week off or a comp off. Roster planning uses these requests.</p>
+      <label class="f" id="rqForWrap" style="margin-top:12px" hidden><span>Request for</span><select id="rqFor"></select></label>
+      <div class="chips rq-kinds" id="rqKinds" role="group" aria-label="Request type">
+        <button type="button" class="chip on" data-k="leave"><b>Leave</b></button>
+        <button type="button" class="chip" data-k="weekoff"><b>Week off</b></button>
+        <button type="button" class="chip" data-k="compoff"><b>Comp off</b></button>
+      </div>
+      <div class="rq-dates">
+        <label class="f"><span id="rqFromLabel">From</span><input type="date" id="rqFrom"></label>
+        <label class="f" id="rqToWrap"><span>To</span><input type="date" id="rqTo"></label>
+      </div>
+      <label class="f" style="margin-top:12px"><span>Reason (optional)</span><input id="rqReason" type="text" maxlength="200" autocomplete="off" placeholder="A few words"></label>
+      <p class="hint" id="rqHint" style="margin-top:10px"></p>
+      <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="rqSubmit">Submit request</button></div>
+      <div class="rq-thanks" id="rqThanks" role="status" hidden>
+        <p id="rqThanksText"></p>
+        <button type="button" class="btn-copy" id="rqThanksMail" hidden>Send leave email</button>
+      </div>
+      <p class="upd-msg" id="rqMsg" role="status" aria-live="polite"></p>
+      <h3 class="tl-h">Your requests</h3>
+      <ul class="tl rq-list" id="rqList"></ul>
+      <p class="note" id="rqNote"></p>
+    </section>
+
     </div>
 
     <div class="view" data-view="team" hidden>
@@ -690,6 +738,30 @@
       <div class="share-btns" style="margin-top:10px"><button type="button" class="btn-copy" id="loginReset">Reset PIN</button></div>
       <p class="upd-msg" id="loginMsg" role="status" aria-live="polite"></p>
     </section>
+
+    <section class="card admin-card" id="adminReq" aria-labelledby="hArq" hidden>
+      <div class="tv-head"><h2 id="hArq">Team requests</h2><button type="button" class="linkbtn" id="arqRefresh">Refresh</button></div>
+      <div class="chips at-slots rq-weeks" id="arqWeeks" role="group" aria-label="Week"></div>
+      <p class="hint" id="arqCut" style="margin-top:10px"></p>
+      <div class="tiles" id="arqTiles"></div>
+      <div id="arqList"></div>
+      <div class="share-btns" id="arqBtns" hidden>
+        <button type="button" class="btn-share" id="arqCsv">Download Excel (CSV)</button>
+      </div>
+      <div class="share-btns" id="arqBtns2" hidden>
+        <button type="button" class="btn-copy" id="arqMail">Email me this list</button>
+        <button type="button" class="btn-copy" id="arqCopy">Copy list</button>
+      </div>
+      <div id="arqSettings" hidden>
+        <h3 class="tl-h">Leave email settings</h3>
+        <label class="f"><span>Send leave emails to</span><input id="setTo" type="text" autocomplete="off" placeholder="name@company.com"></label>
+        <label class="f" style="margin-top:10px"><span>CC (optional)</span><input id="setCc" type="text" autocomplete="off" placeholder="name@company.com, name2@company.com"></label>
+        <label class="f" style="margin-top:10px"><span>Your official email, for the summary</span><input id="setSum" type="text" autocomplete="off" placeholder="name@company.com"></label>
+        <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-copy" id="setSave">Save email settings</button></div>
+      </div>
+      <p class="upd-msg" id="arqMsg" role="status" aria-live="polite"></p>
+    </section>
+
     </div>
   </main>
   <nav class="tabbar" id="tabbar" aria-label="Main" hidden></nav>
@@ -845,6 +917,7 @@ function showHome(me){
   People.init(me);
   TeamView.init(me);
   Attendance.init(me);
+  Requests.init(me);
   TeamRoster.init(me);
   AllRoster.init(me);
   Nav.setup(me);
@@ -1991,8 +2064,8 @@ const Nav = (() => {
   };
   const LABEL = { home: 'Home', roster: 'Roster', team: 'Team', att: 'Attendance', admin: 'Admin' };
   const SEGS = {
-    roster: { el: 'rosterSeg', opts: [['myRoster', 'My roster'], ['teamRoster', 'Team roster'], ['allRoster', 'All roster']] },
-    admin:  { el: 'adminSeg',  opts: [['people', 'People'], ['adminRoster', 'Roster upload'], ['adminLogins', 'Sign-ins']] }
+    roster: { el: 'rosterSeg', opts: [['myRoster', 'My roster'], ['teamRoster', 'Team roster'], ['allRoster', 'All roster'], ['myReq', 'Requests']] },
+    admin:  { el: 'adminSeg',  opts: [['people', 'People'], ['adminRoster', 'Roster upload'], ['adminLogins', 'Sign-ins'], ['adminReq', 'Requests']] }
   };
   let tabs = [], current = 'home', me = null;
   const picked = {};
@@ -2007,10 +2080,10 @@ const Nav = (() => {
     el.innerHTML = opts.map(([id, t]) => `<button type="button" data-id="${id}" aria-pressed="${id === picked[view]}">${t}</button>`).join('');
   }
   function opened(view){
-    if (view === 'roster') { MyRoster.refresh(); TeamRoster.refresh(); AllRoster.refresh(); }
+    if (view === 'roster') { MyRoster.refresh(); TeamRoster.refresh(); AllRoster.refresh(); Requests.refresh(); }
     if (view === 'team') TeamView.refresh();
     if (view === 'att') Attendance.refresh();
-    if (view === 'admin') People.refresh();
+    if (view === 'admin') { People.refresh(); Requests.refresh(); }
   }
   function go(name, quiet){
     if (!tabs.includes(name)) name = 'home';
@@ -2968,6 +3041,302 @@ const Attendance = (() => {
     buildDays(); date = istDate(0); slot = defaultSlot(date); load();
   }
   return { init, compute, groups, textOf, slotOf, refresh: () => (date ? load() : null) };
+})();
+
+/* =====================================================================
+   REQUESTS  (leave, week off, comp off: people submit, admin collects)
+   ===================================================================== */
+const Requests = (() => {
+  const g = id => document.getElementById(id);
+  const f = { my: g('myReq'), forWrap: g('rqForWrap'), forSel: g('rqFor'), kinds: g('rqKinds'), from: g('rqFrom'), to: g('rqTo'), toWrap: g('rqToWrap'),
+              fromLabel: g('rqFromLabel'), reason: g('rqReason'), hint: g('rqHint'), submit: g('rqSubmit'), thanks: g('rqThanks'), thanksText: g('rqThanksText'),
+              thanksMail: g('rqThanksMail'), msg: g('rqMsg'), list: g('rqList'), note: g('rqNote'),
+              adm: g('adminReq'), weeks: g('arqWeeks'), cut: g('arqCut'), tiles: g('arqTiles'), alist: g('arqList'), btns: g('arqBtns'), btns2: g('arqBtns2'),
+              csv: g('arqCsv'), mail: g('arqMail'), copy: g('arqCopy'), settings: g('arqSettings'), setTo: g('setTo'), setCc: g('setCc'), setSum: g('setSum'),
+              setSave: g('setSave'), amsg: g('arqMsg'), refresh: g('arqRefresh') };
+  const KINDS = { leave: 'Leave', weekoff: 'Week off', compoff: 'Comp off' };
+  const THANKS = 'Your request has been submitted. It will be accommodated based on process requirements. Thank you.';
+  const DAY = 86400000;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  /* ----- dates (all plain YYYY-MM-DD strings, India dates) ----- */
+  const toMs = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+  const addDays = (s, n) => new Date(toMs(s) + n * DAY).toISOString().slice(0, 10);
+  const mondayOf = s => addDays(s, -((new Date(toMs(s)).getUTCDay() + 6) % 7));
+  const cutoffOf = monday => addDays(monday, -5);                       // Wednesday of the week before, until 11:59 PM
+  const weekOpen = (monday, today) => today <= cutoffOf(monday);
+  const targetWeek = today => { const m = addDays(mondayOf(today), 7); return weekOpen(m, today) ? m : addDays(m, 7); };
+  const spanDays = (a, b) => Math.round((toMs(b) - toMs(a)) / DAY) + 1;
+  const dm = s => fmtDay(s, { day: 'numeric', month: 'short' });
+  const dmy = s => fmtDay(s, { day: 'numeric', month: 'short', year: 'numeric' });
+  const wdm = s => fmtDay(s, { weekday: 'short', day: 'numeric', month: 'short' });
+  const range = r => r.from_date === r.to_date ? dm(r.from_date) : `${dm(r.from_date)} to ${dm(r.to_date)}`;
+  const needsEmail = r => r.kind === 'leave' && r.to_date > r.from_date;
+
+  /* ----- pure: one week's picture, csv and text ----- */
+  function weekModel(reqs, nameOf, start){
+    const end = addDays(start, 6);
+    const rows = reqs.filter(r => r.from_date <= end && r.to_date >= start)
+      .map(r => Object.assign({}, r, { name: (nameOf(r.associate_id) || {}).name || 'Unknown', emp: (nameOf(r.associate_id) || {}).emp_id || '', lob: (nameOf(r.associate_id) || {}).lob || '' }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.from_date.localeCompare(b.from_date));
+    const n = k => rows.filter(r => r.kind === k).length;
+    return { start, end, rows, leave: n('leave'), weekoff: n('weekoff'), compoff: n('compoff'), pendingMail: rows.filter(r => needsEmail(r) && !r.email_sent).length };
+  }
+  const emailText = r => !needsEmail(r) ? 'Not needed' : r.email_sent ? 'Sent' : 'Not sent yet';
+  function textOf(m){
+    const L = [`Leave, week off and comp off requests: ${dm(m.start)} to ${dm(m.end)}`, ''];
+    if (!m.rows.length) L.push('No requests.');
+    m.rows.forEach(r => L.push(`${r.name} (${r.emp}) – ${KINDS[r.kind]}, ${range(r)}${needsEmail(r) ? `, ${spanDays(r.from_date, r.to_date)} days, email ${r.email_sent ? 'sent' : 'not sent yet'}` : ''}${r.reason ? ` – ${r.reason}` : ''}`));
+    L.push('', `Leave ${m.leave}, Week off ${m.weekoff}, Comp off ${m.compoff}`);
+    return L.join('\n');
+  }
+  const csvCell = v => { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  function csvOf(m){
+    const head = ['Name', 'Employee ID', 'LOB', 'Request', 'From', 'To', 'Days', 'Reason', 'Leave email', 'Submitted'];
+    const lines = [head].concat(m.rows.map(r => [r.name, r.emp, r.lob, KINDS[r.kind], r.from_date, r.to_date, spanDays(r.from_date, r.to_date), r.reason || '', emailText(r), r.created_at ? String(r.created_at).slice(0, 10) : '']));
+    return lines.map(l => l.map(csvCell).join(',')).join('\r\n');
+  }
+  function mailtoUrl(to, cc, subject, body){
+    const enc = s => encodeURIComponent(s).replace(/%2C/g, ',').replace(/%40/g, '@');
+    return `mailto:${enc(to || '')}?${cc ? `cc=${enc(cc)}&` : ''}subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  }
+  function leaveMail(person, r){
+    const days = spanDays(r.from_date, r.to_date);
+    return {
+      subject: `Leave request: ${person.name} (${person.emp_id}), ${dm(r.from_date)} to ${dm(r.to_date)}`,
+      body: ['Hi,', '', 'I would like to request leave. Details below.', '', `Name: ${person.name}`, `Employee ID: ${person.emp_id}`, `Team: ${person.team || 'Email'}`,
+        `Leave: ${dmy(r.from_date)} to ${dmy(r.to_date)} (${days} days)`, `Reason: ${r.reason || '-'}`, '', 'This is subject to approval and process requirements.', '', 'Thanks,', person.name].join('\n')
+    };
+  }
+
+  /* ----- state ----- */
+  let me = null, staff = false, isAdmin = false, kind = 'leave', people = [], settings = { to: '', cc: '', summary: '' };
+  let mine = [], asking = '', confirming = '', lastReq = null, busy = false, seqMine = 0, seqWeek = 0, week = '', weekData = null, allReqs = [];
+  const today = () => istDate(0);
+  const nameOf = id => people.find(p => p.id === id) || (me && me.id === id ? me : null);
+  const subject = () => (isAdmin && f.forSel.value && nameOf(f.forSel.value)) || me;
+  const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
+  const setAMsg = (t, ok) => { f.amsg.textContent = t || ''; f.amsg.classList.toggle('ok', !!ok); };
+
+  /* ----- the form ----- */
+  function paintForm(){
+    const t = today(), tw = targetWeek(t);
+    [...f.kinds.children].forEach(b => b.classList.toggle('on', b.dataset.k === kind));
+    f.fromLabel.textContent = kind === 'leave' ? 'From' : 'Date';
+    f.toWrap.hidden = kind !== 'leave';
+    f.from.min = kind === 'leave' || isAdmin ? t : tw;
+    f.to.min = f.from.value || f.from.min;
+    if (kind === 'leave') f.hint.textContent = 'Leave can be requested for any upcoming date. If it is more than one day, you will send a short email from here after submitting.';
+    else f.hint.textContent = `Requests for the week of ${dm(tw)} close on ${wdm(cutoffOf(tw))}, 11:59 PM.` + (isAdmin ? ' As admin you can add after that too.' : '');
+  }
+  function paintMine(){
+    if (!mine.length) { f.list.innerHTML = ''; f.note.textContent = 'No requests yet.'; return; }
+    f.note.textContent = '';
+    const t = today();
+    f.list.innerHTML = mine.map(r => {
+      const canCancel = isAdmin || (r.kind === 'leave' ? r.from_date >= t : weekOpen(mondayOf(r.from_date), t));
+      let st = '<span class="pill ok">Submitted</span>';
+      if (needsEmail(r)) {
+        if (r.email_sent) st += '<span class="pill ok">Email sent</span>';
+        else if (asking === r.id) st += '<span>Did you send the email?</span><button type="button" class="mini go" data-a="yes">Yes, sent</button><button type="button" class="mini" data-a="no">Not yet</button>';
+        else st += '<span class="pill warn">Email not sent yet</span><button type="button" class="mini go" data-a="mail">Send email</button>';
+      }
+      if (canCancel) st += confirming === r.id ? '<span>Cancel this request?</span><button type="button" class="mini bad" data-a="del">Yes, cancel</button><button type="button" class="mini" data-a="keep">Keep</button>' : '<button type="button" class="mini" data-a="ask">Cancel request</button>';
+      return `<li class="rq-i" data-id="${esc(r.id)}"><div class="top"><b>${KINDS[r.kind]}</b><span>${esc(range(r))}${r.to_date > r.from_date ? ` (${spanDays(r.from_date, r.to_date)} days)` : ''}</span></div>${r.reason ? `<span class="why">${esc(r.reason)}</span>` : ''}<div class="st">${st}</div></li>`;
+    }).join('');
+  }
+
+  /* ----- data ----- */
+  async function loadSettings(){
+    try {
+      const r = await sb.from('app_settings').select('key,value'); if (r.error) throw r.error;
+      const m = {}; (r.data || []).forEach(x => { m[x.key] = x.value || ''; });
+      settings = { to: m.leave_email_to || '', cc: m.leave_email_cc || '', summary: m.summary_email || '' };
+      f.setTo.value = settings.to; f.setCc.value = settings.cc; f.setSum.value = settings.summary;
+    } catch (e) { /* the form still works, the email button explains */ }
+  }
+  async function loadMine(){
+    const mineSeq = ++seqMine, sub = subject();
+    if (!sub) return;
+    try {
+      const r = await sb.from('leave_requests').select('*').eq('associate_id', sub.id).order('from_date', { ascending: false }).limit(100);
+      if (r.error) throw r.error;
+      if (mineSeq !== seqMine) return;
+      mine = r.data || []; paintMine();
+    } catch (e) {
+      if (mineSeq !== seqMine) return;
+      f.list.innerHTML = '';
+      f.note.textContent = /leave_requests|relation|schema cache|permission/i.test(String(e && e.message || '')) ? 'Requests are not set up yet. Ask your manager.' : "Couldn't load your requests. Check your connection and try again.";
+    }
+  }
+  async function loadPeople(){
+    try {
+      const r = await sb.from('associates').select('id,emp_id,name,team,lob,active,role'); if (r.error) throw r.error;
+      people = r.data || [];
+      if (isAdmin) {
+        const emails = people.filter(p => p.active && /^email$/i.test(p.team)).sort((a, b) => a.name.localeCompare(b.name));
+        f.forSel.innerHTML = `<option value="${esc(me.id)}">Myself (${esc(me.name)})</option>` + emails.filter(p => p.id !== me.id).map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.emp_id)})</option>`).join('');
+      }
+    } catch (e) { people = []; }
+  }
+  async function loadWeek(){
+    const mine2 = ++seqWeek;
+    f.alist.innerHTML = '<p class="note">Loading…</p>'; f.tiles.innerHTML = ''; f.btns.hidden = f.btns2.hidden = true; setAMsg('');
+    try {
+      const start = week, end = addDays(week, 6);
+      const r = await sb.from('leave_requests').select('*').lte('from_date', end).gte('to_date', start).limit(2000);
+      if (r.error) throw r.error;
+      if (mine2 !== seqWeek) return;
+      allReqs = r.data || []; paintWeek();
+    } catch (e) {
+      if (mine2 !== seqWeek) return;
+      f.alist.innerHTML = '';
+      setAMsg(/leave_requests|relation|schema cache|permission/i.test(String(e && e.message || '')) ? 'Requests are not set up yet. Run the Step 15 SQL in Supabase first.' : "Couldn't load requests. Check your connection and try again.");
+    }
+  }
+  function buildWeeks(){
+    const t = today(), m0 = mondayOf(t), tw = targetWeek(t);
+    f.weeks.innerHTML = [0, 1, 2, 3].map(i => {
+      const s = addDays(m0, i * 7);
+      return `<button type="button" class="chip" data-w="${s}"><b>${dm(s)}</b><small>${i === 0 ? 'This week' : s === tw ? 'Open now' : 'Week of'}</small></button>`;
+    }).join('');
+    if (!week) week = tw;
+  }
+  function paintWeek(){
+    const t = today(), m = weekModel(allReqs, nameOf, week);
+    [...f.weeks.children].forEach(c => c.classList.toggle('on', c.dataset.w === week));
+    const open = weekOpen(week, t);
+    f.cut.textContent = `Week ${dm(week)} to ${dm(addDays(week, 6))}. Cutoff: ${wdm(cutoffOf(week))}, 11:59 PM (${open ? 'open' : 'closed'}).`;
+    f.tiles.innerHTML = `<div class="tile"><b>${m.leave}</b><span>Leave</span></div><div class="tile"><b>${m.weekoff}</b><span>Week off</span></div><div class="tile"><b>${m.compoff}</b><span>Comp off</span></div>`;
+    if (!m.rows.length) { f.alist.innerHTML = '<p class="note">No requests for this week yet.</p>'; f.btns.hidden = f.btns2.hidden = true; return; }
+    f.btns.hidden = f.btns2.hidden = false;
+    f.alist.innerHTML = `<ul class="tl rq-list">` + m.rows.map(r => {
+      let st = '';
+      if (needsEmail(r)) st = r.email_sent ? '<span class="pill ok">Email sent</span>' : '<span class="pill warn">Email not sent yet</span>';
+      if (needsEmail(r) && isAdmin) st += `<button type="button" class="mini" data-a="flip">${r.email_sent ? 'Undo' : 'Mark sent'}</button>`;
+      return `<li class="rq-i" data-id="${esc(r.id)}"><div class="top"><b>${esc(r.name)}</b><span>${KINDS[r.kind]}</span></div><span class="why" style="color:var(--ink)">${esc(range(r))}${r.to_date > r.from_date ? ` (${spanDays(r.from_date, r.to_date)} days)` : ''}</span>${r.reason ? `<span class="why">${esc(r.reason)}</span>` : ''}${st ? `<div class="st">${st}</div>` : ''}</li>`;
+    }).join('') + '</ul>';
+  }
+
+  /* ----- actions ----- */
+  async function submit(){
+    if (busy) return;
+    const sub = subject(), t = today(), from = f.from.value, to = kind === 'leave' ? (f.to.value || from) : from;
+    f.thanks.hidden = true; setMsg('');
+    if (!from) return setMsg('Choose a date.');
+    if (to < from) return setMsg("The last day can't be before the first day.");
+    if (from < t) return setMsg('Choose a date from today onwards.');
+    if (spanDays(from, to) > 31) return setMsg('Leave can be requested for up to 31 days at a time. Please split it into two requests.');
+    if (kind !== 'leave' && !isAdmin && !weekOpen(mondayOf(from), t)) {
+      return setMsg(`Requests for that week closed on ${wdm(cutoffOf(mondayOf(from)))}, 11:59 PM. Please talk to your manager.`);
+    }
+    if (mine.some(r => r.kind === kind && r.from_date === from && r.to_date === to)) return setMsg('You already have this request.');
+    busy = true; f.submit.disabled = true; setMsg('Submitting…');
+    try {
+      const row = { associate_id: sub.id, kind, from_date: from, to_date: to, reason: f.reason.value.trim() || null, email_sent: false };
+      const r = await sb.from('leave_requests').insert(row).select().maybeSingle();
+      if (r.error) throw r.error;
+      lastReq = r.data || row; setMsg('');
+      f.thanksText.textContent = THANKS;
+      f.thanksMail.hidden = !needsEmail(lastReq); f.thanksMail.dataset.id = lastReq.id || '';
+      f.thanks.hidden = false;
+      f.from.value = ''; f.to.value = ''; f.reason.value = ''; paintForm();
+      await loadMine();
+      if (staff && week) loadWeek();
+    } catch (e) {
+      setMsg("Couldn't submit the request. Check your connection and try again.");
+    } finally { busy = false; f.submit.disabled = false; }
+  }
+  function openMail(r){
+    if (!settings.to) { setMsg('The leave email address is not set yet. Please ask your manager.'); return false; }
+    const person = nameOf(r.associate_id) || me, m = leaveMail(person, r);
+    const a = document.createElement('a'); a.href = mailtoUrl(settings.to, settings.cc, m.subject, m.body);
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    return true;
+  }
+  async function setSent(id, v){
+    const r = await sb.from('leave_requests').update({ email_sent: v }).eq('id', id);
+    if (r.error) throw r.error;
+  }
+  async function mineClick(e){
+    const li = e.target.closest('.rq-i'), b = e.target.closest('[data-a]'); if (!li || !b) return;
+    const id = li.dataset.id, r = mine.find(x => x.id === id); if (!r) return;
+    const a = b.dataset.a; setMsg('');
+    try {
+      if (a === 'mail') { if (openMail(r)) { asking = id; paintMine(); } }
+      else if (a === 'no') { asking = ''; paintMine(); }
+      else if (a === 'yes') { await setSent(id, true); asking = ''; r.email_sent = true; paintMine(); if (staff && week) loadWeek(); }
+      else if (a === 'ask') { confirming = id; paintMine(); }
+      else if (a === 'keep') { confirming = ''; paintMine(); }
+      else if (a === 'del') {
+        const d = await sb.from('leave_requests').delete().eq('id', id); if (d.error) throw d.error;
+        confirming = ''; await loadMine(); if (staff && week) loadWeek();
+      }
+    } catch (err) { setMsg("Couldn't do that. Check your connection and try again."); }
+  }
+  async function adminClick(e){
+    const li = e.target.closest('.rq-i'), b = e.target.closest('[data-a="flip"]'); if (!li || !b || !isAdmin) return;
+    const r = allReqs.find(x => x.id === li.dataset.id); if (!r) return;
+    try { await setSent(r.id, !r.email_sent); r.email_sent = !r.email_sent; paintWeek(); }
+    catch (err) { setAMsg("Couldn't update. Check your connection and try again."); }
+  }
+  async function saveSettings(){
+    const vals = { leave_email_to: f.setTo.value.trim(), leave_email_cc: f.setCc.value.trim(), summary_email: f.setSum.value.trim() };
+    const bad = Object.keys(vals).find(k => vals[k] && !vals[k].split(/[,;\s]+/).filter(Boolean).every(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)));
+    if (bad) return setAMsg('One of the email addresses does not look right. Check it and try again.');
+    try {
+      const r = await sb.from('app_settings').upsert(Object.keys(vals).map(k => ({ key: k, value: vals[k] })), { onConflict: 'key' });
+      if (r.error) throw r.error;
+      settings = { to: vals.leave_email_to, cc: vals.leave_email_cc, summary: vals.summary_email };
+      setAMsg('Email settings saved.', true);
+    } catch (err) { setAMsg("Couldn't save the settings. Check your connection and try again."); }
+  }
+  function download(){
+    const m = weekModel(allReqs, nameOf, week);
+    const blob = new Blob(['﻿' + csvOf(m)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = `requests-${week}.csv`; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+  function mailSummary(){
+    const m = weekModel(allReqs, nameOf, week);
+    let body = textOf(m); if (body.length > 1800) body = body.slice(0, 1750).replace(/\n[^\n]*$/, '') + '\n…(list shortened, use the CSV for the full list)';
+    const a = document.createElement('a'); a.href = mailtoUrl(settings.summary, '', `Requests: week of ${dm(m.start)}`, body);
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  }
+  async function copyList(){
+    const t = textOf(weekModel(allReqs, nameOf, week));
+    try { await navigator.clipboard.writeText(t); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} document.body.removeChild(ta); }
+    f.copy.textContent = 'Copied'; setTimeout(() => { f.copy.textContent = 'Copy list'; }, 1600);
+  }
+
+  /* ----- events ----- */
+  f.kinds.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) { kind = b.dataset.k; f.thanks.hidden = true; setMsg(''); paintForm(); } });
+  f.from.addEventListener('change', () => { f.to.min = f.from.value || f.from.min; if (f.to.value && f.to.value < f.from.value) f.to.value = f.from.value; });
+  f.forSel.addEventListener('change', () => { f.thanks.hidden = true; asking = confirming = ''; loadMine(); });
+  f.submit.addEventListener('click', submit);
+  f.thanksMail.addEventListener('click', () => { const r = mine.find(x => x.id === f.thanksMail.dataset.id) || lastReq; if (r && openMail(r)) { asking = r.id || ''; f.thanks.hidden = true; paintMine(); } });
+  f.list.addEventListener('click', mineClick);
+  f.alist.addEventListener('click', adminClick);
+  f.weeks.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b && b.dataset.w !== week) { week = b.dataset.w; loadWeek(); } });
+  f.refresh.addEventListener('click', () => { loadSettings(); loadWeek(); });
+  f.csv.addEventListener('click', download);
+  f.mail.addEventListener('click', mailSummary);
+  f.copy.addEventListener('click', copyList);
+  f.setSave.addEventListener('click', saveSettings);
+
+  async function init(person){
+    me = person; staff = me.role === 'admin' || me.role === 'supervisor'; isAdmin = me.role === 'admin';
+    f.my.hidden = false; f.adm.hidden = !staff; f.settings.hidden = !isAdmin; f.forWrap.hidden = !isAdmin;
+    kind = 'leave'; mine = []; asking = confirming = ''; f.thanks.hidden = true; setMsg('');
+    paintForm();
+    await Promise.all([loadSettings(), staff ? loadPeople() : Promise.resolve()]);
+    loadMine();
+    if (staff) { buildWeeks(); loadWeek(); }
+  }
+  function refresh(){ if (!me) return; loadSettings(); loadMine(); if (staff && week) loadWeek(); }
+  return { init, refresh, weekModel, textOf, csvOf, mailtoUrl, leaveMail, mondayOf, cutoffOf, weekOpen, targetWeek, addDays };
 })();
 
 /* =====================================================================
