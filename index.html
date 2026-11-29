@@ -245,6 +245,30 @@
   .setgo:hover{background:#FFC04D}
   .setgo:disabled{opacity:.6}
   .linkout{display:block;margin:16px auto 0;font-size:14.5px;color:rgba(255,255,255,.7);padding:8px}
+  .admin-card .chip{padding:9px 8px}
+  .admin-card .chip b{font-size:14px}
+  .admin-card .chip small{font-size:12.5px}
+  @media (max-width:350px){.admin-card .chip{padding:9px 6px}.admin-card .chip b{font-size:12.5px}}
+  .tv-head{display:flex;align-items:center;justify-content:space-between}
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+  .tile{border-radius:16px;padding:12px 12px 10px;background:#F3F1FB}
+  .tile b{display:block;font-family:var(--display);font-size:32px;line-height:1.05}
+  .tile span{font-size:13.5px;color:var(--muted)}
+  .tile.met b{color:#0F7A58}
+  .tile.miss{background:#FFE9E5}
+  .tile.miss b{color:#B4372A}
+  .tl-h{font-family:var(--display);font-size:17px;margin:20px 0 8px}
+  .tl-h.miss{color:#B4372A}
+  .tl-h.met{color:#0F7A58}
+  .tl-h.none{color:var(--muted)}
+  .tl{list-style:none;margin:0;padding:0;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+  .tl li{display:flex;flex-wrap:wrap;gap:2px 10px;justify-content:space-between;padding:9px 12px;border-top:1px solid var(--line);font-size:15px}
+  .tl li:first-child{border-top:0}
+  .tl .v{color:var(--muted);font-weight:600;font-size:14px}
+  .tl.miss li{background:#FFF3F1}
+  .tl.miss .n{color:#B4372A;font-weight:600}
+  .tl.miss .v{color:#B4372A}
+  .tl .why{flex-basis:100%;font-size:13.5px;color:#7A3228}
   .ext-note{margin-top:10px;padding:10px 12px;border-radius:12px;background:#FFF1D1;color:#6B4600;font-size:14.5px;font-weight:500}
   .ext-note[hidden]{display:none}
 </style>
@@ -413,6 +437,22 @@
       <h2 class="sec-title" id="hRoster">My roster</h2>
       <ul class="rlist" id="myRosterList"></ul>
       <p class="note" id="myRosterNote"></p>
+    </section>
+
+    <section class="card admin-card" id="teamView" aria-labelledby="hTeam" hidden>
+      <div class="tv-head"><h2 id="hTeam">Team snapshot</h2><button type="button" class="linkbtn" id="teamRefresh">Refresh</button></div>
+      <div class="chips" id="teamChips" role="group" aria-label="Day"></div>
+      <div class="tiles" id="teamTiles"></div>
+      <div id="teamLists"></div>
+      <div id="teamShare" hidden>
+        <img class="share-img" id="teamImg" alt="Team update as a picture" hidden>
+        <div class="share-btns"><button type="button" class="btn-share" id="teamPhoto" disabled>Share photo</button></div>
+        <div class="share-btns">
+          <button type="button" class="btn-copy" id="teamText">Share text</button>
+          <button type="button" class="btn-copy" id="teamCopy">Copy text</button>
+        </div>
+      </div>
+      <p class="upd-msg" id="teamMsg" role="status" aria-live="polite"></p>
     </section>
 
     <section class="card admin-card" id="adminRoster" aria-labelledby="hRosterUp" hidden>
@@ -599,6 +639,7 @@ function showHome(me){
   MyRoster.init(me);
   RosterAdmin.init(me);
   Logins.init(me);
+  TeamView.init(me);
 }
 
 /* =====================================================================
@@ -1435,7 +1476,291 @@ const CardImage = (() => {
     if (!blob) throw new Error('image');
     return blob;
   }
-  return { render, praiseFor, PRAISE };
+  /* ----- team snapshot picture ----- */
+  const fit = (ctx, text, maxW) => {
+    if (ctx.measureText(text).width <= maxW) return text;
+    let t = text;
+    while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+    return t.trimEnd() + '…';
+  };
+
+  function drawTeam(ctx, dry, m, dateStr, H){
+    let y = PAD;
+    if (!dry) {
+      const g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, C.midnight); g.addColorStop(1, C.deep);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      const r = ctx.createRadialGradient(W * 0.88, 0, 10, W * 0.88, 0, 620);
+      r.addColorStop(0, 'rgba(108,77,246,.55)'); r.addColorStop(1, 'rgba(108,77,246,0)');
+      ctx.fillStyle = r; ctx.fillRect(0, 0, W, H);
+      rr(ctx, PAD, y, 56, 56, 16); ctx.fillStyle = C.orchid; ctx.fill();
+      ctx.strokeStyle = C.saffron; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      rr(ctx, PAD + 12, y + 18, 32, 22, 4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(PAD + 13, y + 19); ctx.lineTo(PAD + 28, y + 31); ctx.lineTo(PAD + 43, y + 19); ctx.stroke();
+      ctx.fillStyle = C.soft; ctx.font = `600 28px ${BODY}`; ctx.textAlign = 'left';
+      ctx.fillText('Email Team Dashboard', PAD + 72, y + 38);
+    }
+    y += 56 + 56;
+    if (!dry) { ctx.fillStyle = C.saffron; ctx.font = `600 34px ${BODY}`; ctx.textAlign = 'left'; ctx.fillText(fmtDay(dateStr, {weekday:'long', day:'numeric', month:'long'}), PAD, y); }
+    y += 28 + 24 + 70;
+    if (!dry) { ctx.fillStyle = C.white; ctx.font = `700 70px ${DISPLAY}`; ctx.fillText('Team update', PAD, y); }
+    y += 52;
+
+    // three numbers
+    const tiles = [['Target met', m.met.length, C.mint], ['Not met', m.missed.length, C.coral], ['Not posted', m.notPosted.length, C.white]];
+    const tw = (IN - 48) / 3;
+    if (!dry) tiles.forEach((t, i) => {
+      const x = PAD + i * (tw + 24);
+      rr(ctx, x, y, tw, 168, 28); ctx.fillStyle = C.panel; ctx.fill(); ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.stroke();
+      ctx.textAlign = 'left'; ctx.fillStyle = t[2]; ctx.font = `700 84px ${DISPLAY}`; ctx.fillText(String(t[1]), x + 28, y + 102);
+      ctx.fillStyle = C.soft; ctx.font = `500 27px ${BODY}`; ctx.fillText(t[0], x + 28, y + 142);
+    });
+    y += 168 + 32;
+
+    // top performers
+    if (m.top.length) {
+      const bh = 44 + 44 + m.top.length * 56 + 20;
+      if (!dry) {
+        rr(ctx, PAD, y, IN, bh, 28); ctx.fillStyle = C.saffron; ctx.fill();
+        ctx.textAlign = 'left'; ctx.fillStyle = C.midnight; ctx.font = `700 32px ${DISPLAY}`; ctx.fillText('Top performers', PAD + 36, y + 62);
+        m.top.forEach((p, i) => {
+          const ry = y + 44 + 44 + i * 56 + 36;
+          ctx.font = `700 38px ${DISPLAY}`; ctx.textAlign = 'left'; ctx.fillText(`${i + 1}.  ${fit(ctx, p.name, IN - 300)}`, PAD + 36, ry);
+          ctx.textAlign = 'right'; ctx.fillText(p.pct + '%', PAD + IN - 36, ry);
+        });
+      }
+      y += bh + 32;
+    }
+
+    const head = (title, color) => {
+      if (!dry) { ctx.textAlign = 'left'; ctx.fillStyle = color; ctx.font = `700 36px ${DISPLAY}`; ctx.fillText(title, PAD, y + 36); }
+      y += 36 + 24;
+    };
+    const twoCol = (items, textColor, valueOf) => {
+      const cw = (IN - 24) / 2, rows = Math.ceil(items.length / 2);
+      if (!dry) items.forEach((p, i) => {
+        const col = i % 2, row = Math.floor(i / 2), x = PAD + col * (cw + 24), ry = y + row * 54;
+        rr(ctx, x, ry, cw, 46, 12); ctx.fillStyle = C.panel; ctx.fill();
+        ctx.fillStyle = textColor; ctx.font = `500 27px ${BODY}`; ctx.textAlign = 'left';
+        const v = valueOf(p);
+        ctx.font = `600 26px ${BODY}`; const vw = v ? ctx.measureText(v).width : 0;
+        ctx.font = `500 27px ${BODY}`; ctx.fillText(fit(ctx, p.name, cw - 36 - vw - 12), x + 18, ry + 32);
+        if (v) { ctx.font = `600 26px ${BODY}`; ctx.fillStyle = C.soft; ctx.textAlign = 'right'; ctx.fillText(v, x + cw - 18, ry + 32); }
+      });
+      y += rows * 54 + 22;
+    };
+
+    if (m.missed.length) {
+      head(`Target not met (${m.missed.length})`, C.coral);
+      m.missed.forEach(p => {
+        ctx.font = `500 26px ${BODY}`;
+        const rl = p.reason ? wrap(ctx, 'Reason: ' + p.reason, IN - 64).slice(0, 4) : [];
+        const bh = 20 + 40 + (rl.length ? rl.length * 36 + 8 : 0) + 18;
+        if (!dry) {
+          rr(ctx, PAD, y, IN, bh, 22); ctx.fillStyle = 'rgba(255,122,107,.14)'; ctx.fill();
+          ctx.strokeStyle = 'rgba(255,122,107,.55)'; ctx.lineWidth = 2; ctx.stroke();
+          ctx.textAlign = 'left'; ctx.fillStyle = C.white; ctx.font = `700 31px ${DISPLAY}`;
+          ctx.fillText(fit(ctx, p.name, IN - 300), PAD + 32, y + 52);
+          ctx.textAlign = 'right'; ctx.fillStyle = C.coral; ctx.font = `700 30px ${DISPLAY}`;
+          ctx.fillText(`${p.actioned}/${p.target}  (${p.pct}%)`, PAD + IN - 32, y + 52);
+          ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.font = `500 26px ${BODY}`;
+          rl.forEach((l, i) => ctx.fillText(l, PAD + 32, y + 52 + 40 + i * 36 - 6));
+        }
+        y += bh + 14;
+      });
+      y += 14;
+    }
+    if (m.met.length) { head(`Target met (${m.met.length})`, C.mint); twoCol(m.met, C.white, p => `${p.actioned}/${p.target}`); }
+    if (m.other.length) {
+      head(`Audit and CRM (${m.other.length})`, C.saffron);
+      m.other.forEach(p => {
+        if (!dry) {
+          rr(ctx, PAD, y, IN, 46, 12); ctx.fillStyle = C.panel; ctx.fill();
+          ctx.textAlign = 'left'; ctx.fillStyle = C.white; ctx.font = `500 27px ${BODY}`;
+          ctx.fillText(fit(ctx, p.name, IN * 0.42), PAD + 18, y + 32);
+          ctx.textAlign = 'right'; ctx.fillStyle = C.soft; ctx.font = `600 25px ${BODY}`; ctx.fillText(p.bits, PAD + IN - 18, y + 32);
+        }
+        y += 54;
+      });
+      y += 22;
+    }
+    if (m.notPosted.length) { head(`Not posted (${m.notPosted.length})`, C.soft); twoCol(m.notPosted, 'rgba(255,255,255,.78)', () => ''); }
+    return y - 22 + PAD;
+  }
+
+  async function renderTeam(m, dateStr){
+    try { await Promise.all([document.fonts.load(`700 40px "Bricolage Grotesque"`), document.fonts.load(`500 28px "Instrument Sans"`)]); } catch (e) {}
+    const scratch = document.createElement('canvas').getContext('2d');
+    const H = Math.max(Math.ceil(drawTeam(scratch, true, m, dateStr, 0)), 900);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    drawTeam(cv.getContext('2d'), false, m, dateStr, H);
+    const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+    if (!blob) throw new Error('image');
+    return blob;
+  }
+  return { render, renderTeam, praiseFor, PRAISE };
+})();
+
+/* =====================================================================
+   TEAM SNAPSHOT  (admin: who met the target, who did not, who did not post)
+   ===================================================================== */
+const TeamView = (() => {
+  const g = id => document.getElementById(id);
+  const f = { sec: g('teamView'), chips: g('teamChips'), tiles: g('teamTiles'), lists: g('teamLists'), img: g('teamImg'),
+              share: g('teamShare'), photo: g('teamPhoto'), text: g('teamText'), copy: g('teamCopy'), msg: g('teamMsg'), refresh: g('teamRefresh') };
+  let me = null, date = '', model = null, blob = null, blobUrl = '', seq = 0;
+  const num = v => Number(v) || 0;
+
+  /* Pure: people + that day's roster, entries and audits  ->  the groups */
+  function compute(people, roster, entries, audits){
+    const rmap = new Map(roster.map(r => [r.associate_id, r.code]));
+    const emap = new Map(entries.map(e => [e.associate_id, e]));
+    const asum = new Map();
+    audits.forEach(a => asum.set(a.associate_id, (asum.get(a.associate_id) || 0) + num(a.audits_count)));
+    const m = { met: [], missed: [], notPosted: [], other: [], top: [], expected: 0 };
+    people.forEach(p => {
+      const code = rmap.get(p.id), onShift = Shift.kind(code) === 'shift', e = emap.get(p.id);
+      if (!onShift && !e) return;                              // not working and did not post: not part of today's picture
+      m.expected++;
+      if (!e) { m.notPosted.push({ name: p.name, shift: onShift ? Shift.label(code) : '' }); return; }
+      const targetPerson = !p.does_audit && !p.does_crm;
+      const t = num(e.email_target), a = num(e.emails_actioned);
+      if (targetPerson && t > 0) {
+        const row = { name: p.name, actioned: a, target: t, pct: Math.round(a / t * 100), reason: e.shortfall_reason || '' };
+        (a >= t ? m.met : m.missed).push(row);
+      } else {
+        const bits = [];
+        if (p.does_audit) { bits.push(`Audits ${asum.get(p.id) || 0}`); bits.push(`L1 errors ${num(e.audit_l1_errors)}`); }
+        if (p.does_crm) { bits.push(`Leads ${num(e.crm_leads)}`); bits.push(`SR ${num(e.crm_sr)}`); }
+        if (!bits.length) bits.push(`Emails ${a}`);
+        m.other.push({ name: p.name, bits: bits.join(', ') });
+      }
+    });
+    const byName = (x, y) => x.name.localeCompare(y.name);
+    m.met.sort((x, y) => y.pct - x.pct || y.actioned - x.actioned || byName(x, y));
+    m.missed.sort((x, y) => x.pct - y.pct || byName(x, y));
+    m.notPosted.sort(byName); m.other.sort(byName);
+    m.top = m.met.slice(0, 3);
+    return m;
+  }
+
+  function textOf(m, dateStr){
+    const L = ['*Email Team – Day Update*', fmtDay(dateStr, { weekday: 'short', day: 'numeric', month: 'short' }), ''];
+    L.push(`✅ Target met: ${m.met.length}   🔴 Not met: ${m.missed.length}   ⚪ Not posted: ${m.notPosted.length}`);
+    if (m.top.length) {
+      L.push('', '*Top performers*');
+      m.top.forEach((p, i) => L.push(`${['🥇', '🥈', '🥉'][i]} ${p.name} – ${p.pct}%`));
+    }
+    if (m.met.length) { L.push('', `*Target met (${m.met.length})*`); m.met.forEach(p => L.push(`${p.name} – ${p.actioned}/${p.target}`)); }
+    if (m.missed.length) {
+      L.push('', `*Target not met (${m.missed.length})*`);
+      m.missed.forEach(p => { L.push(`🔴 ${p.name} – ${p.actioned}/${p.target} (${p.pct}%)`); if (p.reason) L.push(`     Reason: ${p.reason}`); });
+    }
+    if (m.other.length) { L.push('', `*Audit and CRM (${m.other.length})*`); m.other.forEach(p => L.push(`${p.name} – ${p.bits}`)); }
+    if (m.notPosted.length) { L.push('', `*Not posted (${m.notPosted.length})*`); m.notPosted.forEach(p => L.push(p.name)); }
+    return L.join('\n');
+  }
+
+  function buildChips(){
+    f.chips.innerHTML = '';
+    [0, -1, -2].forEach(off => {
+      const d = istDate(off), b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.dataset.d = d;
+      b.innerHTML = `<b>${off === 0 ? 'Today' : off === -1 ? 'Yesterday' : fmtDay(d, { weekday: 'long' })}</b><small>${fmtDay(d, { day: 'numeric', month: 'short' })}</small>`;
+      f.chips.appendChild(b);
+    });
+  }
+  const markChip = () => [...f.chips.children].forEach(c => c.classList.toggle('on', c.dataset.d === date));
+  const setMsg = t => { f.msg.textContent = t || ''; };
+
+  function section(title, cls, rows){
+    if (!rows.length) return '';
+    const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    return `<h3 class="tl-h ${cls}">${title} (${rows.length})</h3><ul class="tl ${cls}">${rows.map(r =>
+      `<li><span class="n">${esc(r.name)}</span><span class="v">${esc(r.value || '')}</span>${r.reason ? `<span class="why">Reason: ${esc(r.reason)}</span>` : ''}</li>`).join('')}</ul>`;
+  }
+  function paint(){
+    const m = model;
+    f.tiles.innerHTML =
+      `<div class="tile met"><b>${m.met.length}</b><span>Target met</span></div>` +
+      `<div class="tile miss"><b>${m.missed.length}</b><span>Not met</span></div>` +
+      `<div class="tile none"><b>${m.notPosted.length}</b><span>Not posted</span></div>`;
+    f.lists.innerHTML =
+      section('Target not met', 'miss', m.missed.map(p => ({ name: p.name, value: `${p.actioned}/${p.target} (${p.pct}%)`, reason: p.reason }))) +
+      section('Target met', 'met', m.met.map(p => ({ name: p.name, value: `${p.actioned}/${p.target}` }))) +
+      section('Audit and CRM', 'oth', m.other.map(p => ({ name: p.name, value: p.bits }))) +
+      section('Not posted', 'none', m.notPosted.map(p => ({ name: p.name, value: p.shift })));
+    if (!m.expected) f.lists.innerHTML = '<p class="note">Nobody is on the roster for this day, and no updates were posted.</p>';
+    f.share.hidden = !m.expected;
+  }
+
+  async function paintImage(mine){
+    try {
+      const b = await CardImage.renderTeam(model, date);
+      if (mine !== seq) return;
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+      blob = b; blobUrl = URL.createObjectURL(b);
+      f.img.src = blobUrl; f.img.hidden = false; f.photo.disabled = false;
+    } catch (e) { if (mine === seq) { blob = null; f.img.hidden = true; setMsg("Couldn't make the picture. You can still share the text."); } }
+  }
+
+  async function load(){
+    const mine = ++seq;
+    setMsg(''); f.tiles.innerHTML = ''; f.lists.innerHTML = '<p class="note">Loading…</p>'; f.share.hidden = true; f.img.hidden = true; f.photo.disabled = true;
+    try {
+      const [a, r, e, au] = await Promise.all([
+        sb.from('associates').select('id,name,does_audit,does_crm,does_productivity,active'),
+        sb.from('roster_days').select('associate_id,code').eq('roster_date', date),
+        sb.from('productivity_entries').select('*').eq('entry_date', date),
+        sb.from('audit_dates').select('associate_id,audits_count').eq('entry_date', date)
+      ]);
+      [a, r, e, au].forEach(x => { if (x.error) throw x.error; });
+      if (mine !== seq) return;
+      const people = (a.data || []).filter(p => p.active && p.does_productivity !== false);
+      model = compute(people, r.data || [], e.data || [], au.data || []);
+      paint();
+      if (model.expected) paintImage(mine);
+    } catch (err) {
+      if (mine !== seq) return;
+      f.lists.innerHTML = ''; setMsg("Couldn't load the snapshot. Check your connection and try again.");
+    }
+  }
+
+  async function sharePhoto(){
+    if (!blob) return;
+    const file = new File([blob], `team-update-${date}.png`, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = blobUrl; a.download = file.name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setMsg('Picture saved to your phone. Open WhatsApp and attach it.');
+  }
+  async function shareText(){
+    const t = textOf(model, date);
+    if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  }
+  async function copyText(){
+    const t = textOf(model, date);
+    try { await navigator.clipboard.writeText(t); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} document.body.removeChild(ta); }
+    f.copy.textContent = 'Copied'; setTimeout(() => { f.copy.textContent = 'Copy text'; }, 1600);
+  }
+
+  f.chips.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b && b.dataset.d !== date) { date = b.dataset.d; markChip(); load(); } });
+  f.refresh.addEventListener('click', load);
+  f.photo.addEventListener('click', sharePhoto);
+  f.text.addEventListener('click', shareText);
+  f.copy.addEventListener('click', copyText);
+  function init(person){
+    me = person;
+    const staff = me.role === 'admin' || me.role === 'supervisor';
+    f.sec.hidden = !staff;
+    if (!staff) return;
+    buildChips(); date = istDate(0); markChip(); load();
+  }
+  return { init, compute, textOf };
 })();
 
 /* =====================================================================
