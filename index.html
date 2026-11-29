@@ -433,6 +433,25 @@
   .backbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
   #homeUpdate .update{margin-top:12px}
   .who{margin-top:20px}
+  .htile{position:relative}
+  .tbadge{position:absolute;top:12px;right:12px;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:#E5484D;color:#fff;font-size:13px;font-weight:700;line-height:24px;text-align:center}
+  .tbadge[hidden]{display:none}
+  .htile.has-new{border-color:#D9B5E8;box-shadow:0 0 0 3px rgba(142,47,176,.12)}
+  .br-list{margin-top:14px}
+  .br-list li.br-i{display:block;padding:14px 14px 14px 16px;border-left:4px solid transparent}
+  .br-i.new{border-left-color:#8E2FB0;background:#FBF5FD}
+  .br-i .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+  .br-i .top b{font-size:16.5px;line-height:1.25}
+  .br-i .why{display:block;margin-top:2px;font-size:13px;color:var(--muted)}
+  .br-i .pill{padding:3px 10px;border-radius:99px;background:#F5E3FA;color:#8E2FB0;font-size:12.5px;font-weight:700}
+  .br-i .pill.ok{background:#E3F6EE;color:#0F7A58}
+  .br-body{margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15.5px;line-height:1.5}
+  .br-got{display:block;width:100%;height:46px;margin-top:12px;border-radius:12px;background:var(--saffron);color:var(--ink);font-weight:700;font-size:16px}
+  .br-stat{margin-top:12px;font-size:13.5px;color:var(--muted)}
+  .br-names{margin-top:6px;font-size:13.5px;color:var(--ink);line-height:1.45}
+  .br-i .st{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:13.5px;font-weight:600}
+  .br-i .mini{padding:6px 12px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-size:13.5px;font-weight:600}
+  .br-i .mini.bad{color:#B4372A}
   .ext-note{margin-top:10px;padding:10px 12px;border-radius:12px;background:#FFF1D1;color:#6B4600;font-size:14.5px;font-weight:500}
   .ext-note[hidden]{display:none}
 </style>
@@ -527,6 +546,11 @@
       <button type="button" class="htile t-orchid" id="tileUpdate" data-t="update">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>
         <b>Daily productivity update</b><small>Fill and share your numbers</small>
+      </button>
+      <button type="button" class="htile t-plum" id="tileBrief" data-t="brief">
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4a1 1 0 0 0 1 1h2l6 4V5L7 9H5a1 1 0 0 0-1 1zM17 9a4 4 0 0 1 0 6"/></svg></span>
+        <span class="tbadge" id="tileBriefBadge" hidden></span>
+        <b>Briefing</b><small id="tileBriefSub">Notices from your manager</small>
       </button>
       <button type="button" class="htile t-saffron" data-t="shift">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
@@ -626,6 +650,21 @@
           <pre id="shareText"></pre>
         </details>
       </section>
+    </section>
+    </div>
+
+    <div id="homeBrief" class="sub-off">
+    <button type="button" class="backbtn" id="briefBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
+    <section class="card admin-card" aria-labelledby="hBrief" style="margin-top:12px">
+      <h2 id="hBrief">Briefing</h2>
+      <div id="brComposeWrap" hidden>
+        <label class="f" style="margin-top:12px"><span>Title</span><input id="brTitle" type="text" maxlength="120" autocomplete="off" placeholder="What is this about?"></label>
+        <label class="f reason" style="margin-top:10px"><span>Message</span><textarea id="brBody" maxlength="2000" rows="5" placeholder="Write the briefing for the team"></textarea></label>
+        <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="brPost">Post briefing</button></div>
+        <p class="upd-msg" id="brMsg" role="status" aria-live="polite"></p>
+      </div>
+      <ul class="tl br-list" id="brList"></ul>
+      <p class="note" id="brNote"></p>
     </section>
     </div>
 
@@ -972,6 +1011,7 @@ function showHome(me){
   Attendance.init(me);
   Requests.init(me);
   Home.init(me);
+  Briefing.init(me);
   TeamRoster.init(me);
   AllRoster.init(me);
   Nav.setup(me);
@@ -3416,11 +3456,127 @@ const Requests = (() => {
 })();
 
 /* =====================================================================
+   BRIEFING  (notices from admin / supervisor, with read tracking)
+   ===================================================================== */
+const Briefing = (() => {
+  const g = id => document.getElementById(id);
+  const f = { compose: g('brComposeWrap'), title: g('brTitle'), body: g('brBody'), post: g('brPost'), msg: g('brMsg'), list: g('brList'), note: g('brNote'),
+              sub: g('tileBriefSub'), tile: g('tileBrief'), badge: g('tileBriefBadge') };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let me = null, staff = false, isAdmin = false, items = [], myReads = new Set(), reads = [], people = [], busy = false, seq = 0, confirming = '', open = new Set();
+
+  const isRead = b => myReads.has(b.id) || b.created_by === me.id;
+  const unreadCount = (list, mine, meId) => list.filter(b => !mine.has(b.id) && b.created_by !== meId).length;
+  const when = iso => {
+    try {
+      const d = new Date(iso);
+      return `${new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }).format(d)}, ${new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).format(d).toLowerCase()}`;
+    } catch (e) { return ''; }
+  };
+  const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
+  const nameOf = id => (people.find(p => p.id === id) || {}).name || '';
+
+  function paintBadge(){
+    const n = me ? unreadCount(items, myReads, me.id) : 0;
+    f.sub.textContent = n ? (n === 1 ? '1 new briefing' : `${n} new briefings`) : (items.length ? 'All caught up' : 'No briefings yet');
+    f.badge.textContent = n ? String(n) : ''; f.badge.hidden = !n;
+    f.tile.classList.toggle('has-new', !!n);
+    const tab = document.querySelector('[data-badge="home"]'); if (tab) tab.textContent = n ? String(n) : '';
+  }
+  function paintList(){
+    if (!items.length) { f.list.innerHTML = ''; f.note.textContent = 'No briefings yet.'; return; }
+    f.note.textContent = '';
+    const audience = people.filter(p => p.active && p.app_access !== false);
+    f.list.innerHTML = items.map(b => {
+      const read = isRead(b);
+      let foot = '';
+      if (staff) {
+        const got = new Set(reads.filter(r => r.briefing_id === b.id).map(r => r.associate_id)); if (b.created_by) got.add(b.created_by);
+        const missing = audience.filter(p => !got.has(p.id)).sort((a, c) => a.name.localeCompare(c.name));
+        const n = audience.filter(p => got.has(p.id)).length;
+        foot += `<div class="br-stat"><b>Read by ${n} of ${audience.length}</b>` +
+          (missing.length ? ` <button type="button" class="mini" data-a="who">${open.has(b.id) ? 'Hide names' : 'Who has not read'}</button>` : ' <span class="pill ok">Everyone has read it</span>') + '</div>' +
+          (open.has(b.id) && missing.length ? `<p class="br-names">${missing.map(p => esc(p.name)).join(', ')}</p>` : '');
+        const canDel = isAdmin || b.created_by === me.id;
+        if (canDel) foot += confirming === b.id ? '<div class="st"><span>Delete this briefing?</span><button type="button" class="mini bad" data-a="del">Yes, delete</button><button type="button" class="mini" data-a="keep">Keep</button></div>' : '<div class="st"><button type="button" class="mini" data-a="ask">Delete</button></div>';
+      }
+      if (!read) foot += '<button type="button" class="br-got" data-a="got">Got it</button>';
+      else if (b.created_by !== me.id) foot += '<div class="st"><span class="pill ok">Read</span></div>';
+      return `<li class="br-i${read ? '' : ' new'}" data-id="${esc(b.id)}"><div class="top"><b>${esc(b.title)}</b>${read ? '' : '<span class="pill">New</span>'}</div><span class="why">${esc(when(b.created_at))}${nameOf(b.created_by) ? ' · ' + esc(nameOf(b.created_by)) : ''}</span><p class="br-body">${esc(b.body)}</p>${foot}</li>`;
+    }).join('');
+  }
+
+  async function refresh(){
+    if (!me) return;
+    const mine = ++seq;
+    try {
+      const calls = [sb.from('briefings').select('*').order('created_at', { ascending: false }).limit(30),
+                     sb.from('briefing_reads').select('briefing_id,associate_id').eq('associate_id', me.id).limit(500)];
+      if (staff) { calls.push(sb.from('briefing_reads').select('briefing_id,associate_id').limit(5000)); }
+      const need = [sb.from('associates').select('id,name,active,app_access')];
+      const res = await Promise.all(calls.concat(need));
+      res.forEach(x => { if (x.error) throw x.error; });
+      if (mine !== seq) return;
+      items = res[0].data || []; myReads = new Set((res[1].data || []).map(x => x.briefing_id));
+      reads = staff ? (res[2].data || []) : [];
+      people = res[res.length - 1].data || [];
+      paintBadge(); paintList();
+    } catch (e) {
+      if (mine !== seq) return;
+      const m = String(e && e.message || '');
+      f.note.textContent = /briefing|relation|schema cache|permission/i.test(m) ? 'Briefings are not set up yet. Ask your manager.' : "Couldn't load briefings. Check your connection and try again.";
+      f.sub.textContent = 'Tap to open';
+    }
+  }
+  async function post(){
+    if (busy) return;
+    const title = f.title.value.trim(), body = f.body.value.trim();
+    if (!title) return setMsg('Add a short title.');
+    if (!body) return setMsg('Write the message.');
+    busy = true; f.post.disabled = true; setMsg('Posting…');
+    try {
+      const r = await sb.from('briefings').insert({ title, body, created_by: me.id }).select().maybeSingle();
+      if (r.error) throw r.error;
+      f.title.value = ''; f.body.value = ''; setMsg('Briefing posted. Everyone will see it on Home.', true);
+      await refresh();
+    } catch (e) { setMsg("Couldn't post the briefing. Check your connection and try again."); }
+    finally { busy = false; f.post.disabled = false; }
+  }
+  async function click(e){
+    const li = e.target.closest('.br-i'), b = e.target.closest('[data-a]'); if (!li || !b) return;
+    const id = li.dataset.id, a = b.dataset.a;
+    try {
+      if (a === 'got') {
+        const r = await sb.from('briefing_reads').upsert({ briefing_id: id, associate_id: me.id }, { onConflict: 'briefing_id,associate_id' });
+        if (r.error) throw r.error;
+        myReads.add(id); reads.push({ briefing_id: id, associate_id: me.id }); paintBadge(); paintList();
+      }
+      else if (a === 'who') { if (open.has(id)) open.delete(id); else open.add(id); paintList(); }
+      else if (a === 'ask') { confirming = id; paintList(); }
+      else if (a === 'keep') { confirming = ''; paintList(); }
+      else if (a === 'del') {
+        const r = await sb.from('briefings').delete().eq('id', id); if (r.error) throw r.error;
+        confirming = ''; await refresh();
+      }
+    } catch (err) { f.note.textContent = "Couldn't do that. Check your connection and try again."; }
+  }
+  f.post.addEventListener('click', post);
+  f.list.addEventListener('click', click);
+
+  function init(person){
+    me = person; staff = me.role === 'admin' || me.role === 'supervisor'; isAdmin = me.role === 'admin';
+    f.compose.hidden = !staff; setMsg(''); confirming = ''; open = new Set();
+    refresh();
+  }
+  return { init, refresh, unreadCount };
+})();
+
+/* =====================================================================
    HOME  (daily quote, tiles, sub-screens)
    ===================================================================== */
 const Home = (() => {
   const g = id => document.getElementById(id);
-  const f = { main: g('homeMain'), upd: g('homeUpdate'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
+  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
   const QUOTES = [
     ['Small steps every day add up to big results.', ''],
     ['You have the right to do your work, not to the fruits of it. So do it well and let go.', 'Bhagavad Gita'],
@@ -3507,17 +3663,19 @@ const Home = (() => {
       f.shift.textContent = shiftText(r.data && r.data[0] && r.data[0].code);
     } catch (e) { f.shift.textContent = 'Check your roster'; }
   }
-  function open(){ f.main.classList.add('sub-off'); f.upd.classList.remove('sub-off'); window.scrollTo(0, 0); }
-  function close(){ f.upd.classList.add('sub-off'); f.main.classList.remove('sub-off'); }
+  function open(which){ f.main.classList.add('sub-off'); (which === 'brief' ? f.brief : f.upd).classList.remove('sub-off'); (which === 'brief' ? f.upd : f.brief).classList.add('sub-off'); window.scrollTo(0, 0); }
+  function close(){ f.upd.classList.add('sub-off'); f.brief.classList.add('sub-off'); f.main.classList.remove('sub-off'); }
 
   f.tiles.addEventListener('click', e => {
     const b = e.target.closest('[data-t]'); if (!b) return;
     const t = b.dataset.t;
-    if (t === 'update') open();
+    if (t === 'update') open('update');
+    else if (t === 'brief') { open('brief'); Briefing.refresh(); }
     else if (t === 'shift') { Nav.go('roster'); Nav.pick('roster', 'myRoster'); }
     else if (t === 'leave') { Nav.go('roster'); Nav.pick('roster', 'myReq'); }
   });
   f.back.addEventListener('click', close);
+  f.briefBack.addEventListener('click', close);
 
   function init(me){
     close(); paintQuote(); loadShift(me);
