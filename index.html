@@ -409,6 +409,30 @@
   .rq-i .mini.bad{color:#B4372A}
   .rq-weeks .chip small{display:block}
   .rq-weeks .chip.cut{opacity:.78}
+  .hq{position:relative;overflow:hidden;border-radius:24px;padding:20px 22px 20px;margin:18px 0 16px;color:#fff;background:linear-gradient(135deg,#1B1840 0%,#2B2377 100%);box-shadow:0 10px 26px -12px rgba(43,35,119,.7)}
+  .hq::before{content:"";position:absolute;right:-70px;top:-80px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(108,77,246,.65),rgba(108,77,246,0) 70%)}
+  .hq::after{content:"";position:absolute;left:-50px;bottom:-90px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(255,179,33,.28),rgba(255,179,33,0) 70%)}
+  .hq .mark{position:relative;display:block;font-family:var(--display);font-weight:700;font-size:62px;line-height:.7;height:30px;color:var(--saffron)}
+  .hq .q{position:relative;z-index:1;font-family:var(--display);font-weight:600;font-size:19.5px;line-height:1.38;letter-spacing:-.01em;margin-top:6px}
+  .hq .by{position:relative;z-index:1;margin-top:10px;font-size:13.5px;font-weight:600;color:#CFCBF2}
+  .hgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .htile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:14px 14px 15px;border-radius:20px;background:#fff;border:1.5px solid var(--line);min-height:128px;box-shadow:0 1px 2px rgba(27,24,64,.05);transition:transform .12s ease,box-shadow .12s ease}
+  .htile:active{transform:scale(.97)}
+  .htile .ico{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;margin-bottom:6px}
+  .htile .ico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .htile b{font-size:15.5px;font-weight:650;line-height:1.2;color:var(--ink)}
+  .htile small{font-size:12.5px;line-height:1.3;color:var(--muted)}
+  .htile[hidden]{display:none}
+  .t-orchid .ico{background:#ECE8FF;color:#5238D8}
+  .t-saffron .ico{background:#FFF0CC;color:#9A6200}
+  .t-mint .ico{background:#DDF6EC;color:#0D7A59}
+  .t-coral .ico{background:#FFE6E1;color:#C2412F}
+  .t-sky .ico{background:#DDEFFF;color:#1B6FB5}
+  .t-plum .ico{background:#F5E3FA;color:#8E2FB0}
+  .backbtn{display:inline-flex;align-items:center;gap:4px;margin:2px 0 6px -6px;padding:8px 12px 8px 6px;border-radius:12px;font-size:16px;font-weight:650;color:var(--orchid);background:transparent}
+  .backbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+  #homeUpdate .update{margin-top:12px}
+  .who{margin-top:20px}
   .ext-note{margin-top:10px;padding:10px 12px;border-radius:12px;background:#FFF1D1;color:#6B4600;font-size:14.5px;font-weight:500}
   .ext-note[hidden]{display:none}
 </style>
@@ -489,8 +513,35 @@
   <p class="ios-tip" id="iosTipHome" hidden>To install: tap the Share button, then “Add to Home Screen”.</p>
   <main>
     <div class="view" data-view="home">
+    <div id="homeMain">
     <h1 id="homeGreeting">Hello</h1>
     <p class="today" id="today"></p>
+
+    <section class="hq" id="quoteCard" aria-label="Quote of the day">
+      <span class="mark" aria-hidden="true">&ldquo;</span>
+      <p class="q" id="quoteText"></p>
+      <p class="by" id="quoteBy" hidden></p>
+    </section>
+
+    <div class="hgrid" id="homeTiles">
+      <button type="button" class="htile t-orchid" id="tileUpdate" data-t="update">
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>
+        <b>Daily productivity update</b><small>Fill and share your numbers</small>
+      </button>
+      <button type="button" class="htile t-saffron" data-t="shift">
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
+        <b>My shift</b><small id="tileShiftSub">Check your roster</small>
+      </button>
+      <button type="button" class="htile t-mint" data-t="leave">
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M9.5 14l5 3.5M14.5 14l-5 3.5"/></svg></span>
+        <b>Request leave</b><small>Leave, week off, comp off</small>
+      </button>
+      <button type="button" class="htile t-coral" id="shareApp">
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8"/></svg></span>
+        <b>Share app</b><small>Send the link on WhatsApp</small>
+      </button>
+    </div>
+    <p class="upd-msg" id="shareAppMsg" role="status" aria-live="polite"></p>
 
     <div class="who">
       <div class="avatar" id="avatar" aria-hidden="true"></div>
@@ -502,12 +553,12 @@
         <div class="who-meta" id="whoMeta"></div>
       </div>
     </div>
+    </div>
 
-    <button type="button" class="share-app" id="shareApp">Share app link</button>
-    <p class="upd-msg" id="shareAppMsg" role="status" aria-live="polite"></p>
-
+    <div id="homeUpdate" class="sub-off">
+    <button type="button" class="backbtn" id="updBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
     <section class="update" id="updateSection" aria-labelledby="updTitle">
-      <h2 id="updTitle">Daily update</h2>
+      <h2 id="updTitle">Daily productivity update</h2>
       <div class="chips" id="dateChips" role="group" aria-label="Shift date"></div>
       <p class="hint" id="updHint"></p>
       <p class="ext-note" id="extNote" hidden>Extended shift: 20 emails are added to your target.</p>
@@ -576,6 +627,7 @@
         </details>
       </section>
     </section>
+    </div>
 
     </div>
 
@@ -919,6 +971,7 @@ function showHome(me){
   TeamView.init(me);
   Attendance.init(me);
   Requests.init(me);
+  Home.init(me);
   TeamRoster.init(me);
   AllRoster.init(me);
   Nav.setup(me);
@@ -2092,6 +2145,7 @@ const Nav = (() => {
     document.querySelectorAll('.view').forEach(v => { v.hidden = v.dataset.view !== name; });
     bar.querySelectorAll('.tab').forEach(b => { if (b.dataset.v === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     seg(name);
+    if (name === 'home') Home.close();
     if (!quiet) { window.scrollTo(0, 0); opened(name); }
   }
   function setup(person){
@@ -2110,7 +2164,8 @@ const Nav = (() => {
     if (v === 'roster' && b.dataset.id === 'teamRoster') TeamRoster.refresh();
     if (v === 'roster' && b.dataset.id === 'allRoster') AllRoster.refresh();
   }));
-  return { setup, go, current: () => current };
+  function pick(view, id){ if (!SEGS[view] || g(id).hidden) return; picked[view] = id; seg(view); if (id === 'myReq') Requests.refresh(); }
+  return { setup, go, pick, current: () => current };
 })();
 
 const Logins = (() => {
@@ -3358,6 +3413,117 @@ const Requests = (() => {
   }
   function refresh(){ if (!me) return; loadSettings(); loadMine(); if (staff && week) loadWeek(); }
   return { init, refresh, weekModel, textOf, csvOf, mailtoUrl, leaveMail, mondayOf, cutoffOf, weekOpen, targetWeek, addDays };
+})();
+
+/* =====================================================================
+   HOME  (daily quote, tiles, sub-screens)
+   ===================================================================== */
+const Home = (() => {
+  const g = id => document.getElementById(id);
+  const f = { main: g('homeMain'), upd: g('homeUpdate'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
+  const QUOTES = [
+    ['Small steps every day add up to big results.', ''],
+    ['You have the right to do your work, not to the fruits of it. So do it well and let go.', 'Bhagavad Gita'],
+    ['Arise, awake, and do not stop until the goal is reached.', 'Swami Vivekananda'],
+    ['Be the change you wish to see in the world.', 'Mahatma Gandhi'],
+    ['A calm mind does the best work.', ''],
+    ['Done is better than perfect, and better still when it is done well.', ''],
+    ['Every email you close is one happy guest.', ''],
+    ['Do your duty with a steady mind, and success and failure will both teach you.', 'Bhagavad Gita'],
+    ['Start where you are. Use what you have. Do what you can.', ''],
+    ['Good teams are built one kind word at a time.', ''],
+    ['Today is a fresh page. Write something you are proud of.', ''],
+    ['Progress, not perfection.', ''],
+    ['The strength of the team is each member, and the strength of each member is the team.', ''],
+    ['You become what you practise every day.', ''],
+    ['Take one task, finish it, then take the next.', ''],
+    ['A mind that is steady can find a way through anything.', 'Bhagavad Gita'],
+    ['Quality is doing it right when nobody is watching.', ''],
+    ['In a gentle way, you can shake the world.', 'Mahatma Gandhi'],
+    ['Kindness in every reply costs nothing and means everything.', ''],
+    ['Focus on the next email, not the whole inbox.', ''],
+    ['Believe you can, and you are halfway there.', ''],
+    ['Your effort today is the result you will see tomorrow.', ''],
+    ['Strength comes from believing in yourself.', 'Swami Vivekananda'],
+    ['Work is worship when it is done with love.', ''],
+    ['Learn from yesterday, do your best today, look forward to tomorrow.', ''],
+    ['Small improvements, done daily, change everything.', ''],
+    ['Be patient with yourself. Growth takes time.', ''],
+    ['Great things are done by a series of small things brought together.', ''],
+    ['When you work with a clear purpose, the day feels lighter.', ''],
+    ['Do not wait for the perfect moment. Take the moment and make it perfect.', ''],
+    ['Let your actions speak louder than your plans.', ''],
+    ['The best way to predict the future is to create it.', ''],
+    ['Teamwork turns a hard day into a good one.', ''],
+    ['One calm breath, one clear reply.', ''],
+    ['You are stronger than the busiest shift.', ''],
+    ['Give your best, and leave the rest.', ''],
+    ['Every guest you help is a story that ends well.', ''],
+    ['Discipline is the bridge between goals and results.', ''],
+    ['Keep going. The difficult part is almost always the beginning.', ''],
+    ['Choose to do the right thing, even when it is the harder one.', ''],
+    ['Thank someone today. It changes both your days.', ''],
+    ['Self-belief and hard work will always earn success.', ''],
+    ['You do not have to be perfect to be excellent.', ''],
+    ['Rest well, work well.', ''],
+    ['A little progress each day makes a big difference.', ''],
+    ['Lift each other up and the whole team rises.', ''],
+    ['Face the work with a smile and half of it is already done.', ''],
+    ['Think of the guest, then reply with care.', ''],
+    ['Courage is taking the next step even when you are unsure.', ''],
+    ['The work you do with full attention is the work that lasts.', ''],
+    ['Make today better than yesterday.', ''],
+    ['A good start to the day makes a good end to it.', ''],
+    ['Stay curious. Every email has something to teach.', ''],
+    ['Success is the sum of small efforts repeated every day.', ''],
+    ['Keep your goal in sight and your steps steady.', ''],
+    ['Your attitude decides how the shift feels.', ''],
+    ['Be kind, be quick, be clear.', ''],
+    ['What you do today can improve all your tomorrows.', ''],
+    ['Trust the process and keep showing up.', ''],
+    ['Even the longest journey begins with a single step.', ''],
+    ['Be proud of how far you have come.', '']
+  ];
+  const dayNo = s => Math.floor(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 86400000);
+  const quoteFor = s => QUOTES[dayNo(s) % QUOTES.length];
+  const RE = /^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/;
+  const word = { WO: 'Week off', LEAVE: 'Leave', COMPOFF: 'Comp off', HOLIDAY: 'Holiday', ABS: 'Absent' };
+  const shiftText = code => {
+    if (!code) return 'Roster not available';
+    const m = RE.exec(code);
+    if (m) return `Today ${m[1]}:${m[2]} to ${m[3]}:${m[4]}`;
+    return 'Today: ' + (word[String(code).toUpperCase()] || code);
+  };
+
+  function paintQuote(){
+    const q = quoteFor(istDate(0));
+    f.qText.textContent = q[0]; f.qBy.textContent = q[1]; f.qBy.hidden = !q[1];
+  }
+  async function loadShift(me){
+    f.shift.textContent = 'Check your roster';
+    try {
+      const r = await sb.from('roster_days').select('code').eq('associate_id', me.id).eq('roster_date', istDate(0)).limit(1);
+      if (r.error) throw r.error;
+      f.shift.textContent = shiftText(r.data && r.data[0] && r.data[0].code);
+    } catch (e) { f.shift.textContent = 'Check your roster'; }
+  }
+  function open(){ f.main.classList.add('sub-off'); f.upd.classList.remove('sub-off'); window.scrollTo(0, 0); }
+  function close(){ f.upd.classList.add('sub-off'); f.main.classList.remove('sub-off'); }
+
+  f.tiles.addEventListener('click', e => {
+    const b = e.target.closest('[data-t]'); if (!b) return;
+    const t = b.dataset.t;
+    if (t === 'update') open();
+    else if (t === 'shift') { Nav.go('roster'); Nav.pick('roster', 'myRoster'); }
+    else if (t === 'leave') { Nav.go('roster'); Nav.pick('roster', 'myReq'); }
+  });
+  f.back.addEventListener('click', close);
+
+  function init(me){
+    close(); paintQuote(); loadShift(me);
+    g('tileUpdate').hidden = me.does_productivity === false;
+  }
+  return { init, close, quoteFor, shiftText, QUOTES };
 })();
 
 /* =====================================================================
