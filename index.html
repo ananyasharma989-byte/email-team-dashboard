@@ -30,7 +30,9 @@
     --body:'Instrument Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   }
   *{box-sizing:border-box;margin:0;padding:0}
-  html{-webkit-text-size-adjust:100%}
+  html{-webkit-text-size-adjust:100%;touch-action:manipulation;overscroll-behavior-y:none}
+  *{-webkit-tap-highlight-color:transparent}
+  button,a,label,select,summary,[role=button],input{touch-action:manipulation}
   body{font-family:var(--body);font-size:16px;line-height:1.5;color:var(--ink);background:var(--midnight);min-height:100vh;min-height:100dvh}
   [hidden]{display:none !important}
   button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
@@ -254,6 +256,8 @@
   .pp-tools input:focus{border-color:var(--orchid);outline:none;box-shadow:0 0 0 3px rgba(108,77,246,.18)}
   .pp-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
   .pp-chip{padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-size:14.5px;font-weight:600;color:var(--ink)}
+  .pp-chip.sm{padding:5px 11px;font-size:13px}
+  .pp-chips[hidden]{display:none}
   .pp-chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
   .pp-box{margin-top:16px;padding:14px;border-radius:16px;background:#FFF6E0}
   .pp-box h3{font-family:var(--display);font-size:17px;margin:0 0 4px}
@@ -268,6 +272,8 @@
   .pp-tag{flex:none;font-size:12.5px;font-weight:700;border-radius:999px;padding:4px 9px;background:#EDE9FF;color:#4B34C9}
   .pp-tag.off{background:#EEE;color:#666}
   .pp-small{flex:none;font-size:14px;font-weight:600;padding:8px 12px;border-radius:10px;border:1.5px solid #CFC9EC;color:var(--ink)}
+  #people .tv-head span{display:flex;align-items:center;gap:4px}
+  .pp-edit[hidden]{display:none}
   .pp-tap{cursor:pointer;border-radius:10px}
   .pp-tap:hover{background:#FAF8FF}
   .pp-tap:focus-visible{outline:3px solid rgba(108,77,246,.5);outline-offset:1px}
@@ -535,6 +541,7 @@
 
     <section class="card admin-card" id="teamRoster" aria-labelledby="hTR" hidden>
       <div class="tv-head"><h2 id="hTR">Team roster</h2><button type="button" class="linkbtn" id="trRefresh">Refresh</button></div>
+      <div class="pp-chips" id="trTeams" role="group" aria-label="Team"></div>
       <div class="tr-chips" id="trChips" role="group" aria-label="Day"></div>
       <div class="tr-tiles" id="trTiles"></div>
       <div id="trList"></div>
@@ -544,7 +551,8 @@
       <div class="tv-head"><h2 id="hAR">All roster</h2><button type="button" class="linkbtn" id="arRefresh">Refresh</button></div>
       <div class="ar-bar"><button type="button" id="arPrev" aria-label="Previous week">&#8249;</button><span class="wk" id="arWeek"></span><button type="button" id="arNext" aria-label="Next week">&#8250;</button><button type="button" id="arToday">Today</button></div>
       <div class="pp-tools"><input id="arSearch" type="search" placeholder="Search name or ID" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search people"></div>
-      <div class="pp-chips" id="arChips" role="group" aria-label="LOB"></div>
+      <div class="pp-chips" id="arChips" role="group" aria-label="Team"></div>
+      <div class="pp-chips" id="arLobs" role="group" aria-label="LOB" hidden></div>
       <div class="ar-wrap" id="arWrap"><table class="ar-t" id="arTable"></table></div>
       <p class="note" id="arNote" role="status" aria-live="polite"></p>
     </section>
@@ -589,10 +597,22 @@
     </section>
 
     <section class="card admin-card" id="people" aria-labelledby="hPeople" hidden>
-      <div class="tv-head"><h2 id="hPeople">People</h2><button type="button" class="linkbtn" id="ppRefresh">Refresh</button></div>
+      <div class="tv-head"><h2 id="hPeople">People</h2><span><button type="button" class="linkbtn" id="ppAddBtn">Add person</button><button type="button" class="linkbtn" id="ppRefresh">Refresh</button></span></div>
+      <div class="pp-edit" id="ppAdd" hidden>
+        <label class="pp-l">Employee ID<input class="pp-in" id="addId" type="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="14" placeholder="PRAXIS1234" autocomplete="off"></label>
+        <label class="pp-l">Name<input class="pp-in" id="addName" type="text" maxlength="60" autocomplete="off"></label>
+        <label class="pp-l">Team<select class="pp-in" id="addTeam"></select></label>
+        <label class="pp-l">LOB<input class="pp-in" id="addLob" type="text" maxlength="40" list="addLobList" placeholder="For example Emails" autocomplete="off"></label>
+        <datalist id="addLobList"></datalist>
+        <label class="pp-l" id="addTargetWrap">Emails target per day<input class="pp-in" id="addTarget" type="text" inputmode="numeric" maxlength="3" placeholder="For example 65" autocomplete="off"></label>
+        <label class="pp-l">App login<select class="pp-in" id="addAccess"><option value="yes">Can sign in</option><option value="no">Roster only, no sign-in</option></select></label>
+        <label class="pp-l" id="addPinWrap">First PIN (optional, creates the sign-in now)<input class="pp-in" id="addPin" type="text" inputmode="numeric" maxlength="6" placeholder="6 digits" autocomplete="off"></label>
+        <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="addSave">Add person</button><button type="button" class="btn-copy" id="addCancel">Cancel</button></div>
+        <p class="upd-msg" id="addMsg" role="status" aria-live="polite"></p>
+      </div>
       <div class="pp-box" id="ppLeavers" hidden>
         <h3>Check these people</h3>
-        <p>They are active in the app but are not on the Email roster. Untick anyone who should stay.</p>
+        <p>They are active in the app but have no shift in the current roster. Untick anyone who should stay.</p>
         <div id="ppLeaverList"></div>
         <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="ppRemove">Remove</button></div>
       </div>
@@ -784,11 +804,11 @@ function showHome(me){
    ===================================================================== */
 async function loadMe(userId){
   const { data, error } = await sb.from('associates')
-    .select('id,emp_id,name,team,role,active,does_audit,does_crm,default_target,must_change_pin,does_productivity')
+    .select('id,emp_id,name,team,role,active,app_access,does_audit,does_crm,default_target,must_change_pin,does_productivity')
     .eq('auth_user_id', userId)
     .maybeSingle();
   if (error) throw error;
-  return data && data.active ? data : null;
+  return data && data.active && data.app_access !== false ? data : null;
 }
 
 function errorText(e){
@@ -1043,10 +1063,9 @@ const RosterFile = (() => {
       const empId = String(r[iId] == null ? '' : r[iId]).replace(/\s+/g, '').toUpperCase();
       if (!empId) return;
       const team = String(r[iTeam] || '').trim();
-      const teamKey = TEAMS.find(t => t.toLowerCase() === team.toLowerCase());
-      if (!teamKey) { out.otherTeams++; return; }
+      const teamKey = team;
+      if (!teamKey || /^voice$/i.test(teamKey)) { out.otherTeams++; return; }
       const lob = String(r[iLob] || '').trim();
-      if (/sales/i.test(lob)) { out.sales++; return; }
       if (seen.has(empId)) { out.dupes++; out.warnings.push(`${empId} appears twice in the file. The first row was used.`); return; }
       seen.add(empId);
       const status = String(r[iStatus] || '').trim();
@@ -1059,7 +1078,7 @@ const RosterFile = (() => {
       out.people.push({
         emp_id: empId, name: String(r[iName] || '').trim() || empId, team: teamKey, lob,
         does_audit: /audit/i.test(lob), does_crm: /crm/i.test(lob),
-        does_productivity: teamKey === 'Email' && !/floor/i.test(lob),
+        does_productivity: /^email$/i.test(teamKey) && !/floor|sales/i.test(lob),
         active: status === '' || /^active$/i.test(status), days
       });
     });
@@ -1167,19 +1186,16 @@ const RosterAdmin = (() => {
     const P = parsed.people;
     const isNew = p => !known.has(p.emp_id);
     const fresh = P.filter(p => isNew(p) && p.active);
-    const byTeam = RosterFile.TEAMS.map(t => [t, P.filter(p => p.team === t).length]).filter(x => x[1]);
+    const byTeam = [...new Set(P.map(p => p.team))].map(t => [t, P.filter(p => p.team === t).length]);
     const lines = [
       `<b>${fileName}</b>`,
       `Dates: ${dshort(parsed.dates[0])} to ${dshort(parsed.dates[parsed.dates.length - 1])} (${plural(parsed.dates.length, 'day')})`,
-      `People in your teams: <b>${P.length}</b> (${byTeam.map(x => `${x[0]} ${x[1]}`).join(', ')})`,
+      `People in the file: <b>${P.length}</b> (${byTeam.map(x => `${x[0]} ${x[1]}`).join(', ')})`,
       `Already in the app: ${P.filter(p => !isNew(p)).length}`,
       `Daily productivity: <b>${P.filter(p => p.does_productivity).length}</b> people. Floor and support (no daily update): ${P.filter(p => !p.does_productivity).length}`,
       `New people to add: <b>${fresh.length}</b>${fresh.length ? ' (' + fresh.slice(0, 6).map(p => p.name).join(', ') + (fresh.length > 6 ? ' and more' : '') + ')' : ''}`
     ];
-    const left = [];
-    if (parsed.sales) left.push(`${parsed.sales} in Emails/Sales`);
-    if (parsed.otherTeams) left.push(`${parsed.otherTeams} from other teams`);
-    if (left.length) lines.push('Left out: ' + left.join(', '));
+    if (parsed.otherTeams) lines.push(`Left out: ${parsed.otherTeams} from the Voice team`);
     f.sum.innerHTML = lines.map(l => `<li>${l}</li>`).join('');
     const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
     f.warn.innerHTML = parsed.warnings.length
@@ -1188,7 +1204,7 @@ const RosterAdmin = (() => {
     f.warn.hidden = !parsed.warnings.length;
     f.go.disabled = !P.length;
     f.prev.hidden = false;
-    if (!P.length) setMsg('No one from the Email team was found in this file.');
+    if (!P.length) setMsg('No one was found in this file.');
   }
 
   const chunk = (arr, n) => { const o = []; for (let i = 0; i < arr.length; i += n) o.push(arr.slice(i, i + n)); return o; };
@@ -1217,7 +1233,7 @@ const RosterAdmin = (() => {
         }
         if (fresh.length) {
           const r = await sb.from('associates').upsert(
-            fresh.map(p => ({ emp_id: p.emp_id, name: p.name, team: p.team, lob: p.lob || null, does_audit: p.does_audit, does_crm: p.does_crm, does_productivity: p.does_productivity, role: 'associate', active: true, default_target: 100 })),
+            fresh.map(p => ({ emp_id: p.emp_id, name: p.name, team: p.team, lob: p.lob || null, does_audit: p.does_audit, does_crm: p.does_crm, does_productivity: p.does_productivity, role: 'associate', active: true, app_access: /^email$/i.test(p.team), default_target: p.does_productivity && !p.does_audit && !p.does_crm ? 100 : null })),
             { onConflict: 'emp_id' }).select('id,emp_id');
           if (r.error) throw r.error;
           (r.data || []).forEach(a => ids.set(a.emp_id, a.id));
@@ -1344,8 +1360,7 @@ const People = (() => {
     const out = [];
     people.forEach(p => {
       if (!p.active || p.id === selfId) return;
-      if (p.role === 'associate' && p.team !== 'Email') out.push(Object.assign({}, p, { why: 'Not in the Email team' }));
-      else if (!recentIds.has(p.id) && everIds.has(p.id)) out.push(Object.assign({}, p, { why: 'No shift in the current roster' }));
+      if (!recentIds.has(p.id) && everIds.has(p.id)) out.push(Object.assign({}, p, { why: 'No shift in the current roster' }));
     });
     return out;
   }
@@ -1353,14 +1368,14 @@ const People = (() => {
   async function load(keepMsg){
     f.list.innerHTML = ''; f.count.textContent = 'Loading…';
     try {
-      const a = await sb.from('associates').select('id,emp_id,name,team,lob,role,active,does_audit,does_crm,does_productivity,productivity_locked,default_target,auth_user_id').order('name', { ascending: true });
+      const a = await sb.from('associates').select('id,emp_id,name,team,lob,role,active,does_audit,does_crm,does_productivity,productivity_locked,default_target,auth_user_id,app_access').order('name', { ascending: true });
       if (a.error) throw a.error;
       all = a.data || [];
       const from = istDate(-1), to = istDate(7);
       const rr = await sb.from('roster_days').select('associate_id').gte('roster_date', from).lte('roster_date', to).limit(5000);
       if (rr.error) throw rr.error;
       const recent = new Set((rr.data || []).map(r => r.associate_id));
-      const maybe = all.filter(p => p.active && p.id !== me.id && p.team === 'Email' && !recent.has(p.id)).map(p => p.id);
+      const maybe = all.filter(p => p.active && p.id !== me.id && !recent.has(p.id)).map(p => p.id);
       let ever = new Set();
       if (maybe.length) {
         const eh = await sb.from('roster_days').select('associate_id').in('associate_id', maybe).limit(5000);
@@ -1415,7 +1430,8 @@ const People = (() => {
     f.list.innerHTML = rows.map(p => {
       const bits = [esc(p.emp_id), esc(p.team)];
       if (p.active && usesTarget(p) && p.does_productivity !== false && p.default_target) bits.push('Target ' + p.default_target);
-      if (p.active && p.does_productivity === false) bits.push('No daily update');
+      if (p.active && p.app_access === false) bits.push('Roster only, no login');
+      else if (p.active && p.does_productivity === false) bits.push('No daily update');
       const open = openId === p.id && p.active;
       return `<div class="pp-row pp-tap" role="button" tabindex="0" data-open="${esc(p.id)}" aria-expanded="${open}"><span class="pp-main"><b>${esc(p.name)}</b><span>${bits.join(' · ')}</span></span>
       ${p.active ? (p.role !== 'associate' ? `<span class="pp-tag">${esc(sentenceCase(p.role))}</span>` : '')
@@ -1428,12 +1444,17 @@ const People = (() => {
     const mode = prodMode(p);
     return `<div class="pp-edit" data-for="${esc(p.id)}">
       <label class="pp-l">Name<input class="pp-in" data-f="name" type="text" maxlength="60" value="${esc(p.name)}" autocomplete="off"></label>
-      ${usesTarget(p) ? `<label class="pp-l">Emails target per day<input class="pp-in" data-f="target" type="text" inputmode="numeric" maxlength="3" value="${p.default_target == null ? '' : esc(p.default_target)}" placeholder="For example 65" autocomplete="off"></label>` : '<p class="pp-n">CRM and audit work is counted by leads, SR and audits, so there is no email target.</p>'}
+      ${usesTarget(p) ? `<label class="pp-l">Emails target per day${p.does_productivity === false ? ' (optional)' : ''}<input class="pp-in" data-f="target" type="text" inputmode="numeric" maxlength="3" value="${p.default_target == null ? '' : esc(p.default_target)}" placeholder="For example 65" autocomplete="off"></label>` : '<p class="pp-n">CRM and audit work is counted by leads, SR and audits, so there is no email target.</p>'}
       <label class="pp-l">Daily update
         <select class="pp-in" data-f="prod">
           <option value="roster"${sel('roster', mode)}>Follow the roster (${rosterRule(p) ? 'posts' : 'does not post'})</option>
           <option value="always"${sel('always', mode)}>Always posts</option>
           <option value="never"${sel('never', mode)}>Never posts</option>
+        </select></label>
+      <label class="pp-l">App login
+        <select class="pp-in" data-f="access"${p.id === me.id || (isOwner(p) && me.emp_id !== OWNER_ID) ? ' disabled' : ''}>
+          <option value="yes"${sel('yes', p.app_access === false ? 'no' : 'yes')}>Can sign in</option>
+          <option value="no"${sel('no', p.app_access === false ? 'no' : 'yes')}>Roster only, no sign-in</option>
         </select></label>
       <label class="pp-l">Role
         <select class="pp-in" data-f="role"${why ? ' disabled' : ''}>
@@ -1461,13 +1482,18 @@ const People = (() => {
     if (name.length < 2) { pm(el, 'Enter the name.'); return; }
     const patch = { name };
     if (usesTarget(p)) {
-      const t = val(el, 'target').trim();
-      if (!/^\d{1,3}$/.test(t) || +t < 1) { pm(el, 'Enter the target as a number, like 65.'); return; }
-      patch.default_target = +t;
+      const t = val(el, 'target').trim(), needed = p.does_productivity !== false;
+      if (t === '' && !needed) patch.default_target = null;
+      else {
+        if (!/^\d{1,3}$/.test(t) || +t < 1) { pm(el, 'Enter the target as a number, like 65.'); return; }
+        patch.default_target = +t;
+      }
     }
     const mode = val(el, 'prod');
     if (mode === 'roster') { patch.productivity_locked = false; patch.does_productivity = rosterRule(p); }
     else { patch.productivity_locked = true; patch.does_productivity = mode === 'always'; }
+    const accEl = el.querySelector('[data-f=access]');
+    if (!accEl.disabled) patch.app_access = accEl.value === 'yes';
     const roleEl = el.querySelector('[data-f=role]');
     if (!roleEl.disabled && roleEl.value !== p.role) {
       if (p.role === 'admin' && roleEl.value !== 'admin' && adminCount() <= 1) { pm(el, 'This is the last admin. Make someone else an admin first.'); return; }
@@ -1542,6 +1568,74 @@ const People = (() => {
     finally { busy = false; }
   }
 
+
+  /* ----- add a person ----- */
+  const a$ = id => document.getElementById(id);
+  const addMsg = (t, ok) => { const m = a$('addMsg'); m.textContent = t || ''; m.classList.toggle('ok', !!ok); };
+  function addTeams(){
+    const seen = [...new Set(TEAM_ORDER.concat(all.map(p => p.team).filter(Boolean)))];
+    a$('addTeam').innerHTML = seen.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+  }
+  function addLobs(){
+    const t = a$('addTeam').value;
+    a$('addLobList').innerHTML = [...new Set(all.filter(p => p.team === t && p.lob).map(p => p.lob))].sort().map(l => `<option value="${esc(l)}">`).join('');
+  }
+  function addShape(){
+    const t = a$('addTeam').value, l = a$('addLob').value;
+    const poster = /^email$/i.test(t) && !/floor|sales/i.test(l), tgt = poster && !/audit|crm/i.test(l);
+    a$('addTargetWrap').hidden = !tgt;
+    a$('addPinWrap').hidden = a$('addAccess').value === 'no';
+    return { poster, tgt };
+  }
+  function openAdd(){
+    addTeams(); addLobs(); ['addId', 'addName', 'addLob', 'addTarget', 'addPin'].forEach(i => { a$(i).value = ''; });
+    a$('addTeam').value = 'Email'; a$('addAccess').value = 'yes'; addShape(); addMsg('');
+    a$('ppAdd').hidden = false; a$('addId').focus();
+  }
+  async function addPerson(){
+    if (busy) return;
+    const id = normaliseId(a$('addId').value), name = a$('addName').value.replace(/\s+/g, ' ').trim();
+    const team = a$('addTeam').value, lob = a$('addLob').value.trim(), noLogin = a$('addAccess').value === 'no', pin = noLogin ? '' : a$('addPin').value;
+    const sh = addShape();
+    if (!id) { addMsg('Enter the Employee ID like PRAXIS1234.'); return; }
+    const dupe = all.find(p => p.emp_id === id);
+    if (dupe) { addMsg(`${id} already exists (${dupe.name}${dupe.active ? '' : ', removed'}). Find them in the list${dupe.active ? '' : ' under Removed and press Restore'}.`); return; }
+    if (name.length < 2) { addMsg('Enter the name.'); return; }
+    let target = null;
+    if (sh.tgt) {
+      const t = a$('addTarget').value.trim();
+      if (!/^\d{1,3}$/.test(t) || +t < 1) { addMsg('Enter the target as a number, like 65.'); return; }
+      target = +t;
+    }
+    if (pin && !/^\d{6}$/.test(pin)) { addMsg('The first PIN must be 6 digits, or leave it empty.'); return; }
+    busy = true; addMsg('Adding…', true);
+    try {
+      const r = await sb.from('associates').insert({ emp_id: id, name, team, lob: lob || null, role: 'associate', active: true,
+        does_audit: /audit/i.test(lob), does_crm: /crm/i.test(lob), does_productivity: sh.poster, productivity_locked: false, default_target: target, app_access: a$('addAccess').value === 'yes' });
+      if (r.error) throw r.error;
+      let text = `${name} added.`;
+      if (pin) {
+        try { await Logins.call({ action: 'create', pin }); text += ' Sign-in created. They sign in with the first PIN.'; }
+        catch (e) { text += ' Added, but the sign-in was not created. Use Admin, Sign-ins.'; }
+      } else if (noLogin) text += ' Roster only. They do not get a sign-in.';
+      else text += ' Create their sign-in under Admin, Sign-ins.';
+      a$('ppAdd').hidden = true; setMsg(text, true);
+      await load(true); Logins.refresh();
+    } catch (e) {
+      const rls = e && (e.code === '42501' || /row-level security/i.test(e.message || ''));
+      addMsg(rls ? "You don't have permission to add people." : "Couldn't add. Try again in a moment.");
+    } finally { busy = false; }
+  }
+  a$('ppAddBtn').addEventListener('click', () => { if (a$('ppAdd').hidden) openAdd(); else a$('ppAdd').hidden = true; });
+  a$('addCancel').addEventListener('click', () => { a$('ppAdd').hidden = true; });
+  a$('addSave').addEventListener('click', addPerson);
+  a$('addTeam').addEventListener('change', () => { a$('addAccess').value = /^email$/i.test(a$('addTeam').value) ? 'yes' : 'no'; addLobs(); addShape(); });
+  a$('addAccess').addEventListener('change', addShape);
+  a$('addLob').addEventListener('input', addShape);
+  a$('addId').addEventListener('input', () => { a$('addId').value = a$('addId').value.toUpperCase().replace(/\s+/g, ''); });
+  a$('addPin').addEventListener('input', () => { a$('addPin').value = a$('addPin').value.replace(/\D+/g, '').slice(0, 6); });
+  a$('addTarget').addEventListener('input', () => { a$('addTarget').value = a$('addTarget').value.replace(/\D+/g, '').slice(0, 3); });
+
   f.lv.addEventListener('change', updateRm);
   f.rm.addEventListener('click', removePicked);
   f.q.addEventListener('input', drawList);
@@ -1568,18 +1662,29 @@ const People = (() => {
   function init(person){
     me = person;
     f.sec.hidden = !isAdmin();
-    setMsg(''); f.q.value = ''; filter = 'active';
+    setMsg(''); f.q.value = ''; filter = 'active'; a$('ppAdd').hidden = true;
     if (isAdmin()) load();
   }
   return { init, findLeavers, refresh: () => (me && isAdmin() ? load(true) : null) };
 })();
 
+const TEAM_ORDER = ['Email', 'CDM', 'GTR', 'Marsha', 'CITC', 'MIS', 'Support', 'Training-Quality'];
+const teamRank = t => { const i = TEAM_ORDER.indexOf(t); return i < 0 ? 99 : i; };
+const byTeam = (a, b) => teamRank(a.team) - teamRank(b.team) || String(a.team).localeCompare(String(b.team));
+
 const TeamRoster = (() => {
   const g = id => document.getElementById(id);
-  const f = { sec: g('teamRoster'), chips: g('trChips'), tiles: g('trTiles'), list: g('trList'), note: g('trNote'), refresh: g('trRefresh') };
+  const f = { sec: g('teamRoster'), teams: g('trTeams'), chips: g('trChips'), tiles: g('trTiles'), list: g('trList'), note: g('trNote'), refresh: g('trRefresh') };
   const esc = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-  let me = null, date = '', seq = 0, timer = 0;
+  let me = null, date = '', seq = 0, timer = 0, team = 'All', cache = null;
   const visible = () => !!me && !f.sec.hidden && !f.sec.classList.contains('sub-off') && f.sec.offsetParent !== null;
+
+  function teamChips(people){
+    const cnt = new Map(); people.forEach(p => cnt.set(p.team, (cnt.get(p.team) || 0) + 1));
+    const keys = ['All'].concat([...cnt.keys()].sort((a, b) => teamRank(a) - teamRank(b) || a.localeCompare(b)));
+    if (!keys.includes(team)) team = 'All';
+    f.teams.innerHTML = keys.map(k => `<button type="button" class="pp-chip" data-k="${esc(k)}" aria-pressed="${k === team}">${esc(k)} ${k === 'All' ? people.length : cnt.get(k)}</button>`).join('');
+  }
 
   function buildChips(){
     f.chips.innerHTML = '';
@@ -1652,7 +1757,9 @@ const TeamRoster = (() => {
       ]);
       if (my !== seq) return;
       if (a.error) throw a.error; if (r.error) throw r.error;
-      const people = (a.data || []).filter(p => p.team === 'Email');
+      const all = a.data || [];
+      teamChips(all);
+      const people = all.filter(p => team === 'All' || p.team === team);
       const rows = r.data || [];
       if (!rows.length) {
         f.tiles.innerHTML = ''; f.list.innerHTML = '<p class="hint" style="margin-top:14px">No roster has been uploaded for this day yet.</p>'; f.note.textContent = '';
@@ -1665,11 +1772,13 @@ const TeamRoster = (() => {
 
   f.chips.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b && b.dataset.d !== date) { date = b.dataset.d; mark(); load(); } });
   f.refresh.addEventListener('click', load);
+  f.teams.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { team = b.dataset.k; load(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && visible()) load(); });
   function init(person){
     me = person;
     const staff = me.role === 'admin' || me.role === 'supervisor';
     f.sec.hidden = !staff;
+    team = 'All';
     clearInterval(timer);
     if (!staff) return;
     date = istDate(0); buildChips(); load();
@@ -1684,9 +1793,9 @@ const TeamRoster = (() => {
 const AllRoster = (() => {
   const g = id => document.getElementById(id);
   const f = { sec: g('allRoster'), week: g('arWeek'), prev: g('arPrev'), next: g('arNext'), today: g('arToday'), q: g('arSearch'),
-              chips: g('arChips'), table: g('arTable'), note: g('arNote'), refresh: g('arRefresh') };
+              chips: g('arChips'), lobs: g('arLobs'), table: g('arTable'), note: g('arNote'), refresh: g('arRefresh') };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  let me = null, start = '', lob = 'All', people = [], days = {}, seq = 0, timer = 0, loaded = false;
+  let me = null, start = '', team = 'All', lob = 'All', people = [], days = {}, seq = 0, timer = 0, loaded = false;
   const visible = () => !!me && !f.sec.hidden && !f.sec.classList.contains('sub-off') && f.sec.offsetParent !== null;
 
   const addDays = (d, n) => { const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd + n)).toISOString().slice(0, 10); };
@@ -1700,24 +1809,32 @@ const AllRoster = (() => {
   }
 
   /* Pure: which people to show, in order */
-  function pick(all, lobKey, q){
+  function pick(all, teamKey, lobKey, q){
     const t = (q || '').trim().toLowerCase();
-    return all.filter(p => (lobKey === 'All' || (p.lob || 'Other') === lobKey) && (!t || p.name.toLowerCase().includes(t) || p.emp_id.toLowerCase().includes(t)))
-      .sort((a, b) => (a.lob || '').localeCompare(b.lob || '') || a.name.localeCompare(b.name));
+    return all.filter(p => (teamKey === 'All' || p.team === teamKey) && (lobKey === 'All' || (p.lob || 'Other') === lobKey)
+        && (!t || p.name.toLowerCase().includes(t) || p.emp_id.toLowerCase().includes(t)))
+      .sort((a, b) => byTeam(a, b) || (a.lob || '').localeCompare(b.lob || '') || a.name.localeCompare(b.name));
   }
 
   function chips(){
-    const counts = new Map();
-    people.forEach(p => counts.set(p.lob || 'Other', (counts.get(p.lob || 'Other') || 0) + 1));
-    const keys = ['All'].concat([...counts.keys()].sort());
-    if (!keys.includes(lob)) lob = 'All';
-    f.chips.innerHTML = keys.map(k => `<button type="button" class="pp-chip" data-k="${esc(k)}" aria-pressed="${k === lob}">${esc(k)} ${k === 'All' ? people.length : counts.get(k)}</button>`).join('');
+    const tc = new Map();
+    people.forEach(p => tc.set(p.team, (tc.get(p.team) || 0) + 1));
+    const tkeys = ['All'].concat([...tc.keys()].sort((a, b) => teamRank(a) - teamRank(b) || a.localeCompare(b)));
+    if (!tkeys.includes(team)) team = 'All';
+    f.chips.innerHTML = tkeys.map(k => `<button type="button" class="pp-chip" data-k="${esc(k)}" aria-pressed="${k === team}">${esc(k)} ${k === 'All' ? people.length : tc.get(k)}</button>`).join('');
+    const lc = new Map();
+    people.filter(p => team === 'All' || p.team === team).forEach(p => lc.set(p.lob || 'Other', (lc.get(p.lob || 'Other') || 0) + 1));
+    if (team === 'All' || lc.size < 2) { lob = 'All'; f.lobs.innerHTML = ''; f.lobs.hidden = true; return; }
+    const lkeys = ['All'].concat([...lc.keys()].sort());
+    if (!lkeys.includes(lob)) lob = 'All';
+    f.lobs.hidden = false;
+    f.lobs.innerHTML = lkeys.map(k => `<button type="button" class="pp-chip sm" data-l="${esc(k)}" aria-pressed="${k === lob}">${esc(k)}${k === 'All' ? '' : ' ' + lc.get(k)}</button>`).join('');
   }
 
   function draw(){
     const dates = Array.from({ length: 7 }, (_, i) => addDays(start, i)), today = istDate(0);
     f.week.textContent = `${fmtDay(dates[0], { day: 'numeric', month: 'short' })} to ${fmtDay(dates[6], { day: 'numeric', month: 'short' })}`;
-    const rows = pick(people, lob, f.q.value);
+    const rows = pick(people, team, lob, f.q.value);
     const head = `<thead><tr><th class="nm">${rows.length} ${rows.length === 1 ? 'person' : 'people'}</th>${dates.map(d =>
       `<th class="${d === today ? 'td' : ''}">${esc(fmtDay(d, { weekday: 'short' }))}<small>${esc(fmtDay(d, { day: 'numeric' }))}</small></th>`).join('')}</tr></thead>`;
     const cell = (p, d) => {
@@ -1727,7 +1844,7 @@ const AllRoster = (() => {
     };
     const body = rows.map(p => `<tr><th class="nm" scope="row">${esc(p.name)}<small>${esc(p.lob || '')}</small></th>${dates.map(d => cell(p, d)).join('')}</tr>`).join('');
     const foot = `<tfoot><tr><td class="nm">Working</td>${dates.map(d => `<td class="${d === today ? 'td' : ''}">${rows.filter(p => Shift.kind(days[p.id + '|' + d]) === 'shift').length}</td>`).join('')}</tr></tfoot>`;
-    f.table.innerHTML = rows.length ? head + `<tbody>${body}</tbody>` + foot : head + `<tbody><tr><td colspan="8" style="padding:18px">No one matches. Clear the search or pick another LOB.</td></tr></tbody>`;
+    f.table.innerHTML = rows.length ? head + `<tbody>${body}</tbody>` + foot : head + `<tbody><tr><td colspan="8" style="padding:18px">No one matches. Clear the search or pick another team.</td></tr></tbody>`;
     const any = Object.keys(days).length;
     f.note.textContent = any ? '' : 'No roster has been uploaded for this week yet.';
   }
@@ -1743,7 +1860,7 @@ const AllRoster = (() => {
       ]);
       if (my !== seq) return;
       if (a.error) throw a.error; if (r.error) throw r.error;
-      people = (a.data || []).filter(p => p.team === 'Email');
+      people = a.data || [];
       days = {}; (r.data || []).forEach(x => { days[x.associate_id + '|' + x.roster_date] = x.code; });
       loaded = true; chips(); draw();
     } catch (e) { if (my === seq) f.note.textContent = "Couldn't load the roster. Check your connection and try again."; }
@@ -1755,14 +1872,15 @@ const AllRoster = (() => {
   f.today.addEventListener('click', () => { start = monday(istDate(0)); load(); });
   f.refresh.addEventListener('click', load);
   f.q.addEventListener('input', () => { if (loaded) draw(); });
-  f.chips.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { lob = b.dataset.k; chips(); draw(); } });
+  f.chips.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { team = b.dataset.k; lob = 'All'; chips(); draw(); } });
+  f.lobs.addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (b) { lob = b.dataset.l; chips(); draw(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && visible()) load(); });
   function init(person){
     me = person;
     const staff = me.role === 'admin' || me.role === 'supervisor';
     f.sec.hidden = !staff; clearInterval(timer); loaded = false;
     if (!staff) return;
-    start = monday(istDate(0)); lob = 'All'; f.q.value = '';
+    start = monday(istDate(0)); team = 'All'; lob = 'All'; f.q.value = '';
     load();
     timer = setInterval(() => { if (!document.hidden && visible()) load(); }, 60000);
   }
@@ -1862,9 +1980,9 @@ const Logins = (() => {
   async function refresh(){
     if (!me || me.role !== 'admin') return;
     try {
-      const r = await sb.from('associates').select('id,emp_id,name,active,auth_user_id');
+      const r = await sb.from('associates').select('id,emp_id,name,active,auth_user_id,app_access');
       if (r.error) throw r.error;
-      const act = (r.data || []).filter(a => a.active);
+      const act = (r.data || []).filter(a => a.active && a.app_access !== false);
       needing = act.filter(a => !a.auth_user_id).length;
       f.stat.textContent = needing
         ? `${act.length - needing} of ${act.length} people can sign in. ${needing} still need a sign-in.`
