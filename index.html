@@ -241,6 +241,10 @@
   .warn summary{cursor:pointer;font-weight:600}
   .warn ul{margin:6px 0 0;padding-left:18px}
   .warn[hidden]{display:none}
+  .setgo{width:100%;height:54px;margin-top:14px;border-radius:14px;background:var(--saffron);color:var(--ink);font-weight:700;font-size:17px}
+  .setgo:hover{background:#FFC04D}
+  .setgo:disabled{opacity:.6}
+  .linkout{display:block;margin:16px auto 0;font-size:14.5px;color:rgba(255,255,255,.7);padding:8px}
   .ext-note{margin-top:10px;padding:10px 12px;border-radius:12px;background:#FFF1D1;color:#6B4600;font-size:14.5px;font-weight:500}
   .ext-note[hidden]{display:none}
 </style>
@@ -280,6 +284,29 @@
     <p class="help">Forgot your PIN? Ask your supervisor to reset it.</p>
     <button class="install" id="installLogin" type="button" hidden>Install app</button>
     <p class="ios-tip" id="iosTipLogin" hidden>To install: tap the Share button, then “Add to Home Screen”.</p>
+  </div>
+</section>
+
+<!-- FIRST SIGN-IN: CHOOSE A PIN -->
+<section id="setpin" class="lock" hidden>
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#6C4DF6"/><path d="M7 11.5h18v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 7 21.5z" fill="none" stroke="#FFB321" stroke-width="2" stroke-linejoin="round"/><path d="M7.5 12l8.5 6.5L24.5 12" fill="none" stroke="#FFB321" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>Email Team Dashboard</span>
+  </div>
+  <div class="lock-body">
+    <h1>Choose your PIN</h1>
+    <p class="lede">This is your first sign-in. Pick a 6-digit PIN that only you know.</p>
+    <div class="field">
+      <label for="newPin">New PIN</label>
+      <input id="newPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" placeholder="6 digits">
+    </div>
+    <div class="field">
+      <label for="newPin2">Repeat PIN</label>
+      <input id="newPin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" placeholder="6 digits">
+    </div>
+    <p class="msg" id="setMsg" role="alert" aria-live="assertive"></p>
+    <button type="button" class="setgo" id="setGo">Save PIN and continue</button>
+    <button type="button" class="linkout" id="setOut">Use a different Employee ID</button>
   </div>
 </section>
 
@@ -402,7 +429,25 @@
           <button type="button" class="btn-copy" id="rosterCancel">Cancel</button>
         </div>
       </div>
-      <p class="msg" id="rosterMsg" role="status" aria-live="polite"></p>
+      <p class="upd-msg" id="rosterMsg" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="card admin-card" id="adminLogins" aria-labelledby="hLogins" hidden>
+      <h2 id="hLogins">Sign-in accounts</h2>
+      <p class="hint" id="loginStat"></p>
+      <label class="f" style="margin-top:12px"><span>First PIN (6 digits, same for everyone)</span>
+        <input class="num" id="firstPin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="6 digits" autocomplete="off"></label>
+      <div id="loginAdminPart">
+        <div class="share-btns" style="margin-top:14px">
+          <button type="button" class="btn-share" id="loginCreate">Create sign-ins</button>
+          <button type="button" class="btn-copy" id="loginCopy">Copy message</button>
+        </div>
+        <ul class="sum" id="loginResult" hidden></ul>
+      </div>
+      <label class="f" style="margin-top:18px"><span>Reset one person's PIN</span>
+        <input id="resetId" type="text" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="PRAXIS1234" maxlength="14"></label>
+      <div class="share-btns" style="margin-top:10px"><button type="button" class="btn-copy" id="loginReset">Reset PIN</button></div>
+      <p class="upd-msg" id="loginMsg" role="status" aria-live="polite"></p>
     </section>
   </main>
 </section>
@@ -427,7 +472,7 @@ const CONFIG = {
    ===================================================================== */
 const $ = id => document.getElementById(id);
 const els = {
-  splash: $('splash'), login: $('login'), home: $('home'),
+  splash: $('splash'), login: $('login'), home: $('home'), setpin: $('setpin'),
   empId: $('empId'), pin: $('pin'), pinCount: $('pinCount'), msg: $('msg'), pad: $('pad'),
   loginGreeting: $('loginGreeting'), homeGreeting: $('homeGreeting'), today: $('today'),
   avatar: $('avatar'), whoName: $('whoName'), whoMeta: $('whoMeta'), whoRole: $('whoRole'),
@@ -527,7 +572,9 @@ function show(which){
   els.splash.hidden = which !== 'splash';
   els.login.hidden  = which !== 'login';
   els.home.hidden   = which !== 'home';
+  els.setpin.hidden = which !== 'setpin';
 }
+function enter(me){ if (me.must_change_pin) SetPin.open(me); else showHome(me); }
 function showLogin(note){
   els.login.classList.remove('leaving','busy');
   els.pin.classList.remove('err','ok');
@@ -549,6 +596,7 @@ function showHome(me){
   Entry.init(me);
   MyRoster.init(me);
   RosterAdmin.init(me);
+  Logins.init(me);
 }
 
 /* =====================================================================
@@ -556,7 +604,7 @@ function showHome(me){
    ===================================================================== */
 async function loadMe(userId){
   const { data, error } = await sb.from('associates')
-    .select('id,emp_id,name,team,role,active,does_audit,does_crm,default_target')
+    .select('id,emp_id,name,team,role,active,does_audit,does_crm,default_target,must_change_pin')
     .eq('auth_user_id', userId)
     .maybeSingle();
   if (error) throw error;
@@ -603,7 +651,7 @@ async function submit(){
     els.pin.classList.add('ok'); setMsg('');
     setTimeout(() => {
       els.login.classList.add('leaving');
-      setTimeout(() => { busy = false; showHome(me); }, 380);
+      setTimeout(() => { busy = false; enter(me); }, 380);
     }, 420);
   } catch (e) {
     busy = false; els.login.classList.remove('busy');
@@ -1038,6 +1086,160 @@ const RosterAdmin = (() => {
   f.cancel.addEventListener('click', () => { reset(); setMsg(''); });
   function init(person){ me = person; f.sec.hidden = !(me.role === 'admin' || me.role === 'supervisor'); reset(); setMsg(''); }
   return { init };
+})();
+
+/* =====================================================================
+   FIRST SIGN-IN  (choose your own PIN)
+   ===================================================================== */
+const SetPin = (() => {
+  const g = id => document.getElementById(id);
+  const f = { a: g('newPin'), b: g('newPin2'), msg: g('setMsg'), go: g('setGo'), out: g('setOut') };
+  let me = null, busy = false;
+  const weak = p => /^(\d)\1{5}$/.test(p) || '01234567890'.includes(p) || '09876543210'.includes(p);
+  const setMsg = t => { f.msg.textContent = t || ''; };
+
+  function open(person){
+    me = person; busy = false;
+    f.a.value = ''; f.b.value = ''; setMsg(''); f.go.disabled = false; f.go.textContent = 'Save PIN and continue';
+    show('setpin');
+    window.scrollTo(0, 0);
+    setTimeout(() => f.a.focus(), 50);
+  }
+
+  async function save(){
+    if (busy || !me) return;
+    const a = f.a.value, b = f.b.value;
+    if (!/^\d{6}$/.test(a)) { setMsg('Use exactly 6 digits.'); return; }
+    if (weak(a)) { setMsg('Choose a PIN that is harder to guess. Not 123456 or 111111.'); return; }
+    if (a !== b) { setMsg("The two PINs don't match."); return; }
+    busy = true; f.go.disabled = true; f.go.textContent = 'Saving…'; setMsg('');
+    try {
+      const u = await sb.auth.updateUser({ password: a });
+      if (u.error) throw u.error;
+      const r = await sb.rpc('pin_changed');
+      if (r.error) {
+        await sb.auth.signOut();
+        busy = false; showLogin('Your new PIN is saved. Sign in with it now.');
+        return;
+      }
+      me.must_change_pin = false;
+      busy = false; showHome(me);
+    } catch (e) {
+      busy = false; f.go.disabled = false; f.go.textContent = 'Save PIN and continue';
+      setMsg(e && (e.code === 'same_password' || /different from the old/i.test(e.message || ''))
+        ? 'Choose a PIN different from the one you just used.' : errorText(e));
+    }
+  }
+
+  [f.a, f.b].forEach(el => el.addEventListener('input', () => { el.value = el.value.replace(/\D+/g, '').slice(0, 6); }));
+  f.go.addEventListener('click', save);
+  f.b.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
+  f.out.addEventListener('click', async () => { try { await sb.auth.signOut(); } catch (e) {} showLogin(); });
+  return { open };
+})();
+
+/* =====================================================================
+   SIGN-IN ACCOUNTS  (admin creates logins, admin and supervisors reset PINs)
+   ===================================================================== */
+const Logins = (() => {
+  const g = id => document.getElementById(id);
+  const f = { sec: g('adminLogins'), stat: g('loginStat'), part: g('loginAdminPart'), pin: g('firstPin'),
+              create: g('loginCreate'), copy: g('loginCopy'), rid: g('resetId'), reset: g('loginReset'),
+              res: g('loginResult'), msg: g('loginMsg') };
+  let me = null, needing = 0, busy = false;
+  const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
+  const pinOk = () => /^\d{6}$/.test(f.pin.value);
+
+  async function call(body){
+    const r = await sb.functions.invoke('manage-logins', { body });
+    if (!r.error) return r.data;
+    let code = '';
+    try { code = (await r.error.context.json()).error || ''; } catch (e) {}
+    const status = r.error.context && r.error.context.status;
+    const err = new Error(code || 'fn'); err.fn = code; err.status = status;
+    throw err;
+  }
+  function fnError(e){
+    const m = { bad_pin: 'Enter a 6-digit PIN first.', not_allowed: "You don't have permission to do this.", admin_only: 'Only an admin can create sign-ins.',
+      no_login_yet: 'This person has no sign-in yet. Create sign-ins first.', no_such_person: 'No one has that Employee ID.',
+      bad_id: 'Enter the Employee ID like PRAXIS1234.', not_signed_in: 'Sign in again and retry.' }[e && e.fn];
+    if (m) return m;
+    if (e && e.status === 404 && !e.fn) return "The sign-in service isn't set up yet. Deploy the manage-logins function first.";
+    return errorText(e).startsWith('Something went wrong') ? "Couldn't finish. Try again in a moment." : errorText(e);
+  }
+
+  async function refresh(){
+    if (!me || me.role !== 'admin') return;
+    try {
+      const r = await sb.from('associates').select('id,emp_id,name,active,auth_user_id');
+      if (r.error) throw r.error;
+      const act = (r.data || []).filter(a => a.active);
+      needing = act.filter(a => !a.auth_user_id).length;
+      f.stat.textContent = needing
+        ? `${act.length - needing} of ${act.length} people can sign in. ${needing} still need a sign-in.`
+        : `All ${act.length} people can sign in.`;
+      f.create.disabled = needing === 0;
+      f.create.textContent = needing ? `Create ${needing} sign-in${needing === 1 ? '' : 's'}` : 'Create sign-ins';
+    } catch (e) { f.stat.textContent = ''; }
+  }
+
+  async function create(){
+    if (busy) return;
+    if (!pinOk()) { setMsg('Enter a 6-digit first PIN.'); f.pin.focus(); return; }
+    busy = true; f.create.disabled = true; setMsg('Creating sign-ins. This can take a minute…', true); f.res.hidden = true;
+    try {
+      const d = await call({ action: 'create', pin: f.pin.value });
+      const lines = [];
+      lines.push(`Created: <b>${d.created.length}</b>`);
+      if (d.linked.length) lines.push(`Already had an account: ${d.linked.length}`);
+      if (d.failed.length) lines.push(`Could not create: ${d.failed.length} (${d.failed.slice(0, 8).map(x => x.emp_id).join(', ')}). Press the button again to retry.`);
+      f.res.innerHTML = lines.map(l => `<li>${l}</li>`).join('');
+      f.res.hidden = false;
+      setMsg(d.failed.length ? '' : 'Done. Copy the message and send it to the team.', !d.failed.length);
+    } catch (e) { setMsg(fnError(e)); }
+    finally { busy = false; await refresh(); }
+  }
+
+  async function resetOne(){
+    if (busy) return;
+    const id = normaliseId(f.rid.value);
+    if (!id) { setMsg('Enter the Employee ID like PRAXIS1234.'); f.rid.focus(); return; }
+    if (!pinOk()) { setMsg('Enter a 6-digit PIN in the first PIN box.'); f.pin.focus(); return; }
+    busy = true; f.reset.disabled = true; setMsg('Resetting…', true);
+    try {
+      const d = await call({ action: 'reset', pin: f.pin.value, emp_id: id });
+      setMsg(`PIN reset for ${d.reset.name}. They will choose a new PIN when they sign in.`, true);
+      f.rid.value = '';
+    } catch (e) { setMsg(fnError(e)); }
+    finally { busy = false; f.reset.disabled = false; }
+  }
+
+  async function copyMessage(){
+    if (!pinOk()) { setMsg('Enter the 6-digit first PIN, then copy the message.'); f.pin.focus(); return; }
+    const url = location.origin + location.pathname;
+    const text = `*Email Team Dashboard*\n\nOpen: ${url}\nEmployee ID: your PRAXIS ID\nFirst PIN: ${f.pin.value}\n\nThe first time you sign in, the app asks you to choose your own PIN. After that, tap Install app to add it to your phone.`;
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} document.body.removeChild(ta);
+    }
+    f.copy.textContent = 'Copied'; setTimeout(() => { f.copy.textContent = 'Copy message'; }, 1600);
+    setMsg('');
+  }
+
+  f.pin.addEventListener('input', () => { f.pin.value = f.pin.value.replace(/\D+/g, '').slice(0, 6); });
+  f.create.addEventListener('click', create);
+  f.copy.addEventListener('click', copyMessage);
+  f.reset.addEventListener('click', resetOne);
+  function init(person){
+    me = person;
+    const staff = me.role === 'admin' || me.role === 'supervisor';
+    f.sec.hidden = !staff;
+    f.part.hidden = me.role !== 'admin';
+    f.res.hidden = true; setMsg('');
+    return refresh();
+  }
+  return { init, refresh };
 })();
 
 /* =====================================================================
@@ -1602,7 +1804,7 @@ const Install = (function(){
     const { data } = await sb.auth.getSession();
     if (data && data.session) {
       const me = await loadMe(data.session.user.id);
-      if (me) { showHome(me); return; }
+      if (me) { enter(me); return; }
       await sb.auth.signOut();
     }
   } catch (e) { /* fall through to the login screen */ }
