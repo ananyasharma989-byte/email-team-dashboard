@@ -211,6 +211,38 @@
   .ios-tip[hidden]{display:none}
   .lock .install{margin:18px auto 0;display:flex;width:max-content}
   .lock .ios-tip{background:rgba(255,255,255,.1);color:#fff}
+  .sec-title{font-family:var(--display);font-weight:700;font-size:22px;margin:34px 0 0;color:var(--ink)}
+  .rlist{list-style:none;margin:12px 0 0;padding:0;background:#fff;border-radius:20px;box-shadow:0 1px 2px rgba(27,24,64,.05);overflow:hidden}
+  .rlist:empty{display:none}
+  .rrow{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line)}
+  .rrow:first-child{border-top:0}
+  .rrow.today{background:#F3F1FB}
+  .rday{width:74px;flex:none;line-height:1.25}
+  .rday b{display:block;font-size:15px;color:var(--ink)}
+  .rday small{font-size:13px;color:var(--muted)}
+  .rchip{flex:1;min-width:0;font-size:15px;font-weight:600;padding:8px 12px;border-radius:10px;background:#EEEAFE;color:#3B2BA8}
+  .rchip.wo{background:#EDEDF3;color:#55536F}
+  .rchip.leave{background:#FFF1D1;color:#8A5A00}
+  .rchip.holiday{background:#DDF7EA;color:#126B45}
+  .rchip.compoff{background:#DDF7EA;color:#126B45}
+  .rchip.absent{background:#FFE3DF;color:#B4372A}
+  .rext{flex:none;font-size:12.5px;font-weight:700;color:#8A5A00;background:#FFF1D1;border-radius:999px;padding:4px 9px}
+  .note{margin-top:8px;font-size:14px;color:var(--muted)}
+  .note:empty{display:none}
+  .admin-card{margin-top:34px}
+  .admin-card h2{font-family:var(--display);font-weight:700;font-size:22px}
+  .filebtn{position:relative;display:flex;align-items:center;justify-content:center;height:50px;border-radius:14px;background:var(--saffron);color:var(--ink);font-weight:700;font-size:16px;cursor:pointer;margin-top:12px}
+  .filebtn:hover{background:#FFC04D}
+  .filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+  .filebtn:focus-within{outline:3px solid rgba(108,77,246,.5);outline-offset:2px}
+  .sum{list-style:none;margin:14px 0 0;padding:14px;background:#F3F1FB;border-radius:14px;font-size:15px;line-height:1.6;color:var(--ink)}
+  .sum li{margin:0}
+  .warn{margin-top:10px;font-size:14px;color:#8A5A00}
+  .warn summary{cursor:pointer;font-weight:600}
+  .warn ul{margin:6px 0 0;padding-left:18px}
+  .warn[hidden]{display:none}
+  .ext-note{margin-top:10px;padding:10px 12px;border-radius:12px;background:#FFF1D1;color:#6B4600;font-size:14.5px;font-weight:500}
+  .ext-note[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -283,6 +315,7 @@
       <h2 id="updTitle">Daily update</h2>
       <div class="chips" id="dateChips" role="group" aria-label="Shift date"></div>
       <p class="hint" id="updHint"></p>
+      <p class="ext-note" id="extNote" hidden>Extended shift: 20 emails are added to your target.</p>
 
       <form id="updForm" novalidate autocomplete="off">
         <section class="card" id="secEmails" aria-labelledby="hEmails">
@@ -347,6 +380,29 @@
           <pre id="shareText"></pre>
         </details>
       </section>
+    </section>
+
+    <section id="myRoster" aria-labelledby="hRoster" hidden>
+      <h2 class="sec-title" id="hRoster">My roster</h2>
+      <ul class="rlist" id="myRosterList"></ul>
+      <p class="note" id="myRosterNote"></p>
+    </section>
+
+    <section class="card admin-card" id="adminRoster" aria-labelledby="hRosterUp" hidden>
+      <h2 id="hRosterUp">Roster upload</h2>
+      <p class="hint">Choose the Master Roster Excel file. Shifts and people are updated from it.</p>
+      <label class="filebtn">Choose roster file
+        <input type="file" id="rosterFile" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+      </label>
+      <div id="rosterPreview" hidden>
+        <ul class="sum" id="rosterSummary"></ul>
+        <details class="warn" id="rosterWarn" hidden></details>
+        <div class="share-btns" style="margin-top:14px">
+          <button type="button" class="btn-share" id="rosterGo">Update roster</button>
+          <button type="button" class="btn-copy" id="rosterCancel">Cancel</button>
+        </div>
+      </div>
+      <p class="msg" id="rosterMsg" role="status" aria-live="polite"></p>
     </section>
   </main>
 </section>
@@ -491,6 +547,8 @@ function showHome(me){
   show('home');
   window.scrollTo(0,0);
   Entry.init(me);
+  MyRoster.init(me);
+  RosterAdmin.init(me);
 }
 
 /* =====================================================================
@@ -601,6 +659,386 @@ function buildShareText(me, dateStr, d, audits){
   }
   return L.join('\n');
 }
+
+/* =====================================================================
+   SHIFT CODES  (read a roster code like "11:00-20:00")
+   ===================================================================== */
+const Shift = (() => {
+  const RE = /^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/;
+  function hours(code){
+    const m = RE.exec(code || ''); if (!m) return 0;
+    const s = +m[1] * 60 + +m[2]; let e = +m[3] * 60 + +m[4];
+    if (e <= s) e += 1440;
+    return (e - s) / 60;
+  }
+  const isExtended = code => hours(code) >= 12;
+  const t12 = (h, m) => `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h >= 12 && h < 24 ? 'PM' : 'AM'}`;
+  function label(code){
+    const m = RE.exec(code || '');
+    if (m) return `${t12(+m[1], +m[2])} to ${t12(+m[3], +m[4])}`;
+    const c = String(code || '').toUpperCase();
+    return { WO:'Week off', LEAVE:'Leave', HOLIDAY:'Holiday', COMPOFF:'Comp off', ABS:'Absent' }[c] || code || '';
+  }
+  function kind(code){
+    if (RE.test(code || '')) return 'shift';
+    return { WO:'wo', LEAVE:'leave', HOLIDAY:'holiday', COMPOFF:'compoff', ABS:'absent' }[String(code || '').toUpperCase()] || 'other';
+  }
+  return { hours, isExtended, label, kind };
+})();
+
+/* =====================================================================
+   EXCEL READER  (opens .xlsx / .xlsm in the browser, no outside library)
+   ===================================================================== */
+const Xlsx = (() => {
+  const td = new TextDecoder('utf-8');
+  async function inflateRaw(bytes){
+    const ds = new DecompressionStream('deflate-raw');
+    const w = ds.writable.getWriter(); w.write(bytes); w.close();
+    return new Uint8Array(await new Response(ds.readable).arrayBuffer());
+  }
+  function unzip(buf){
+    const u8 = new Uint8Array(buf), dv = new DataView(buf);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('not-excel');
+    const count = dv.getUint16(eocd + 10, true);
+    let p = dv.getUint32(eocd + 16, true);
+    const files = {};
+    for (let i = 0; i < count; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('not-excel');
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+      const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+      const lho = dv.getUint32(p + 42, true);
+      files[td.decode(u8.subarray(p + 46, p + 46 + nl))] = { method, csize, lho };
+      p += 46 + nl + el + cl;
+    }
+    return async name => {
+      const e = files[name]; if (!e) return null;
+      const lnl = dv.getUint16(e.lho + 26, true), lel = dv.getUint16(e.lho + 28, true);
+      const start = e.lho + 30 + lnl + lel, data = u8.subarray(start, start + e.csize);
+      return td.decode(e.method === 0 ? data : await inflateRaw(data));
+    };
+  }
+  const xml = t => new DOMParser().parseFromString(t, 'application/xml');
+  const colIndex = ref => { let n = 0; for (const ch of ref) { const c = ch.charCodeAt(0); if (c >= 65 && c <= 90) n = n * 26 + (c - 64); else break; } return n - 1; };
+  const textOf = el => [...el.getElementsByTagName('t')].filter(t => !t.closest('rPh')).map(t => t.textContent).join('');
+
+  async function open(buf){
+    const read = unzip(buf);
+    const wbText = await read('xl/workbook.xml');
+    if (!wbText) throw new Error('not-excel');
+    const relText = await read('xl/_rels/workbook.xml.rels');
+    const rels = {};
+    xml(relText || '<r/>').querySelectorAll('Relationship').forEach(r => {
+      let t = r.getAttribute('Target') || '';
+      t = t.startsWith('/') ? t.slice(1) : 'xl/' + t;
+      rels[r.getAttribute('Id')] = t;
+    });
+    const sheets = {};
+    xml(wbText).querySelectorAll('sheet').forEach(s => { sheets[s.getAttribute('name')] = rels[s.getAttribute('r:id')]; });
+    let shared = null;
+    async function sst(){
+      if (shared) return shared;
+      const t = await read('xl/sharedStrings.xml');
+      shared = t ? [...xml(t).getElementsByTagName('si')].map(textOf) : [];
+      return shared;
+    }
+    async function sheet(name){
+      const path = sheets[name]; if (!path) return null;
+      const text = await read(path); if (!text) return null;
+      const ss = await sst(), rows = [];
+      xml(text).querySelectorAll('sheetData > row').forEach(r => {
+        const ri = (parseInt(r.getAttribute('r'), 10) || (rows.length + 1)) - 1;
+        const out = rows[ri] || (rows[ri] = []);
+        r.querySelectorAll(':scope > c').forEach(c => {
+          const ci = colIndex(c.getAttribute('r') || ''), t = c.getAttribute('t');
+          const vEl = c.querySelector(':scope > v'), v = vEl ? vEl.textContent : '';
+          let val = null;
+          if (t === 's') val = ss[parseInt(v, 10)];
+          else if (t === 'inlineStr') val = textOf(c);
+          else if (t === 'str' || t === 'e') val = v;
+          else if (t === 'b') val = v === '1';
+          else if (v !== '') val = parseFloat(v);
+          out[ci] = val === undefined ? null : val;
+        });
+      });
+      for (let i = 0; i < rows.length; i++) rows[i] = rows[i] ? Array.from(rows[i], x => x === undefined ? null : x) : [];
+      return rows;
+    }
+    return { names: Object.keys(sheets), sheet };
+  }
+  return { open };
+})();
+
+/* =====================================================================
+   ROSTER FILE  (turns the Master Roster sheet into people and shift days)
+   ===================================================================== */
+const RosterFile = (() => {
+  const TEAMS = ['Email', 'CDM', 'GTR', 'Marsha'];
+  const SHEET = 'Master Roster';
+  const iso = serial => new Date(Date.UTC(1899, 11, 30) + Math.round(serial) * 86400000).toISOString().slice(0, 10);
+
+  function normCode(v){
+    if (v === null || v === undefined) return { code: null };
+    const s = String(v).trim();
+    if (s === '') return { code: null };
+    const m = /^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/.exec(s);
+    if (m) return { code: `${m[1].padStart(2, '0')}:${m[2]}-${m[3].padStart(2, '0')}:${m[4]}` };
+    const k = s.toLowerCase().replace(/[\s_]/g, '');
+    const map = { wo:'WO', weekoff:'WO', leave:'Leave', holiday:'Holiday', compoff:'CompOff', abs:'ABS', absent:'ABS' };
+    return map[k] ? { code: map[k] } : { bad: s };
+  }
+
+  async function parse(buf){
+    const book = await Xlsx.open(buf);
+    const name = book.names.find(n => n.trim().toLowerCase() === SHEET.toLowerCase());
+    if (!name) throw new Error('no-sheet');
+    const rows = await book.sheet(name);
+    const hi = (rows || []).findIndex(r => r && String(r[0] || '').trim().toLowerCase() === 'team' && String(r[1] || '').trim().toLowerCase() === 'id');
+    if (hi < 0) throw new Error('no-header');
+    const head = rows[hi];
+    const col = key => head.findIndex(h => String(h || '').trim().toLowerCase() === key);
+    const iTeam = col('team'), iId = col('id'), iName = col('name'), iLob = col('lob'), iStatus = col('status');
+    const dateCols = [];
+    head.forEach((h, i) => {
+      if (typeof h === 'number' && h > 30000 && h < 80000) dateCols.push({ i, d: iso(h) });
+      else if (typeof h === 'string' && /^\d{4}-\d{2}-\d{2}/.test(h.trim())) dateCols.push({ i, d: h.trim().slice(0, 10) });
+    });
+    if (!dateCols.length) throw new Error('no-dates');
+
+    const out = { people: [], dates: dateCols.map(c => c.d), warnings: [], otherTeams: 0, sales: 0, dupes: 0 };
+    const seen = new Set();
+    rows.slice(hi + 1).forEach(r => {
+      if (!r) return;
+      const empId = String(r[iId] == null ? '' : r[iId]).replace(/\s+/g, '').toUpperCase();
+      if (!empId) return;
+      const team = String(r[iTeam] || '').trim();
+      const teamKey = TEAMS.find(t => t.toLowerCase() === team.toLowerCase());
+      if (!teamKey) { out.otherTeams++; return; }
+      const lob = String(r[iLob] || '').trim();
+      if (/sales/i.test(lob)) { out.sales++; return; }
+      if (seen.has(empId)) { out.dupes++; out.warnings.push(`${empId} appears twice in the file. The first row was used.`); return; }
+      seen.add(empId);
+      const status = String(r[iStatus] || '').trim();
+      const days = {};
+      dateCols.forEach(({ i, d }) => {
+        const n = normCode(r[i]);
+        if (n.bad) out.warnings.push(`${empId} on ${d}: "${n.bad}" is not a shift code. That day was skipped.`);
+        else days[d] = n.code;
+      });
+      out.people.push({
+        emp_id: empId, name: String(r[iName] || '').trim() || empId, team: teamKey, lob,
+        does_audit: /audit/i.test(lob), does_crm: /crm/i.test(lob),
+        active: status === '' || /^active$/i.test(status), days
+      });
+    });
+    return out;
+  }
+  return { parse, TEAMS };
+})();
+
+/* =====================================================================
+   MY ROSTER  (each person's own upcoming shifts)
+   ===================================================================== */
+const MyRoster = (() => {
+  const g = id => document.getElementById(id);
+  const f = { sec: g('myRoster'), list: g('myRosterList'), note: g('myRosterNote') };
+  let me = null;
+
+  function updatedText(iso){
+    try {
+      const d = new Date(iso);
+      const day = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }).format(d);
+      const tm = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).format(d);
+      return `Roster updated ${day}, ${tm.toLowerCase()}`;
+    } catch (e) { return ''; }
+  }
+
+  async function refresh(){
+    if (!me) return;
+    f.list.innerHTML = ''; f.note.textContent = 'Loading…';
+    try {
+      const r = await sb.from('roster_days').select('roster_date,code,updated_at')
+        .eq('associate_id', me.id).gte('roster_date', istDate(0)).lte('roster_date', istDate(13))
+        .order('roster_date', { ascending: true });
+      if (r.error) throw r.error;
+      const rows = r.data || [];
+      if (!rows.length) { f.note.textContent = 'No roster has been uploaded for you yet.'; return; }
+      const today = istDate(0);
+      rows.forEach(x => {
+        const li = document.createElement('li');
+        const k = Shift.kind(x.code);
+        li.className = 'rrow' + (x.roster_date === today ? ' today' : '');
+        const day = document.createElement('div'); day.className = 'rday';
+        day.innerHTML = `<b></b><small></small>`;
+        day.querySelector('b').textContent = x.roster_date === today ? 'Today' : fmtDay(x.roster_date, { weekday: 'short' });
+        day.querySelector('small').textContent = fmtDay(x.roster_date, { day: 'numeric', month: 'short' });
+        const chip = document.createElement('span'); chip.className = 'rchip ' + k;
+        chip.textContent = Shift.label(x.code);
+        li.append(day, chip);
+        if (Shift.isExtended(x.code)) {
+          const ex = document.createElement('span'); ex.className = 'rext'; ex.textContent = '12 hrs';
+          li.appendChild(ex);
+        }
+        f.list.appendChild(li);
+      });
+      const latest = rows.reduce((m, x) => (x.updated_at && x.updated_at > m ? x.updated_at : m), '');
+      f.note.textContent = latest ? updatedText(latest) : '';
+    } catch (e) {
+      f.note.textContent = "Couldn't load your roster. Check your connection and try again.";
+    }
+  }
+  function init(person){ me = person; f.sec.hidden = false; return refresh(); }
+  return { init, refresh };
+})();
+
+/* =====================================================================
+   ROSTER UPLOAD  (admin and supervisors)
+   ===================================================================== */
+const RosterAdmin = (() => {
+  const g = id => document.getElementById(id);
+  const f = { sec: g('adminRoster'), file: g('rosterFile'), prev: g('rosterPreview'), sum: g('rosterSummary'),
+              warn: g('rosterWarn'), go: g('rosterGo'), cancel: g('rosterCancel'), msg: g('rosterMsg') };
+  let me = null, parsed = null, fileName = '', known = new Map(), busy = false;
+
+  const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
+  const dshort = d => fmtDay(d, { day: 'numeric', month: 'short' });
+  const plural = (n, w) => w === 'person' ? `${n} ${n === 1 ? 'person' : 'people'}` : w === 'new person' ? `${n} new ${n === 1 ? 'person' : 'people'}` : `${n} ${w}${n === 1 ? '' : 's'}`;
+
+  function reset(){ parsed = null; f.prev.hidden = true; f.file.value = ''; }
+
+  async function onFile(){
+    const file = f.file.files && f.file.files[0];
+    setMsg(''); f.prev.hidden = true; parsed = null;
+    if (!file) return;
+    setMsg('Reading the file…');
+    try {
+      parsed = await RosterFile.parse(await file.arrayBuffer());
+      fileName = file.name;
+      const r = await sb.from('associates').select('id,emp_id,active');
+      if (r.error) throw r.error;
+      known = new Map((r.data || []).map(a => [a.emp_id, a.id]));
+      showPreview();
+      setMsg('');
+    } catch (e) {
+      parsed = null;
+      const m = e && e.message;
+      setMsg(m === 'not-excel' ? 'This is not an Excel file. Choose the roster .xlsx file.'
+        : m === 'no-sheet' ? 'The sheet "Master Roster" was not found in this file.'
+        : m === 'no-header' ? 'The Master Roster sheet needs Team and ID columns in its header row.'
+        : m === 'no-dates' ? 'No date columns were found in the Master Roster sheet.'
+        : errorText(e));
+    }
+  }
+
+  function showPreview(){
+    const P = parsed.people;
+    const isNew = p => !known.has(p.emp_id);
+    const fresh = P.filter(p => isNew(p) && p.active);
+    const byTeam = RosterFile.TEAMS.map(t => [t, P.filter(p => p.team === t).length]).filter(x => x[1]);
+    const lines = [
+      `<b>${fileName}</b>`,
+      `Dates: ${dshort(parsed.dates[0])} to ${dshort(parsed.dates[parsed.dates.length - 1])} (${plural(parsed.dates.length, 'day')})`,
+      `People in your teams: <b>${P.length}</b> (${byTeam.map(x => `${x[0]} ${x[1]}`).join(', ')})`,
+      `Already in the app: ${P.filter(p => !isNew(p)).length}`,
+      `New people to add: <b>${fresh.length}</b>${fresh.length ? ' (' + fresh.slice(0, 6).map(p => p.name).join(', ') + (fresh.length > 6 ? ' and more' : '') + ')' : ''}`
+    ];
+    const left = [];
+    if (parsed.sales) left.push(`${parsed.sales} in Emails/Sales`);
+    if (parsed.otherTeams) left.push(`${parsed.otherTeams} from other teams`);
+    if (left.length) lines.push('Left out: ' + left.join(', '));
+    f.sum.innerHTML = lines.map(l => `<li>${l}</li>`).join('');
+    const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    f.warn.innerHTML = parsed.warnings.length
+      ? `<summary>${plural(parsed.warnings.length, 'thing')} to check</summary><ul>${parsed.warnings.slice(0, 30).map(w => `<li>${esc(w)}</li>`).join('')}</ul>`
+      : '';
+    f.warn.hidden = !parsed.warnings.length;
+    f.go.disabled = !P.length;
+    f.prev.hidden = false;
+    if (!P.length) setMsg('No one from Email, CDM, GTR or Marsha was found in this file.');
+  }
+
+  const chunk = (arr, n) => { const o = []; for (let i = 0; i < arr.length; i += n) o.push(arr.slice(i, i + n)); return o; };
+
+  async function apply(){
+    if (busy || !parsed) return;
+    busy = true; f.go.disabled = true; f.go.textContent = 'Updating…'; setMsg('');
+    try {
+      const isAdmin = me.role === 'admin';
+      const ids = new Map(known);
+      const people = parsed.people;
+      const old = people.filter(p => ids.has(p.emp_id));
+      const fresh = people.filter(p => !ids.has(p.emp_id) && p.active);
+      let added = 0, skippedNew = 0;
+
+      if (isAdmin) {
+        if (old.length) {
+          const r = await sb.from('associates').upsert(
+            old.map(p => ({ emp_id: p.emp_id, name: p.name, team: p.team, lob: p.lob || null, does_audit: p.does_audit, does_crm: p.does_crm, active: p.active })),
+            { onConflict: 'emp_id' });
+          if (r.error) throw r.error;
+        }
+        if (fresh.length) {
+          const r = await sb.from('associates').upsert(
+            fresh.map(p => ({ emp_id: p.emp_id, name: p.name, team: p.team, lob: p.lob || null, does_audit: p.does_audit, does_crm: p.does_crm, role: 'associate', active: true, default_target: 100 })),
+            { onConflict: 'emp_id' }).select('id,emp_id');
+          if (r.error) throw r.error;
+          (r.data || []).forEach(a => ids.set(a.emp_id, a.id));
+          added = (r.data || []).length;
+        }
+      } else {
+        skippedNew = fresh.length;
+      }
+
+      const up = await sb.from('roster_uploads').insert({
+        uploaded_by: me.id, file_name: fileName, date_from: parsed.dates[0], date_to: parsed.dates[parsed.dates.length - 1],
+        people_count: people.length
+      }).select('id').maybeSingle();
+      if (up.error) throw up.error;
+      const uploadId = up.data ? up.data.id : null;
+
+      const rows = [], blanks = {};
+      let covered = 0;
+      people.forEach(p => {
+        const id = ids.get(p.emp_id);
+        if (!id || !p.active) return;
+        covered++;
+        parsed.dates.forEach(d => {
+          if (!(d in p.days)) return;                         // unreadable code: leave that day as it is
+          if (p.days[d]) rows.push({ associate_id: id, roster_date: d, code: p.days[d], upload_id: uploadId });
+          else (blanks[d] = blanks[d] || []).push(id);        // empty cell: the day is cleared
+        });
+      });
+      for (const part of chunk(rows, 400)) {
+        const r = await sb.from('roster_days').upsert(part, { onConflict: 'associate_id,roster_date' });
+        if (r.error) throw r.error;
+      }
+      for (const d of Object.keys(blanks)) {
+        const r = await sb.from('roster_days').delete().in('associate_id', blanks[d]).eq('roster_date', d);
+        if (r.error) throw r.error;
+      }
+
+      let text = `Roster updated for ${plural(covered, 'person')}, ${plural(rows.length, 'day')} saved.`;
+      if (added) text += ` ${plural(added, 'new person')} added.`;
+      if (skippedNew) text += ` ${plural(skippedNew, 'new person')} not added. Only an admin can add people.`;
+      reset(); setMsg(text, true);
+      MyRoster.refresh();
+    } catch (e) {
+      const rls = e && (e.code === '42501' || /row-level security/i.test(e.message || ''));
+      setMsg(rls ? "You don't have permission to update the roster." : (errorText(e).startsWith('Something went wrong') ? "Couldn't finish the update. Upload the same file again to complete it." : errorText(e)));
+    } finally {
+      busy = false; f.go.disabled = false; f.go.textContent = 'Update roster';
+    }
+  }
+
+  f.file.addEventListener('change', onFile);
+  f.go.addEventListener('click', apply);
+  f.cancel.addEventListener('click', () => { reset(); setMsg(''); });
+  function init(person){ me = person; f.sec.hidden = !(me.role === 'admin' || me.role === 'supervisor'); reset(); setMsg(''); }
+  return { init };
+})();
 
 /* =====================================================================
    PHOTO CARD  (draws the day's update as a picture for WhatsApp)
@@ -795,13 +1233,13 @@ const Entry = (() => {
   const f = {
     chips: g('dateChips'), hint: g('updHint'), form: g('updForm'), msg: g('updMsg'), save: g('saveBtn'),
     secCrm: g('secCrm'), secAudit: g('secAudit'),
-    fReason: g('fReason'), reason: g('inReason'), fTarget: g('fTarget'), target: g('inTarget'), fActioned: g('fActioned'), actioned: g('inActioned'),
+    extNote: g('extNote'), fReason: g('fReason'), reason: g('inReason'), fTarget: g('fTarget'), target: g('inTarget'), fActioned: g('fActioned'), actioned: g('inActioned'),
     reservation: g('inReservation'), rates: g('inRates'), leads: g('inLeads'), sr: g('inSr'), l1: g('inL1'),
     auditRows: g('auditRows'), addAudit: g('addAuditRow'), auditTotal: g('auditTotal'),
     meter: g('meter'), fill: g('meterFill'), meterText: g('meterText'),
     share: g('shareCard'), shareImg: g('shareImg'), photoBtn: g('photoBtn'), shareMsg: g('shareMsg'), shareText: g('shareText'), shareBtn: g('shareBtn'), copyBtn: g('copyBtn')
   };
-  let me = null, date = '', lastTarget = null, seq = 0, saving = false;
+  let me = null, date = '', lastTarget = null, seq = 0, saving = false, extended = false;
 
   const toInt = v => { v = String(v == null ? '' : v).trim(); return v === '' ? 0 : parseInt(v, 10); };
   const setVal = (el, v) => { el.value = (v === null || v === undefined) ? '' : String(v); };
@@ -876,7 +1314,9 @@ const Entry = (() => {
 
   /* ----- fill the form for one date ----- */
   function fill(entry, audits){
-    setVal(f.target, entry ? entry.email_target : (lastTarget !== null ? lastTarget : me.default_target));
+    const base = lastTarget !== null ? lastTarget : me.default_target;
+    setVal(f.target, entry ? entry.email_target : (base === null || base === undefined ? null : base + (extended ? EXTENDED_SHIFT_BONUS : 0)));
+    f.extNote.hidden = !(extended && showTarget());
     setVal(f.actioned, entry ? entry.emails_actioned : '');
     setVal(f.reason, entry ? entry.shortfall_reason : '');
     setVal(f.reservation, entry ? entry.reservation : '');
@@ -940,12 +1380,15 @@ const Entry = (() => {
     setMsg('');
     f.hint.textContent = 'Loading…';
     try {
-      const [e, a] = await Promise.all([
+      const [e, a, rd] = await Promise.all([
         sb.from('productivity_entries').select('*').eq('associate_id', me.id).eq('entry_date', date).maybeSingle(),
         me.does_audit
           ? sb.from('audit_dates').select('audited_date,audits_count').eq('associate_id', me.id).eq('entry_date', date).order('audited_date', {ascending: true})
-          : Promise.resolve({data: []})
+          : Promise.resolve({data: []}),
+        sb.from('roster_days').select('code').eq('associate_id', me.id).eq('roster_date', date).maybeSingle()
+          .then(r => r, () => ({data: null}))
       ]);
+      extended = !!(rd && rd.data && Shift.isExtended(rd.data.code));
       if (e.error) throw e.error;
       if (a.error) throw a.error;
       if (mine !== seq) return;
@@ -961,10 +1404,10 @@ const Entry = (() => {
     lastTarget = null;
     if (!showTarget()) return;
     try {
-      const r = await sb.from('productivity_entries').select('email_target,entry_date')
+      const r = await sb.from('productivity_entries').select('email_target,entry_date,extended_shift')
         .eq('associate_id', me.id).not('email_target', 'is', null)
         .order('entry_date', {ascending: false}).limit(1);
-      if (r.data && r.data.length) lastTarget = r.data[0].email_target;
+      if (r.data && r.data.length) lastTarget = r.data[0].email_target - (r.data[0].extended_shift ? EXTENDED_SHIFT_BONUS : 0);
     } catch (e) { /* the target just starts empty */ }
   }
 
@@ -987,7 +1430,8 @@ const Entry = (() => {
       reservation: toInt(f.reservation.value),
       rates_availability: toInt(f.rates.value),
       email_target: showTarget() ? toInt(f.target.value) : null,
-      shortfall_reason: needReason() ? f.reason.value.trim() : null
+      shortfall_reason: needReason() ? f.reason.value.trim() : null,
+      extended_shift: extended
     };
     if (me.does_crm)   { p.crm_leads = toInt(f.leads.value); p.crm_sr = toInt(f.sr.value); }
     if (me.does_audit) {
@@ -1039,7 +1483,7 @@ const Entry = (() => {
           if (r3.error) throw r3.error;
         }
       }
-      if (c.payload.email_target !== null) lastTarget = c.payload.email_target;
+      if (c.payload.email_target !== null) lastTarget = c.payload.email_target - (c.payload.extended_shift ? EXTENDED_SHIFT_BONUS : 0);
       setMsg('Saved.', true);
       f.hint.textContent = `Saved for ${fmtDay(date, {weekday:'long', day:'numeric', month:'long'})}. Change anything and save again.`;
       renderShare(c.payload, c.audits);
