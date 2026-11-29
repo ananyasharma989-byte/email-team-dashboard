@@ -293,6 +293,30 @@
     .topbar{max-width:760px}
   }
   .tr-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+  .ar-bar{display:flex;align-items:center;gap:8px;margin-top:12px}
+  .ar-bar .wk{flex:1;text-align:center;font-weight:700;font-size:15.5px}
+  .ar-bar button{height:42px;min-width:42px;padding:0 12px;border-radius:12px;border:1.5px solid #CFC9EC;font-weight:600;font-size:15px;color:var(--ink)}
+  .ar-bar button:disabled{opacity:.4}
+  .ar-wrap{overflow:auto;max-height:68vh;margin-top:12px;border-radius:14px;border:1px solid #ECE8F8;-webkit-overflow-scrolling:touch}
+  .ar-t{border-collapse:separate;border-spacing:0;min-width:100%;font-size:13.5px}
+  .ar-t th,.ar-t td{padding:7px 1px;text-align:center;background:#fff;border-bottom:1px solid #F0EDF9}
+  .ar-t thead th{position:sticky;top:0;z-index:2;background:#F7F5FD;font-weight:700;font-size:12px;line-height:1.2;padding:7px 1px}
+  .ar-t thead th small{display:block;font-weight:500;color:var(--muted);font-size:11.5px}
+  .ar-t thead th.td{background:#E9E3FF;color:#3A27B0}
+  .ar-t td.td{background:#FAF8FF}
+  .ar-t .nm{position:sticky;left:0;z-index:1;text-align:left;width:78px;min-width:78px;max-width:78px;padding:7px 5px;font-weight:600;font-size:12px;line-height:1.25;border-right:1px solid #ECE8F8;overflow-wrap:anywhere}
+  .ar-t .nm small{display:block;font-weight:500;color:var(--muted);font-size:10.5px}
+  #allRoster{padding:16px 8px 18px}
+  #allRoster .tv-head,#allRoster .ar-bar,#allRoster .pp-tools,#allRoster .pp-chips,#allRoster .note{margin-left:6px;margin-right:6px}
+  .ar-t thead .nm{z-index:3;background:#F7F5FD}
+  .ar-t tfoot td{position:sticky;bottom:0;background:#F7F5FD;font-weight:700;border-top:1px solid #E3DEF5}
+  .ar-t tfoot .nm{z-index:3;background:#F7F5FD}
+  .ar-c{display:inline-block;min-width:31px;padding:5px 1px;border-radius:7px;font-weight:600;font-size:11px;white-space:nowrap}
+  .ar-c.shift{background:#EDE9FF;color:#4B34C9}
+  .ar-c.wo{background:#ECECEF;color:#5A5A66}
+  .ar-c.leave,.ar-c.absent{background:#FFE3DF;color:#B4372A}
+  .ar-c.holiday,.ar-c.compoff,.ar-c.other{background:#FFF1D1;color:#8A5A00}
+  .ar-c.none{color:#B7B2D3;font-weight:500}
   .tr-grp{margin-top:14px;border-radius:16px;background:#F7F5FD;padding:4px 14px}
   .tr-grp summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:12px 0;font-weight:700;font-size:16px}
   .tr-grp summary::-webkit-details-marker{display:none}
@@ -502,6 +526,14 @@
       <div class="tr-tiles" id="trTiles"></div>
       <div id="trList"></div>
       <p class="note" id="trNote" role="status" aria-live="polite"></p>
+    </section>
+    <section class="card admin-card" id="allRoster" aria-labelledby="hAR" hidden>
+      <div class="tv-head"><h2 id="hAR">All roster</h2><button type="button" class="linkbtn" id="arRefresh">Refresh</button></div>
+      <div class="ar-bar"><button type="button" id="arPrev" aria-label="Previous week">&#8249;</button><span class="wk" id="arWeek"></span><button type="button" id="arNext" aria-label="Next week">&#8250;</button><button type="button" id="arToday">Today</button></div>
+      <div class="pp-tools"><input id="arSearch" type="search" placeholder="Search name or ID" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search people"></div>
+      <div class="pp-chips" id="arChips" role="group" aria-label="LOB"></div>
+      <div class="ar-wrap" id="arWrap"><table class="ar-t" id="arTable"></table></div>
+      <p class="note" id="arNote" role="status" aria-live="polite"></p>
     </section>
     </div>
 
@@ -730,6 +762,7 @@ function showHome(me){
   People.init(me);
   TeamView.init(me);
   TeamRoster.init(me);
+  AllRoster.init(me);
   Nav.setup(me);
 }
 
@@ -1213,7 +1246,7 @@ const RosterAdmin = (() => {
       if (added) text += ` ${plural(added, 'new person')} added.`;
       if (skippedNew) text += ` ${plural(skippedNew, 'new person')} not added. Only an admin can add people.`;
       reset(); setMsg(text, true);
-      MyRoster.refresh(); TeamRoster.refresh(); TeamView.refresh(); People.refresh();
+      MyRoster.refresh(); TeamRoster.refresh(); AllRoster.refresh(); TeamView.refresh(); People.refresh();
     } catch (e) {
       const rls = e && (e.code === '42501' || /row-level security/i.test(e.message || ''));
       setMsg(rls ? "You don't have permission to update the roster." : (errorText(e).startsWith('Something went wrong') ? "Couldn't finish the update. Upload the same file again to complete it." : errorText(e)));
@@ -1507,6 +1540,97 @@ const TeamRoster = (() => {
 })();
 
 /* =====================================================================
+   ALL ROSTER  (everyone, one week at a time, filter by LOB)
+   ===================================================================== */
+const AllRoster = (() => {
+  const g = id => document.getElementById(id);
+  const f = { sec: g('allRoster'), week: g('arWeek'), prev: g('arPrev'), next: g('arNext'), today: g('arToday'), q: g('arSearch'),
+              chips: g('arChips'), table: g('arTable'), note: g('arNote'), refresh: g('arRefresh') };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let me = null, start = '', lob = 'All', people = [], days = {}, seq = 0, timer = 0, loaded = false;
+  const visible = () => !!me && !f.sec.hidden && !f.sec.classList.contains('sub-off') && f.sec.offsetParent !== null;
+
+  const addDays = (d, n) => { const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd + n)).toISOString().slice(0, 10); };
+  const monday = d => { const [y, m, dd] = d.split('-').map(Number); const w = new Date(Date.UTC(y, m - 1, dd)).getUTCDay(); return addDays(d, -((w + 6) % 7)); };
+
+  /* '08:00-17:00' -> '8-5',  '08:30-17:30' -> '8:30-5:30' */
+  function short(code){
+    const m = /^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/.exec(code || '');
+    if (!m) return { WO: 'WO', LEAVE: 'Leave', HOLIDAY: 'Hol', COMPOFF: 'C-off', ABS: 'Abs' }[String(code || '').toUpperCase()] || String(code || '');
+    return `${(+m[1] % 12) || 12}${+m[2] ? ':' + m[2] : ''}-${(+m[3] % 12) || 12}${+m[4] ? ':' + m[4] : ''}`;
+  }
+
+  /* Pure: which people to show, in order */
+  function pick(all, lobKey, q){
+    const t = (q || '').trim().toLowerCase();
+    return all.filter(p => (lobKey === 'All' || (p.lob || 'Other') === lobKey) && (!t || p.name.toLowerCase().includes(t) || p.emp_id.toLowerCase().includes(t)))
+      .sort((a, b) => (a.lob || '').localeCompare(b.lob || '') || a.name.localeCompare(b.name));
+  }
+
+  function chips(){
+    const counts = new Map();
+    people.forEach(p => counts.set(p.lob || 'Other', (counts.get(p.lob || 'Other') || 0) + 1));
+    const keys = ['All'].concat([...counts.keys()].sort());
+    if (!keys.includes(lob)) lob = 'All';
+    f.chips.innerHTML = keys.map(k => `<button type="button" class="pp-chip" data-k="${esc(k)}" aria-pressed="${k === lob}">${esc(k)} ${k === 'All' ? people.length : counts.get(k)}</button>`).join('');
+  }
+
+  function draw(){
+    const dates = Array.from({ length: 7 }, (_, i) => addDays(start, i)), today = istDate(0);
+    f.week.textContent = `${fmtDay(dates[0], { day: 'numeric', month: 'short' })} to ${fmtDay(dates[6], { day: 'numeric', month: 'short' })}`;
+    const rows = pick(people, lob, f.q.value);
+    const head = `<thead><tr><th class="nm">${rows.length} ${rows.length === 1 ? 'person' : 'people'}</th>${dates.map(d =>
+      `<th class="${d === today ? 'td' : ''}">${esc(fmtDay(d, { weekday: 'short' }))}<small>${esc(fmtDay(d, { day: 'numeric' }))}</small></th>`).join('')}</tr></thead>`;
+    const cell = (p, d) => {
+      const c = days[p.id + '|' + d];
+      if (!c) return `<td class="${d === today ? 'td' : ''}"><span class="ar-c none">-</span></td>`;
+      return `<td class="${d === today ? 'td' : ''}"><span class="ar-c ${Shift.kind(c)}" title="${esc(Shift.label(c))}">${esc(short(c))}</span></td>`;
+    };
+    const body = rows.map(p => `<tr><th class="nm" scope="row">${esc(p.name)}<small>${esc(p.lob || '')}</small></th>${dates.map(d => cell(p, d)).join('')}</tr>`).join('');
+    const foot = `<tfoot><tr><td class="nm">Working</td>${dates.map(d => `<td class="${d === today ? 'td' : ''}">${rows.filter(p => Shift.kind(days[p.id + '|' + d]) === 'shift').length}</td>`).join('')}</tr></tfoot>`;
+    f.table.innerHTML = rows.length ? head + `<tbody>${body}</tbody>` + foot : head + `<tbody><tr><td colspan="8" style="padding:18px">No one matches. Clear the search or pick another LOB.</td></tr></tbody>`;
+    const any = Object.keys(days).length;
+    f.note.textContent = any ? '' : 'No roster has been uploaded for this week yet.';
+  }
+
+  async function load(){
+    if (!me) return;
+    const my = ++seq;
+    try {
+      const to = addDays(start, 6);
+      const [a, r] = await Promise.all([
+        sb.from('associates').select('id,emp_id,name,team,lob,active').eq('active', true).order('name', { ascending: true }),
+        sb.from('roster_days').select('associate_id,roster_date,code').gte('roster_date', start).lte('roster_date', to).limit(5000)
+      ]);
+      if (my !== seq) return;
+      if (a.error) throw a.error; if (r.error) throw r.error;
+      people = (a.data || []).filter(p => p.team === 'Email');
+      days = {}; (r.data || []).forEach(x => { days[x.associate_id + '|' + x.roster_date] = x.code; });
+      loaded = true; chips(); draw();
+    } catch (e) { if (my === seq) f.note.textContent = "Couldn't load the roster. Check your connection and try again."; }
+  }
+
+  function go(n){ start = addDays(start, n * 7); load(); }
+  f.prev.addEventListener('click', () => go(-1));
+  f.next.addEventListener('click', () => go(1));
+  f.today.addEventListener('click', () => { start = monday(istDate(0)); load(); });
+  f.refresh.addEventListener('click', load);
+  f.q.addEventListener('input', () => { if (loaded) draw(); });
+  f.chips.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { lob = b.dataset.k; chips(); draw(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && visible()) load(); });
+  function init(person){
+    me = person;
+    const staff = me.role === 'admin' || me.role === 'supervisor';
+    f.sec.hidden = !staff; clearInterval(timer); loaded = false;
+    if (!staff) return;
+    start = monday(istDate(0)); lob = 'All'; f.q.value = '';
+    load();
+    timer = setInterval(() => { if (!document.hidden && visible()) load(); }, 60000);
+  }
+  return { init, refresh: () => load(), pick, short };
+})();
+
+/* =====================================================================
    NAVIGATION  (bottom tabs on phones, side menu on wide screens)
    ===================================================================== */
 const Nav = (() => {
@@ -1520,7 +1644,7 @@ const Nav = (() => {
   };
   const LABEL = { home: 'Home', roster: 'Roster', team: 'Team', admin: 'Admin' };
   const SEGS = {
-    roster: { el: 'rosterSeg', opts: [['myRoster', 'My roster'], ['teamRoster', 'Team roster']] },
+    roster: { el: 'rosterSeg', opts: [['myRoster', 'My roster'], ['teamRoster', 'Team roster'], ['allRoster', 'All roster']] },
     admin:  { el: 'adminSeg',  opts: [['people', 'People'], ['adminRoster', 'Roster upload'], ['adminLogins', 'Sign-ins']] }
   };
   let tabs = [], current = 'home', me = null;
@@ -1536,7 +1660,7 @@ const Nav = (() => {
     el.innerHTML = opts.map(([id, t]) => `<button type="button" data-id="${id}" aria-pressed="${id === picked[view]}">${t}</button>`).join('');
   }
   function opened(view){
-    if (view === 'roster') { MyRoster.refresh(); TeamRoster.refresh(); }
+    if (view === 'roster') { MyRoster.refresh(); TeamRoster.refresh(); AllRoster.refresh(); }
     if (view === 'team') TeamView.refresh();
     if (view === 'admin') People.refresh();
   }
@@ -1562,6 +1686,7 @@ const Nav = (() => {
     const b = e.target.closest('[data-id]'); if (!b) return;
     picked[v] = b.dataset.id; seg(v);
     if (v === 'roster' && b.dataset.id === 'teamRoster') TeamRoster.refresh();
+    if (v === 'roster' && b.dataset.id === 'allRoster') AllRoster.refresh();
   }));
   return { setup, go, current: () => current };
 })();
