@@ -274,6 +274,8 @@
   .pp-small{flex:none;font-size:14px;font-weight:600;padding:8px 12px;border-radius:10px;border:1.5px solid #CFC9EC;color:var(--ink)}
   #people .tv-head span{display:flex;align-items:center;gap:4px}
   .pp-edit[hidden]{display:none}
+  .share-app{display:block;width:100%;height:46px;margin-top:12px;border-radius:14px;border:1.5px solid #CFC9EC;background:#fff;font-weight:600;font-size:15.5px;color:var(--ink)}
+  .share-app:hover{background:#F3F1FB}
   .pp-tap{cursor:pointer;border-radius:10px}
   .pp-tap:hover{background:#FAF8FF}
   .pp-tap:focus-visible{outline:3px solid rgba(108,77,246,.5);outline-offset:1px}
@@ -458,6 +460,9 @@
       </div>
     </div>
 
+    <button type="button" class="share-app" id="shareApp">Share app link</button>
+    <p class="upd-msg" id="shareAppMsg" role="status" aria-live="polite"></p>
+
     <section class="update" id="updateSection" aria-labelledby="updTitle">
       <h2 id="updTitle">Daily update</h2>
       <div class="chips" id="dateChips" role="group" aria-label="Shift date"></div>
@@ -588,6 +593,8 @@
       <div id="rosterPreview" hidden>
         <ul class="sum" id="rosterSummary"></ul>
         <details class="warn" id="rosterWarn" hidden></details>
+        <label class="f" id="rosterPinWrap" style="margin-top:14px" hidden><span id="rosterPinLabel">First PIN for the new people (optional)</span>
+          <input class="num" id="rosterPin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="6 digits" autocomplete="off"></label>
         <div class="share-btns" style="margin-top:14px">
           <button type="button" class="btn-share" id="rosterGo">Update roster</button>
           <button type="button" class="btn-copy" id="rosterCancel">Cancel</button>
@@ -1148,7 +1155,7 @@ const MyRoster = (() => {
 const RosterAdmin = (() => {
   const g = id => document.getElementById(id);
   const f = { sec: g('adminRoster'), file: g('rosterFile'), prev: g('rosterPreview'), sum: g('rosterSummary'),
-              warn: g('rosterWarn'), go: g('rosterGo'), cancel: g('rosterCancel'), msg: g('rosterMsg') };
+              warn: g('rosterWarn'), pinWrap: g('rosterPinWrap'), pinLabel: g('rosterPinLabel'), pin: g('rosterPin'), go: g('rosterGo'), cancel: g('rosterCancel'), msg: g('rosterMsg') };
   let me = null, parsed = null, fileName = '', known = new Map(), locked = new Set(), busy = false;
 
   const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
@@ -1202,6 +1209,10 @@ const RosterAdmin = (() => {
       ? `<summary>${plural(parsed.warnings.length, 'thing')} to check</summary><ul>${parsed.warnings.slice(0, 30).map(w => `<li>${esc(w)}</li>`).join('')}</ul>`
       : '';
     f.warn.hidden = !parsed.warnings.length;
+    const needLogin = fresh.filter(p => /^email$/i.test(p.team)).length;
+    f.pinWrap.hidden = !(me.role === 'admin' && needLogin > 0);
+    f.pinLabel.textContent = `First PIN for the ${needLogin} new ${needLogin === 1 ? 'person' : 'people'} with a login (optional)`;
+    f.pin.value = '';
     f.go.disabled = !P.length;
     f.prev.hidden = false;
     if (!P.length) setMsg('No one was found in this file.');
@@ -1211,6 +1222,8 @@ const RosterAdmin = (() => {
 
   async function apply(){
     if (busy || !parsed) return;
+    const pin = f.pinWrap.hidden ? '' : f.pin.value;
+    if (pin && !/^\d{6}$/.test(pin)) { setMsg('The first PIN must be 6 digits, or leave it empty.'); f.pin.focus(); return; }
     busy = true; f.go.disabled = true; f.go.textContent = 'Updating…'; setMsg('');
     try {
       const isAdmin = me.role === 'admin';
@@ -1274,7 +1287,14 @@ const RosterAdmin = (() => {
       let text = `Roster updated for ${plural(covered, 'person')}, ${plural(rows.length, 'day')} saved.`;
       if (added) text += ` ${plural(added, 'new person')} added.`;
       if (skippedNew) text += ` ${plural(skippedNew, 'new person')} not added. Only an admin can add people.`;
+      const needsLogin = fresh.filter(p => /^email$/i.test(p.team)).length;
+      if (added && pin && needsLogin) {
+        try { await Logins.call({ action: 'create', pin }); text += ` Sign-ins created. Set their targets under Admin, People.`; }
+        catch (e) { text += ' The sign-ins were not created. Use Admin, Sign-ins.'; }
+      } else if (added && needsLogin) text += ' Create their sign-ins under Admin, Sign-ins, and set their targets under People.';
+      else if (added) text += ' They are roster only, with no login.';
       reset(); setMsg(text, true);
+      Logins.refresh();
       MyRoster.refresh(); TeamRoster.refresh(); AllRoster.refresh(); TeamView.refresh(); People.refresh();
     } catch (e) {
       const rls = e && (e.code === '42501' || /row-level security/i.test(e.message || ''));
@@ -1284,6 +1304,7 @@ const RosterAdmin = (() => {
     }
   }
 
+  f.pin.addEventListener('input', () => { f.pin.value = f.pin.value.replace(/\D+/g, '').slice(0, 6); });
   f.file.addEventListener('change', onFile);
   f.go.addEventListener('click', apply);
   f.cancel.addEventListener('click', () => { reset(); setMsg(''); });
@@ -1885,6 +1906,23 @@ const AllRoster = (() => {
     timer = setInterval(() => { if (!document.hidden && visible()) load(); }, 60000);
   }
   return { init, refresh: () => load(), pick, short };
+})();
+
+/* =====================================================================
+   SHARE APP  (sends the link only, never an ID or PIN)
+   ===================================================================== */
+const ShareApp = (() => {
+  const btn = document.getElementById('shareApp'), msg = document.getElementById('shareAppMsg');
+  const link = () => location.origin + location.pathname.replace(/index\.html$/, '');
+  const text = () => `Email Team Dashboard\n${link()}`;
+  async function go(){
+    msg.textContent = ''; msg.classList.remove('ok');
+    if (navigator.share) { try { await navigator.share({ title: 'Email Team Dashboard', text: 'Email Team Dashboard', url: link() }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(text()); msg.textContent = 'Link copied. Paste it in WhatsApp.'; msg.classList.add('ok'); }
+    catch (e) { window.open('https://wa.me/?text=' + encodeURIComponent(text()), '_blank', 'noopener'); }
+  }
+  btn.addEventListener('click', go);
+  return { link };
 })();
 
 /* =====================================================================
