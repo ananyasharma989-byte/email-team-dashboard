@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#12102E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Email Team">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Email Team Dashboard</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%236C4DF6'/%3E%3Cpath d='M7 11.5h18v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 7 21.5z' fill='none' stroke='%23FFB321' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M7.5 12l8.5 6.5L24.5 12' fill='none' stroke='%23FFB321' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -186,6 +192,14 @@
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
   }
+  .install{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;background:var(--saffron);color:var(--ink);font-weight:700;font-size:14px}
+  .install:hover{background:#FFC04D}
+  .install[hidden]{display:none}
+  .topbar .acts{display:flex;align-items:center;gap:10px}
+  .ios-tip{max-width:680px;margin:10px auto 0;padding:10px 14px;border-radius:12px;background:#F3F1FB;color:var(--ink);font-size:14px;line-height:1.4}
+  .ios-tip[hidden]{display:none}
+  .lock .install{margin:18px auto 0;display:flex;width:max-content}
+  .lock .ios-tip{background:rgba(255,255,255,.1);color:#fff}
 </style>
 </head>
 <body>
@@ -221,6 +235,8 @@
 
     <div class="pad" id="pad"></div>
     <p class="help">Forgot your PIN? Ask your supervisor to reset it.</p>
+    <button class="install" id="installLogin" type="button" hidden>Install app</button>
+    <p class="ios-tip" id="iosTipLogin" hidden>To install: tap the Share button, then “Add to Home Screen”.</p>
   </div>
 </section>
 
@@ -231,8 +247,12 @@
       <svg viewBox="0 0 32 32" aria-hidden="true" width="30" height="30"><rect width="32" height="32" rx="9" fill="#6C4DF6"/><path d="M7 11.5h18v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 7 21.5z" fill="none" stroke="#FFB321" stroke-width="2" stroke-linejoin="round"/><path d="M7.5 12l8.5 6.5L24.5 12" fill="none" stroke="#FFB321" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span>Email Team Dashboard</span>
     </div>
-    <button class="linkbtn" id="signOut" type="button">Sign out</button>
+    <div class="acts">
+      <button class="install" id="installHome" type="button" hidden>Install app</button>
+      <button class="linkbtn" id="signOut" type="button">Sign out</button>
+    </div>
   </div>
+  <p class="ios-tip" id="iosTipHome" hidden>To install: tap the Share button, then “Add to Home Screen”.</p>
   <main>
     <h1 id="homeGreeting">Hello</h1>
     <p class="today" id="today"></p>
@@ -834,6 +854,35 @@ const Entry = (() => {
     await select(istDate(0));
   }
   return { init };
+})();
+
+/* =====================================================================
+   INSTALL (PWA)
+   ===================================================================== */
+const Install = (function(){
+  let deferred = null;
+  const btns = () => [document.getElementById('installLogin'), document.getElementById('installHome')];
+  const tips = () => [document.getElementById('iosTipLogin'), document.getElementById('iosTipHome')];
+  const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function paint(){
+    const done = standalone();
+    btns().forEach(b => { if (b) b.hidden = done || !deferred; });
+    tips().forEach(t => { if (t) t.hidden = done || deferred || !isIOS(); });
+  }
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; paint(); });
+  window.addEventListener('appinstalled', () => { deferred = null; paint(); });
+  btns().forEach(b => b && b.addEventListener('click', async () => {
+    if (!deferred) return;
+    deferred.prompt();
+    try { await deferred.userChoice; } catch (e) {}
+    deferred = null; paint();
+  }));
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+  paint();
+  return { paint };
 })();
 
 /* =====================================================================
