@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12102E">
+<title>Email Team Dashboard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%236C4DF6'/%3E%3Cpath d='M7 11.5h18v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 7 21.5z' fill='none' stroke='%23FFB321' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M7.5 12l8.5 6.5L24.5 12' fill='none' stroke='%23FFB321' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --midnight:#12102E;
+    --orchid:#6C4DF6;
+    --saffron:#FFB321;
+    --pearl:#F6F5FB;
+    --ink:#1B1840;
+    --muted:#5B5878;
+    --coral:#FF8A7A;
+    --mint:#1FBF8F;
+    --line:#E3E0F3;
+    --display:'Bricolage Grotesque','Instrument Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+    --body:'Instrument Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{font-family:var(--body);font-size:16px;line-height:1.5;color:var(--ink);background:var(--midnight);min-height:100vh;min-height:100dvh}
+  [hidden]{display:none !important}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  button:focus-visible,input:focus-visible{outline:3px solid var(--saffron);outline-offset:3px}
+
+  /* ---------- Splash ---------- */
+  .splash{min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:var(--midnight)}
+  .splash svg{width:56px;height:56px;animation:breathe 1.4s ease-in-out infinite}
+  @keyframes breathe{0%,100%{opacity:.55;transform:scale(.96)}50%{opacity:1;transform:scale(1)}}
+
+  /* ---------- Login (lock screen) ---------- */
+  .lock{
+    min-height:100vh;min-height:100dvh;color:#fff;
+    background:
+      radial-gradient(60% 45% at 85% 8%, rgba(108,77,246,.55), transparent 70%),
+      radial-gradient(55% 40% at 8% 96%, rgba(255,179,33,.22), transparent 72%),
+      var(--midnight);
+    display:flex;flex-direction:column;
+    padding:max(20px,env(safe-area-inset-top)) 24px max(20px,env(safe-area-inset-bottom));
+    transition:opacity .45s ease, transform .45s ease;
+  }
+  .lock.leaving{opacity:0;transform:translateY(-14px)}
+  .brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:700;font-size:17px;letter-spacing:-.01em}
+  .brand svg{width:30px;height:30px;flex:none}
+  .lock-body{width:100%;max-width:340px;margin:auto;padding:18px 0 8px}
+  .lock h1{font-family:var(--display);font-weight:700;font-size:38px;line-height:1.05;letter-spacing:-.025em}
+  .lede{margin-top:8px;color:rgba(255,255,255,.72);font-size:15px}
+  .field{margin-top:26px}
+  .field label{display:block;font-size:14px;font-weight:500;color:rgba(255,255,255,.8);margin-bottom:8px}
+  .field input{
+    width:100%;height:52px;padding:0 16px;border-radius:14px;
+    border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);
+    color:#fff;font:inherit;font-size:18px;font-weight:500;letter-spacing:.02em;
+    transition:border-color .2s, background .2s;
+  }
+  .field input::placeholder{color:rgba(255,255,255,.38);font-weight:400}
+  .field input:focus{border-color:var(--saffron);background:rgba(255,255,255,.1);outline:none}
+  .pin-label{margin-top:22px;font-size:14px;font-weight:500;color:rgba(255,255,255,.8)}
+  .pin{display:flex;justify-content:center;gap:16px;margin:14px 0 6px;height:18px}
+  .dot{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.4);transition:background .15s, border-color .15s, transform .15s}
+  .dot.on{background:var(--saffron);border-color:var(--saffron);transform:scale(1.15)}
+  .pin.err .dot{background:var(--coral);border-color:var(--coral)}
+  .pin.err{animation:shake .38s}
+  .pin.ok .dot{background:var(--mint);border-color:var(--mint);animation:pulse .5s}
+  @keyframes shake{20%{transform:translateX(-9px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
+  @keyframes pulse{50%{transform:scale(1.5)}}
+  .msg{min-height:22px;margin-top:8px;text-align:center;font-size:14px;color:var(--coral)}
+  .msg.info{color:rgba(255,255,255,.72)}
+  .pad{display:grid;grid-template-columns:repeat(3,68px);justify-content:space-between;row-gap:14px;margin-top:10px}
+  .key{
+    width:68px;height:68px;border-radius:50%;
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);
+    font-family:var(--display);font-weight:600;font-size:28px;color:#fff;
+    display:grid;place-items:center;
+    transition:transform .12s, background .15s;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .key:hover{background:rgba(255,255,255,.14)}
+  .key:active{transform:scale(.92);background:rgba(255,179,33,.28)}
+  .key.ghost{background:none;border-color:transparent}
+  .key svg{width:26px;height:26px}
+  .help{margin-top:18px;text-align:center;font-size:13.5px;color:rgba(255,255,255,.6)}
+  .lock.busy .pad,.lock.busy .field{opacity:.55;pointer-events:none}
+
+  /* ---------- Home ---------- */
+  .home{min-height:100vh;min-height:100dvh;background:var(--pearl);color:var(--ink);animation:homein .5s ease both}
+  @keyframes homein{from{opacity:0}to{opacity:1}}
+  .topbar{display:flex;align-items:center;justify-content:space-between;max-width:680px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 22px 0}
+  .topbar .brand{color:var(--ink)}
+  .linkbtn{font-size:14.5px;font-weight:500;color:var(--muted);padding:8px 4px;border-radius:8px}
+  .linkbtn:hover{color:var(--ink)}
+  .home main{max-width:680px;margin:0 auto;padding:34px 22px 60px}
+  .home h1{font-family:var(--display);font-weight:700;font-size:clamp(30px,7vw,42px);line-height:1.08;letter-spacing:-.03em}
+  .today{margin-top:6px;color:var(--muted);font-size:15.5px}
+  .who{
+    margin-top:28px;display:flex;align-items:center;gap:16px;
+    background:#fff;border-radius:22px;padding:18px 20px;
+    box-shadow:0 1px 2px rgba(27,24,64,.06),0 10px 30px -12px rgba(108,77,246,.28);
+  }
+  .avatar{width:54px;height:54px;border-radius:50%;flex:none;display:grid;place-items:center;
+    background:linear-gradient(140deg,var(--orchid),#9A82FF);color:#fff;
+    font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:.02em}
+  .who-text{min-width:0}
+  .who-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+  .who-name{font-family:var(--display);font-weight:600;font-size:19px;line-height:1.2}
+  .who-meta{font-size:14.5px;color:var(--muted);margin-top:3px}
+  .role{background:#FFEBBF;color:#6B4700;font-size:12.5px;font-weight:600;padding:2px 10px;border-radius:999px}
+  .soon{margin-top:18px;border:1.5px dashed #CFC9EC;border-radius:18px;padding:22px 22px}
+  .soon h2{font-family:var(--display);font-weight:600;font-size:18px}
+  .soon p{margin-top:4px;color:var(--muted);font-size:15px;max-width:46ch}
+
+  @media (min-width:760px){
+    .lock-body{max-width:360px}
+    .home main{padding-top:52px}
+  }
+  @media (max-height:700px){
+    .lock h1{font-size:32px}
+    .field{margin-top:16px}
+    .key{width:58px;height:58px;font-size:24px}
+    .pad{grid-template-columns:repeat(3,58px);row-gap:10px}
+    .help{margin-top:10px}
+  }
+  @media (max-height:700px){
+    .lock{padding-top:14px;padding-bottom:12px}
+    .lock-body{padding-top:6px}
+    .lock h1{font-size:28px}
+    .lede{font-size:14px;margin-top:4px}
+    .field{margin-top:12px}
+    .field label{margin-bottom:5px}
+    .field input{height:46px}
+    .pin-label{margin-top:12px}
+    .pin{margin:10px 0 2px}
+    .msg{min-height:18px;margin-top:4px;font-size:13px}
+    .pad{grid-template-columns:repeat(3,52px);row-gap:8px;margin-top:4px}
+    .key{width:52px;height:52px;font-size:22px}
+    .help{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+  }
+</style>
+</head>
+<body>
+
+<div id="splash" class="splash" aria-label="Loading">
+  <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#6C4DF6"/><path d="M7 11.5h18v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 7 21.5z" fill="none" stroke="#FFB321" stroke-width="2" stroke-linejoin="round"/><path d="M7.5 12l8.5 6.5L24.5 12" fill="none" stroke="#FFB321" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</div>
+
+<!-- LOGIN -->
+<section id="login" class="lock" hidden>
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#6C4DF6"/><path d="M7 11.5h18v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 7 21.5z" fill="none" stroke="#FFB321" stroke-width="2" stroke-linejoin="round"/><path d="M7.5 12l8.5 6.5L24.5 12" fill="none" stroke="#FFB321" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>Email Team Dashboard</span>
+  </div>
+
+  <div class="lock-body">
+    <h1 id="loginGreeting">Hello</h1>
+    <p class="lede">Sign in with your Employee ID and 6-digit PIN.</p>
+
+    <div class="field">
+      <label for="empId">Employee ID</label>
+      <input id="empId" type="text" inputmode="text" enterkeyhint="next" autocomplete="username"
+             autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="PRAXIS1234" maxlength="14">
+    </div>
+
+    <div class="pin-label" id="pinLabel">PIN</div>
+    <div class="pin" id="pin" role="img" aria-labelledby="pinLabel" aria-describedby="pinCount">
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+    </div>
+    <span id="pinCount" class="sr" style="position:absolute;left:-9999px">0 of 6 digits entered</span>
+    <p class="msg" id="msg" role="alert" aria-live="assertive"></p>
+
+    <div class="pad" id="pad"></div>
+    <p class="help">Forgot your PIN? Ask your supervisor to reset it.</p>
+  </div>
+</section>
+
+<!-- HOME -->
+<section id="home" class="home" hidden>
+  <div class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true" width="30" height="30"><rect width="32" height="32" rx="9" fill="#6C4DF6"/><path d="M7 11.5h18v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 7 21.5z" fill="none" stroke="#FFB321" stroke-width="2" stroke-linejoin="round"/><path d="M7.5 12l8.5 6.5L24.5 12" fill="none" stroke="#FFB321" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Email Team Dashboard</span>
+    </div>
+    <button class="linkbtn" id="signOut" type="button">Sign out</button>
+  </div>
+  <main>
+    <h1 id="homeGreeting">Hello</h1>
+    <p class="today" id="today"></p>
+
+    <div class="who">
+      <div class="avatar" id="avatar" aria-hidden="true"></div>
+      <div class="who-text">
+        <div class="who-top">
+          <span class="who-name" id="whoName"></span>
+          <span class="role" id="whoRole"></span>
+        </div>
+        <div class="who-meta" id="whoMeta"></div>
+      </div>
+    </div>
+
+    <div class="soon">
+      <h2>Your daily update will live here</h2>
+      <p>Productivity entry, your roster and team briefings are being added next.</p>
+    </div>
+  </main>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* =====================================================================
+   CONFIG  - only these values change if the project ever moves
+   ===================================================================== */
+const CONFIG = {
+  url: 'https://hjnpglgizhtvntljvmaq.supabase.co',
+  key: 'sb_publishable_xPIVsi5GIjpUYtQgFhXu8w_5p2jpydV',
+  // Each Employee ID signs in as  <mailbox>+<id>@<domain>  (no real mail is ever sent)
+  mailbox: 'ananyasharma989',
+  domain: 'gmail.com',
+  idPrefix: 'PRAXIS',
+  pinLength: 6
+};
+
+/* =====================================================================
+   HELPERS
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const els = {
+  splash: $('splash'), login: $('login'), home: $('home'),
+  empId: $('empId'), pin: $('pin'), pinCount: $('pinCount'), msg: $('msg'), pad: $('pad'),
+  loginGreeting: $('loginGreeting'), homeGreeting: $('homeGreeting'), today: $('today'),
+  avatar: $('avatar'), whoName: $('whoName'), whoMeta: $('whoMeta'), whoRole: $('whoRole'),
+  signOut: $('signOut')
+};
+
+let sb = null;
+let pin = '';
+let busy = false;
+
+function istHour(){
+  return Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
+}
+function greeting(){
+  const h = istHour();
+  if (h >= 5 && h < 12) return 'Good morning';
+  if (h >= 12 && h < 17) return 'Good afternoon';
+  if (h >= 17 && h < 21) return 'Good evening';
+  return 'Hello';
+}
+function todayText(){
+  return new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',weekday:'long',day:'numeric',month:'long'}).format(new Date());
+}
+function normaliseId(raw){
+  let v = String(raw || '').toUpperCase().replace(/\s+/g,'');
+  if (/^\d{1,6}$/.test(v)) v = CONFIG.idPrefix + v;      // "1923" -> "PRAXIS1923"
+  return /^PRAXIS\d{1,6}$/.test(v) ? v : '';
+}
+function emailFor(id){ return `${CONFIG.mailbox}+${id.toLowerCase()}@${CONFIG.domain}`; }
+function firstName(full){ return String(full || '').trim().split(/\s+/)[0] || ''; }
+function initials(full){
+  const p = String(full || '').trim().split(/\s+/).filter(Boolean);
+  return ((p[0] || '')[0] || '') + ((p.length > 1 ? p[p.length - 1] : '')[0] || '');
+}
+function sentenceCase(s){ s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+
+function rememberId(id){ try{ localStorage.setItem('etd_last_id', id); }catch(e){} }
+function lastId(){ try{ return localStorage.getItem('etd_last_id') || ''; }catch(e){ return ''; } }
+
+/* =====================================================================
+   PIN PAD
+   ===================================================================== */
+const BACK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="m16 9-5 6M11 9l5 6"/></svg>';
+
+function buildPad(){
+  const keys = ['1','2','3','4','5','6','7','8','9','', '0','back'];
+  els.pad.innerHTML = '';
+  keys.forEach(k => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    if (k === '') { b.className = 'key ghost'; b.tabIndex = -1; b.setAttribute('aria-hidden','true'); }
+    else if (k === 'back') { b.className = 'key'; b.innerHTML = BACK_ICON; b.setAttribute('aria-label','Delete last digit'); b.dataset.k = 'back'; }
+    else { b.className = 'key'; b.textContent = k; b.dataset.k = k; b.setAttribute('aria-label', k); }
+    els.pad.appendChild(b);
+  });
+  els.pad.addEventListener('click', e => {
+    const b = e.target.closest('button[data-k]');
+    if (!b) return;
+    if (b.dataset.k === 'back') delDigit(); else addDigit(b.dataset.k);
+  });
+}
+function paintPin(){
+  [...els.pin.children].forEach((d,i) => d.classList.toggle('on', i < pin.length));
+  els.pinCount.textContent = `${pin.length} of ${CONFIG.pinLength} digits entered`;
+}
+function setMsg(text, info){
+  els.msg.textContent = text || '';
+  els.msg.classList.toggle('info', !!info);
+}
+function addDigit(d){
+  if (busy || pin.length >= CONFIG.pinLength) return;
+  setMsg('');
+  pin += d; paintPin();
+  if (pin.length === CONFIG.pinLength) submit();
+}
+function delDigit(){
+  if (busy || !pin.length) return;
+  pin = pin.slice(0,-1); setMsg(''); paintPin();
+}
+function clearPin(){ pin = ''; paintPin(); }
+
+document.addEventListener('keydown', e => {
+  if (els.login.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) {
+    if (e.key === 'Enter' && t === els.empId) { e.preventDefault(); els.empId.blur(); }
+    return;
+  }
+  if (/^[0-9]$/.test(e.key)) { e.preventDefault(); addDigit(e.key); }
+  else if (e.key === 'Backspace') { e.preventDefault(); delDigit(); }
+});
+
+/* =====================================================================
+   SCREENS
+   ===================================================================== */
+function show(which){
+  els.splash.hidden = which !== 'splash';
+  els.login.hidden  = which !== 'login';
+  els.home.hidden   = which !== 'home';
+}
+function showLogin(note){
+  els.login.classList.remove('leaving','busy');
+  els.pin.classList.remove('err','ok');
+  els.loginGreeting.textContent = greeting();
+  clearPin();
+  setMsg(note || '', !!note);
+  els.empId.value = lastId();
+  show('login');
+}
+function showHome(me){
+  els.homeGreeting.textContent = `${greeting()}, ${firstName(me.name)}`;
+  els.today.textContent = todayText();
+  els.avatar.textContent = initials(me.name).toUpperCase();
+  els.whoName.textContent = me.name;
+  els.whoMeta.textContent = `${me.emp_id} · ${me.team} team`;
+  els.whoRole.textContent = sentenceCase(me.role);
+  show('home');
+  window.scrollTo(0,0);
+}
+
+/* =====================================================================
+   SIGN IN
+   ===================================================================== */
+async function loadMe(userId){
+  const { data, error } = await sb.from('associates')
+    .select('emp_id,name,team,role,active')
+    .eq('auth_user_id', userId)
+    .maybeSingle();
+  if (error) throw error;
+  return data && data.active ? data : null;
+}
+
+function errorText(e){
+  const status = e && e.status;
+  const code = e && e.code;
+  if (!navigator.onLine || (e && /fetch|network/i.test(e.message || '') && !status)) {
+    return "Can't reach the server. Check your connection and try again.";
+  }
+  if (status === 429 || code === 'over_request_rate_limit') return 'Too many attempts. Wait a minute, then try again.';
+  if (status === 400 || code === 'invalid_credentials') return "That Employee ID and PIN don't match. Check both and try again.";
+  return 'Something went wrong. Try again in a moment.';
+}
+
+function failLogin(text){
+  els.pin.classList.add('err');
+  setMsg(text);
+  setTimeout(() => { els.pin.classList.remove('err'); clearPin(); }, 650);
+}
+
+async function submit(){
+  if (busy || pin.length !== CONFIG.pinLength) return;
+  const id = normaliseId(els.empId.value);
+  if (!id) {
+    failLogin('Enter your Employee ID first, like PRAXIS1234.');
+    els.empId.focus();
+    return;
+  }
+  busy = true; els.login.classList.add('busy'); setMsg('Signing in…', true);
+  try {
+    const { data, error } = await sb.auth.signInWithPassword({ email: emailFor(id), password: pin });
+    if (error) throw error;
+    const me = await loadMe(data.user.id);
+    if (!me) {
+      await sb.auth.signOut();
+      busy = false; els.login.classList.remove('busy');
+      failLogin("This login isn't linked to an active associate. Ask your supervisor.");
+      return;
+    }
+    rememberId(id);
+    els.pin.classList.add('ok'); setMsg('');
+    setTimeout(() => {
+      els.login.classList.add('leaving');
+      setTimeout(() => { busy = false; showHome(me); }, 380);
+    }, 420);
+  } catch (e) {
+    busy = false; els.login.classList.remove('busy');
+    failLogin(errorText(e));
+  }
+}
+
+els.signOut.addEventListener('click', async () => {
+  try { await sb.auth.signOut(); } catch (e) {}
+  showLogin();
+});
+
+/* =====================================================================
+   START
+   ===================================================================== */
+(async function start(){
+  buildPad(); paintPin();
+  try {
+    if (!window.supabase) throw new Error('library');
+    sb = window.supabase.createClient(CONFIG.url, CONFIG.key, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+    });
+  } catch (e) {
+    showLogin("The app couldn't load. Check your connection and refresh the page.");
+    return;
+  }
+  try {
+    const { data } = await sb.auth.getSession();
+    if (data && data.session) {
+      const me = await loadMe(data.session.user.id);
+      if (me) { showHome(me); return; }
+      await sb.auth.signOut();
+    }
+  } catch (e) { /* fall through to the login screen */ }
+  showLogin();
+})();
+</script>
+</body>
+</html>
