@@ -338,7 +338,7 @@
       </div>
     </div>
 
-    <section class="update" aria-labelledby="updTitle">
+    <section class="update" id="updateSection" aria-labelledby="updTitle">
       <h2 id="updTitle">Daily update</h2>
       <div class="chips" id="dateChips" role="group" aria-label="Shift date"></div>
       <p class="hint" id="updHint"></p>
@@ -593,7 +593,9 @@ function showHome(me){
   els.whoRole.textContent = sentenceCase(me.role);
   show('home');
   window.scrollTo(0,0);
-  Entry.init(me);
+  const posts = me.does_productivity !== false;
+  document.getElementById('updateSection').hidden = !posts;
+  if (posts) Entry.init(me);
   MyRoster.init(me);
   RosterAdmin.init(me);
   Logins.init(me);
@@ -604,7 +606,7 @@ function showHome(me){
    ===================================================================== */
 async function loadMe(userId){
   const { data, error } = await sb.from('associates')
-    .select('id,emp_id,name,team,role,active,does_audit,does_crm,default_target,must_change_pin')
+    .select('id,emp_id,name,team,role,active,does_audit,does_crm,default_target,must_change_pin,does_productivity')
     .eq('auth_user_id', userId)
     .maybeSingle();
   if (error) throw error;
@@ -879,6 +881,7 @@ const RosterFile = (() => {
       out.people.push({
         emp_id: empId, name: String(r[iName] || '').trim() || empId, team: teamKey, lob,
         does_audit: /audit/i.test(lob), does_crm: /crm/i.test(lob),
+        does_productivity: teamKey === 'Email' && !/floor/i.test(lob),
         active: status === '' || /^active$/i.test(status), days
       });
     });
@@ -949,7 +952,7 @@ const RosterAdmin = (() => {
   const g = id => document.getElementById(id);
   const f = { sec: g('adminRoster'), file: g('rosterFile'), prev: g('rosterPreview'), sum: g('rosterSummary'),
               warn: g('rosterWarn'), go: g('rosterGo'), cancel: g('rosterCancel'), msg: g('rosterMsg') };
-  let me = null, parsed = null, fileName = '', known = new Map(), busy = false;
+  let me = null, parsed = null, fileName = '', known = new Map(), locked = new Set(), busy = false;
 
   const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
   const dshort = d => fmtDay(d, { day: 'numeric', month: 'short' });
@@ -965,9 +968,10 @@ const RosterAdmin = (() => {
     try {
       parsed = await RosterFile.parse(await file.arrayBuffer());
       fileName = file.name;
-      const r = await sb.from('associates').select('id,emp_id,active');
+      const r = await sb.from('associates').select('id,emp_id,active,productivity_locked');
       if (r.error) throw r.error;
       known = new Map((r.data || []).map(a => [a.emp_id, a.id]));
+      locked = new Set((r.data || []).filter(a => a.productivity_locked).map(a => a.emp_id));
       showPreview();
       setMsg('');
     } catch (e) {
@@ -991,6 +995,7 @@ const RosterAdmin = (() => {
       `Dates: ${dshort(parsed.dates[0])} to ${dshort(parsed.dates[parsed.dates.length - 1])} (${plural(parsed.dates.length, 'day')})`,
       `People in your teams: <b>${P.length}</b> (${byTeam.map(x => `${x[0]} ${x[1]}`).join(', ')})`,
       `Already in the app: ${P.filter(p => !isNew(p)).length}`,
+      `Daily productivity: <b>${P.filter(p => p.does_productivity).length}</b> people. Attendance only: ${P.filter(p => !p.does_productivity).length} (CDM, GTR, Marsha, Email-Floor)`,
       `New people to add: <b>${fresh.length}</b>${fresh.length ? ' (' + fresh.slice(0, 6).map(p => p.name).join(', ') + (fresh.length > 6 ? ' and more' : '') + ')' : ''}`
     ];
     const left = [];
@@ -1022,15 +1027,19 @@ const RosterAdmin = (() => {
       let added = 0, skippedNew = 0;
 
       if (isAdmin) {
-        if (old.length) {
-          const r = await sb.from('associates').upsert(
-            old.map(p => ({ emp_id: p.emp_id, name: p.name, team: p.team, lob: p.lob || null, does_audit: p.does_audit, does_crm: p.does_crm, active: p.active })),
-            { onConflict: 'emp_id' });
+        const base = p => ({ emp_id: p.emp_id, name: p.name, team: p.team, lob: p.lob || null, does_audit: p.does_audit, does_crm: p.does_crm, active: p.active });
+        const free = old.filter(p => !locked.has(p.emp_id)), held = old.filter(p => locked.has(p.emp_id));
+        if (free.length) {
+          const r = await sb.from('associates').upsert(free.map(p => Object.assign(base(p), { does_productivity: p.does_productivity })), { onConflict: 'emp_id' });
+          if (r.error) throw r.error;
+        }
+        if (held.length) {
+          const r = await sb.from('associates').upsert(held.map(base), { onConflict: 'emp_id' });
           if (r.error) throw r.error;
         }
         if (fresh.length) {
           const r = await sb.from('associates').upsert(
-            fresh.map(p => ({ emp_id: p.emp_id, name: p.name, team: p.team, lob: p.lob || null, does_audit: p.does_audit, does_crm: p.does_crm, role: 'associate', active: true, default_target: 100 })),
+            fresh.map(p => ({ emp_id: p.emp_id, name: p.name, team: p.team, lob: p.lob || null, does_audit: p.does_audit, does_crm: p.does_crm, does_productivity: p.does_productivity, role: 'associate', active: true, default_target: 100 })),
             { onConflict: 'emp_id' }).select('id,emp_id');
           if (r.error) throw r.error;
           (r.data || []).forEach(a => ids.set(a.emp_id, a.id));
