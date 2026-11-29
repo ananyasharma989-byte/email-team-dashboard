@@ -459,6 +459,8 @@
   .br-search input:focus{border-color:var(--orchid);outline:none;box-shadow:0 0 0 3px rgba(108,77,246,.18)}
   .br-search input::-webkit-search-cancel-button{display:none}
   .br-search button{position:absolute;right:6px;top:50%;width:38px;height:38px;margin-top:-19px;border-radius:12px;font-size:24px;line-height:1;color:var(--muted);background:transparent}
+  .br-i .mini.wa{border-color:#1FA855;background:#E6F8EC;color:#0B6B33}
+  .br-wa{background:#25D366!important;color:#06361A!important}
   .br-i mark{background:#FFE08A;color:inherit;border-radius:3px;padding:0 1px}
   .ext-note{margin-top:10px;padding:10px 12px;border-radius:12px;background:#FFF1D1;color:#6B4600;font-size:14.5px;font-weight:500}
   .ext-note[hidden]{display:none}
@@ -670,6 +672,7 @@
         <label class="f reason" style="margin-top:10px"><span>Message</span><textarea id="brBody" maxlength="4000" rows="6" placeholder="Write the briefing for the team"></textarea><span class="br-count" id="brCount">0 / 4000</span></label>
         <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="brPost">Post briefing</button></div>
         <p class="upd-msg" id="brMsg" role="status" aria-live="polite"></p>
+        <div class="share-btns" id="brShareNewWrap" hidden><button type="button" class="btn-share br-wa" id="brShareNew">Share it on WhatsApp</button></div>
       </div>
       <div class="br-search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
@@ -3476,10 +3479,10 @@ const Briefing = (() => {
   const g = id => document.getElementById(id);
   const f = { compose: g('brComposeWrap'), title: g('brTitle'), body: g('brBody'), post: g('brPost'), msg: g('brMsg'), list: g('brList'), note: g('brNote'),
               sub: g('tileBriefSub'), tile: g('tileBrief'), badge: g('tileBriefBadge'),
-              search: g('brSearch'), clear: g('brClear'), info: g('brInfo'), count: g('brCount') };
+              shareNew: g('brShareNew'), shareNewWrap: g('brShareNewWrap'), search: g('brSearch'), clear: g('brClear'), info: g('brInfo'), count: g('brCount') };
   const LIMIT = 50;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  let me = null, staff = false, isAdmin = false, items = [], found = [], q = '', myReads = new Set(), reads = [], people = [], busy = false, seq = 0, seqS = 0, timer = 0, confirming = '', open = new Set();
+  let lastPosted = null, me = null, staff = false, isAdmin = false, items = [], found = [], q = '', myReads = new Set(), reads = [], people = [], busy = false, seq = 0, seqS = 0, timer = 0, confirming = '', open = new Set();
 
   const isRead = b => myReads.has(b.id) || b.created_by === me.id;
   const unreadCount = (list, mine, meId) => list.filter(b => !mine.has(b.id) && b.created_by !== meId).length;
@@ -3491,6 +3494,23 @@ const Briefing = (() => {
   };
   const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
   const nameOf = id => (people.find(p => p.id === id) || {}).name || '';
+  const waText = b => {
+    const day = (() => { try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(b.created_at)); } catch (e) { return ''; } })();
+    const by = b.author_name || (people.find(p => p.id === b.created_by) || {}).name || '';
+    let link = ''; try { link = ShareApp.link(); } catch (e) {}
+    return [`*Briefing | ${day}*`, `*${b.title}*`, '', b.body, '', by ? `– ${by}` : '', link ? `Read it in the app: ${link}` : ''].filter((x, i, a) => !(x === '' && (a[i - 1] === '' || i === a.length - 1))).join('\n');
+  };
+  async function shareWa(b){
+    const text = waText(b);
+    if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  }
+  async function copyWa(b, btn){
+    const text = waText(b);
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} document.body.removeChild(ta); }
+    if (btn) { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy text'; }, 1600); }
+  }
   const authorOf = b => b.author_name || nameOf(b.created_by);
   const hl = (text) => { const t = esc(text); if (!q) return t; const e = esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); try { return t.replace(new RegExp('(' + e + ')', 'gi'), '<mark>$1</mark>'); } catch (x) { return t; } };
   const safeQ = v => v.replace(/[,()*%"\\]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -3519,6 +3539,7 @@ const Briefing = (() => {
         foot += `<div class="br-stat"><b>Read by ${n} of ${audience.length}</b>` +
           (missing.length ? ` <button type="button" class="mini" data-a="who">${open.has(b.id) ? 'Hide names' : 'Who has not read'}</button>` : ' <span class="pill ok">Everyone has read it</span>') + '</div>' +
           (open.has(b.id) && missing.length ? `<p class="br-names">${missing.map(p => esc(p.name)).join(', ')}</p>` : '');
+        foot += '<div class="st"><button type="button" class="mini wa" data-a="wa">Share on WhatsApp</button><button type="button" class="mini" data-a="copy">Copy text</button></div>';
         const canDel = isAdmin || b.created_by === me.id;
         if (canDel) foot += confirming === b.id ? '<div class="st"><span>Delete this briefing?</span><button type="button" class="mini bad" data-a="del">Yes, delete</button><button type="button" class="mini" data-a="keep">Keep</button></div>' : '<div class="st"><button type="button" class="mini" data-a="ask">Delete</button></div>';
       }
@@ -3559,7 +3580,8 @@ const Briefing = (() => {
     try {
       const r = await sb.from('briefings').insert({ title, body, created_by: me.id, author_name: me.name }).select().maybeSingle();
       if (r.error) throw r.error;
-      f.title.value = ''; f.body.value = ''; paintCount(); setMsg('Briefing posted. Everyone will see it on Home.', true);
+      lastPosted = r.data || { title, body, created_by: me.id, author_name: me.name, created_at: new Date().toISOString() };
+      f.title.value = ''; f.body.value = ''; paintCount(); setMsg('Briefing posted. Everyone will see it on Home.', true); f.shareNewWrap.hidden = false;
       await refresh();
     } catch (e) { setMsg("Couldn't post the briefing. Check your connection and try again."); }
     finally { busy = false; f.post.disabled = false; }
@@ -3573,6 +3595,8 @@ const Briefing = (() => {
         if (r.error) throw r.error;
         myReads.add(id); reads.push({ briefing_id: id, associate_id: me.id }); paintBadge(); paintList();
       }
+      else if (a === 'wa') { const x = [...items, ...found].find(z => z.id === id); if (x) shareWa(x); }
+      else if (a === 'copy') { const x = [...items, ...found].find(z => z.id === id); if (x) copyWa(x, b); }
       else if (a === 'who') { if (open.has(id)) open.delete(id); else open.add(id); paintList(); }
       else if (a === 'ask') { confirming = id; paintList(); }
       else if (a === 'keep') { confirming = ''; paintList(); }
@@ -3598,12 +3622,13 @@ const Briefing = (() => {
   f.search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(search, 300); f.clear.hidden = !f.search.value; });
   f.clear.addEventListener('click', () => { f.search.value = ''; f.clear.hidden = true; q = ''; found = []; paintList(); f.search.focus(); });
   f.body.addEventListener('input', paintCount);
+  f.shareNew.addEventListener('click', () => { if (lastPosted) shareWa(lastPosted); });
   f.post.addEventListener('click', post);
   f.list.addEventListener('click', click);
 
   function init(person){
     me = person; staff = me.role === 'admin' || me.role === 'supervisor'; isAdmin = me.role === 'admin';
-    f.compose.hidden = !staff; setMsg(''); confirming = ''; open = new Set();
+    f.compose.hidden = !staff; setMsg(''); confirming = ''; open = new Set(); lastPosted = null; f.shareNewWrap.hidden = true;
     refresh();
   }
   return { init, refresh, unreadCount };
