@@ -1233,6 +1233,9 @@ const RosterAdmin = (() => {
     }
   }
 
+  /* New people get an app login only if they are on the Email team and not in Sales */
+  const wantsLogin = p => /^email$/i.test(p.team) && !/sales/i.test(p.lob || '');
+
   function showPreview(){
     const P = parsed.people;
     const isNew = p => !known.has(p.emp_id);
@@ -1246,6 +1249,8 @@ const RosterAdmin = (() => {
       `Daily productivity: <b>${P.filter(p => p.does_productivity).length}</b> people. Floor and support (no daily update): ${P.filter(p => !p.does_productivity).length}`,
       `New people to add: <b>${fresh.length}</b>${fresh.length ? ' (' + fresh.slice(0, 6).map(p => p.name).join(', ') + (fresh.length > 6 ? ' and more' : '') + ')' : ''}`
     ];
+    const salesNew = fresh.filter(p => /^email$/i.test(p.team) && !wantsLogin(p)).length;
+    if (salesNew) lines.push(`Of these, ${salesNew} from Sales will be roster only (no login)`);
     if (parsed.otherTeams) lines.push(`Left out: ${parsed.otherTeams} from the Voice team`);
     f.sum.innerHTML = lines.map(l => `<li>${l}</li>`).join('');
     const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -1253,7 +1258,7 @@ const RosterAdmin = (() => {
       ? `<summary>${plural(parsed.warnings.length, 'thing')} to check</summary><ul>${parsed.warnings.slice(0, 30).map(w => `<li>${esc(w)}</li>`).join('')}</ul>`
       : '';
     f.warn.hidden = !parsed.warnings.length;
-    const needLogin = fresh.filter(p => /^email$/i.test(p.team)).length;
+    const needLogin = fresh.filter(wantsLogin).length;
     f.pinWrap.hidden = !(me.role === 'admin' && needLogin > 0);
     f.pinLabel.textContent = `First PIN for the ${needLogin} new ${needLogin === 1 ? 'person' : 'people'} with a login (optional)`;
     f.pin.value = '';
@@ -1290,7 +1295,7 @@ const RosterAdmin = (() => {
         }
         if (fresh.length) {
           const r = await sb.from('associates').upsert(
-            fresh.map(p => ({ emp_id: p.emp_id, name: p.name, team: p.team, lob: p.lob || null, does_audit: p.does_audit, does_crm: p.does_crm, does_productivity: p.does_productivity, role: 'associate', active: true, app_access: /^email$/i.test(p.team), default_target: p.does_productivity && !p.does_audit && !p.does_crm ? 100 : null })),
+            fresh.map(p => ({ emp_id: p.emp_id, name: p.name, team: p.team, lob: p.lob || null, does_audit: p.does_audit, does_crm: p.does_crm, does_productivity: p.does_productivity, role: 'associate', active: true, app_access: wantsLogin(p), default_target: p.does_productivity && !p.does_audit && !p.does_crm ? 100 : null })),
             { onConflict: 'emp_id' }).select('id,emp_id');
           if (r.error) throw r.error;
           (r.data || []).forEach(a => ids.set(a.emp_id, a.id));
