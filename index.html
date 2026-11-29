@@ -269,6 +269,38 @@
   .pp-tag.off{background:#EEE;color:#666}
   .pp-small{flex:none;font-size:14px;font-weight:600;padding:8px 12px;border-radius:10px;border:1.5px solid #CFC9EC;color:var(--ink)}
   .pp-count{margin-top:12px;font-size:14px;color:var(--muted)}
+  /* ---------- Tabs ---------- */
+  .view[hidden]{display:none}
+  .sub-off{display:none!important}
+  .view .admin-card{margin-top:0}
+  .seg{display:flex;gap:4px;padding:4px;background:#ECE9F8;border-radius:14px;margin:0 0 16px;overflow-x:auto}
+  .seg button{flex:1 0 auto;padding:10px 14px;border-radius:10px;font-size:15px;font-weight:600;color:var(--muted);white-space:nowrap}
+  .seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(27,24,64,.12)}
+  .seg[hidden]{display:none}
+  .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;background:#fff;border-top:1px solid #E6E2F4;padding:6px 6px max(8px,env(safe-area-inset-bottom))}
+  .tabbar[hidden]{display:none}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:12px;font-size:12.5px;font-weight:600;color:var(--muted);position:relative}
+  .tab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .tab[aria-current="page"]{color:var(--orchid)}
+  .tab .badge{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--saffron);color:var(--ink);font-size:11.5px;font-weight:700;line-height:18px;text-align:center}
+  .tab .badge:empty{display:none}
+  .home main{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+  @media (min-width:900px){
+    .home{padding-left:220px}
+    .tabbar{top:0;right:auto;bottom:0;width:220px;flex-direction:column;justify-content:flex-start;gap:4px;padding:84px 12px 12px;border-top:0;border-right:1px solid #E6E2F4}
+    .tab{flex:none;flex-direction:row;gap:12px;padding:12px 14px;font-size:15.5px}
+    .home main{padding-bottom:60px;max-width:760px}
+    .topbar{max-width:760px}
+  }
+  .tr-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+  .tr-grp{margin-top:14px;border-radius:16px;background:#F7F5FD;padding:4px 14px}
+  .tr-grp summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:12px 0;font-weight:700;font-size:16px}
+  .tr-grp summary::-webkit-details-marker{display:none}
+  .tr-grp summary span{font-weight:600;font-size:14px;color:var(--muted)}
+  .tr-grp ul{list-style:none;margin:0;padding:0 0 8px}
+  .tr-grp li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid #ECE8F8;font-size:15.5px}
+  .tr-chips{display:flex;gap:8px;margin-top:14px;overflow-x:auto;padding-bottom:4px}
+  .tr-chips .chip{flex:0 0 auto;min-width:78px}
   .tv-head{display:flex;align-items:center;justify-content:space-between}
   .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
   .tile{border-radius:16px;padding:12px 12px 10px;background:#F3F1FB}
@@ -368,6 +400,7 @@
   </div>
   <p class="ios-tip" id="iosTipHome" hidden>To install: tap the Share button, then “Add to Home Screen”.</p>
   <main>
+    <div class="view" data-view="home">
     <h1 id="homeGreeting">Hello</h1>
     <p class="today" id="today"></p>
 
@@ -453,12 +486,26 @@
       </section>
     </section>
 
+    </div>
+
+    <div class="view" data-view="roster" hidden>
+    <div class="seg" id="rosterSeg" role="group" aria-label="Roster" hidden></div>
     <section id="myRoster" aria-labelledby="hRoster" hidden>
       <h2 class="sec-title" id="hRoster">My roster</h2>
       <ul class="rlist" id="myRosterList"></ul>
       <p class="note" id="myRosterNote"></p>
     </section>
 
+    <section class="card admin-card" id="teamRoster" aria-labelledby="hTR" hidden>
+      <div class="tv-head"><h2 id="hTR">Team roster</h2><button type="button" class="linkbtn" id="trRefresh">Refresh</button></div>
+      <div class="tr-chips" id="trChips" role="group" aria-label="Day"></div>
+      <div class="tr-tiles" id="trTiles"></div>
+      <div id="trList"></div>
+      <p class="note" id="trNote" role="status" aria-live="polite"></p>
+    </section>
+    </div>
+
+    <div class="view" data-view="team" hidden>
     <section class="card admin-card" id="teamView" aria-labelledby="hTeam" hidden>
       <div class="tv-head"><h2 id="hTeam">Team snapshot</h2><button type="button" class="linkbtn" id="teamRefresh">Refresh</button></div>
       <div class="chips" id="teamChips" role="group" aria-label="Day"></div>
@@ -475,6 +522,10 @@
       <p class="upd-msg" id="teamMsg" role="status" aria-live="polite"></p>
     </section>
 
+    </div>
+
+    <div class="view" data-view="admin" hidden>
+    <div class="seg" id="adminSeg" role="group" aria-label="Admin" hidden></div>
     <section class="card admin-card" id="adminRoster" aria-labelledby="hRosterUp" hidden>
       <h2 id="hRosterUp">Roster upload</h2>
       <p class="hint">Choose the Master Roster Excel file. Shifts and people are updated from it.</p>
@@ -495,8 +546,8 @@
     <section class="card admin-card" id="people" aria-labelledby="hPeople" hidden>
       <div class="tv-head"><h2 id="hPeople">People</h2><button type="button" class="linkbtn" id="ppRefresh">Refresh</button></div>
       <div class="pp-box" id="ppLeavers" hidden>
-        <h3>Not in the latest roster</h3>
-        <p>These people are active but have no shift in the current roster. Untick anyone who is still working.</p>
+        <h3>Check these people</h3>
+        <p>They are active in the app but are not on the Email roster. Untick anyone who should stay.</p>
         <div id="ppLeaverList"></div>
         <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="ppRemove">Remove</button></div>
       </div>
@@ -524,7 +575,9 @@
       <div class="share-btns" style="margin-top:10px"><button type="button" class="btn-copy" id="loginReset">Reset PIN</button></div>
       <p class="upd-msg" id="loginMsg" role="status" aria-live="polite"></p>
     </section>
+    </div>
   </main>
+  <nav class="tabbar" id="tabbar" aria-label="Main" hidden></nav>
 </section>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -676,6 +729,8 @@ function showHome(me){
   Logins.init(me);
   People.init(me);
   TeamView.init(me);
+  TeamRoster.init(me);
+  Nav.setup(me);
 }
 
 /* =====================================================================
@@ -903,7 +958,7 @@ const Xlsx = (() => {
    ROSTER FILE  (turns the Master Roster sheet into people and shift days)
    ===================================================================== */
 const RosterFile = (() => {
-  const TEAMS = ['Email', 'CDM', 'GTR', 'Marsha'];
+  const TEAMS = ['Email'];
   const SHEET = 'Master Roster';
   const iso = serial => new Date(Date.UTC(1899, 11, 30) + Math.round(serial) * 86400000).toISOString().slice(0, 10);
 
@@ -1072,7 +1127,7 @@ const RosterAdmin = (() => {
       `Dates: ${dshort(parsed.dates[0])} to ${dshort(parsed.dates[parsed.dates.length - 1])} (${plural(parsed.dates.length, 'day')})`,
       `People in your teams: <b>${P.length}</b> (${byTeam.map(x => `${x[0]} ${x[1]}`).join(', ')})`,
       `Already in the app: ${P.filter(p => !isNew(p)).length}`,
-      `Daily productivity: <b>${P.filter(p => p.does_productivity).length}</b> people. Attendance only: ${P.filter(p => !p.does_productivity).length} (CDM, GTR, Marsha, Email-Floor)`,
+      `Daily productivity: <b>${P.filter(p => p.does_productivity).length}</b> people. Floor and support (no daily update): ${P.filter(p => !p.does_productivity).length}`,
       `New people to add: <b>${fresh.length}</b>${fresh.length ? ' (' + fresh.slice(0, 6).map(p => p.name).join(', ') + (fresh.length > 6 ? ' and more' : '') + ')' : ''}`
     ];
     const left = [];
@@ -1087,7 +1142,7 @@ const RosterAdmin = (() => {
     f.warn.hidden = !parsed.warnings.length;
     f.go.disabled = !P.length;
     f.prev.hidden = false;
-    if (!P.length) setMsg('No one from Email, CDM, GTR or Marsha was found in this file.');
+    if (!P.length) setMsg('No one from the Email team was found in this file.');
   }
 
   const chunk = (arr, n) => { const o = []; for (let i = 0; i < arr.length; i += n) o.push(arr.slice(i, i + n)); return o; };
@@ -1158,7 +1213,7 @@ const RosterAdmin = (() => {
       if (added) text += ` ${plural(added, 'new person')} added.`;
       if (skippedNew) text += ` ${plural(skippedNew, 'new person')} not added. Only an admin can add people.`;
       reset(); setMsg(text, true);
-      MyRoster.refresh();
+      MyRoster.refresh(); TeamRoster.refresh(); TeamView.refresh(); People.refresh();
     } catch (e) {
       const rls = e && (e.code === '42501' || /row-level security/i.test(e.message || ''));
       setMsg(rls ? "You don't have permission to update the roster." : (errorText(e).startsWith('Something went wrong') ? "Couldn't finish the update. Upload the same file again to complete it." : errorText(e)));
@@ -1240,7 +1295,13 @@ const People = (() => {
   /* Pure: who is active but missing from the current roster window.
      Needs older roster history, so people who were never rostered (the bosses) are not listed. */
   function findLeavers(people, recentIds, everIds, selfId){
-    return people.filter(p => p.active && p.id !== selfId && !recentIds.has(p.id) && everIds.has(p.id));
+    const out = [];
+    people.forEach(p => {
+      if (!p.active || p.id === selfId) return;
+      if (p.role === 'associate' && p.team !== 'Email') out.push(Object.assign({}, p, { why: 'Not in the Email team' }));
+      else if (!recentIds.has(p.id) && everIds.has(p.id)) out.push(Object.assign({}, p, { why: 'No shift in the current roster' }));
+    });
+    return out;
   }
 
   async function load(keepMsg){
@@ -1253,7 +1314,7 @@ const People = (() => {
       const rr = await sb.from('roster_days').select('associate_id').gte('roster_date', from).lte('roster_date', to).limit(5000);
       if (rr.error) throw rr.error;
       const recent = new Set((rr.data || []).map(r => r.associate_id));
-      const maybe = all.filter(p => p.active && p.id !== me.id && !recent.has(p.id)).map(p => p.id);
+      const maybe = all.filter(p => p.active && p.id !== me.id && p.team === 'Email' && !recent.has(p.id)).map(p => p.id);
       let ever = new Set();
       if (maybe.length) {
         const eh = await sb.from('roster_days').select('associate_id').in('associate_id', maybe).limit(5000);
@@ -1270,7 +1331,7 @@ const People = (() => {
     armed = false;
     f.box.hidden = leavers.length === 0;
     f.lv.innerHTML = leavers.map(p => `<label class="pp-row"><input type="checkbox" data-id="${esc(p.id)}"${p.role === 'associate' ? ' checked' : ''}>
-      <span class="pp-main"><b>${esc(p.name)}</b><span>${esc(p.emp_id)} · ${esc(p.team)}${p.role !== 'associate' ? ' · ' + esc(sentenceCase(p.role)) : ''}</span></span></label>`).join('');
+      <span class="pp-main"><b>${esc(p.name)}</b><span>${esc(p.emp_id)} · ${esc(p.why)}${p.role !== 'associate' ? ' · ' + esc(sentenceCase(p.role)) : ''}</span></span></label>`).join('');
     updateRm();
   }
   function picked(){ return [...f.lv.querySelectorAll('input:checked')].map(i => i.dataset.id); }
@@ -1338,7 +1399,171 @@ const People = (() => {
     setMsg(''); f.q.value = ''; filter = 'active';
     if (isAdmin()) load();
   }
-  return { init, findLeavers };
+  return { init, findLeavers, refresh: () => (me && isAdmin() ? load(true) : null) };
+})();
+
+const TeamRoster = (() => {
+  const g = id => document.getElementById(id);
+  const f = { sec: g('teamRoster'), chips: g('trChips'), tiles: g('trTiles'), list: g('trList'), note: g('trNote'), refresh: g('trRefresh') };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  let me = null, date = '', seq = 0, timer = 0;
+  const visible = () => !!me && !f.sec.hidden && !f.sec.classList.contains('sub-off') && f.sec.offsetParent !== null;
+
+  function buildChips(){
+    f.chips.innerHTML = '';
+    for (let i = -1; i <= 13; i++) {
+      const d = istDate(i), b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.dataset.d = d;
+      b.innerHTML = '<b></b><small></small>';
+      b.querySelector('b').textContent = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : i === -1 ? 'Yesterday' : fmtDay(d, { weekday: 'short' });
+      b.querySelector('small').textContent = fmtDay(d, { day: 'numeric', month: 'short' });
+      f.chips.appendChild(b);
+    }
+    mark();
+  }
+  function mark(){
+    f.chips.querySelectorAll('.chip').forEach(b => {
+      const on = b.dataset.d === date;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+      if (on && b.scrollIntoView) { try { f.chips.scrollTo({ left: Math.max(0, b.offsetLeft - f.chips.offsetLeft - 110) }); } catch (e) {} }
+    });
+  }
+
+  /* Pure: people + that day's rows  ->  groups in display order */
+  function group(people, rows){
+    const code = new Map(rows.map(r => [r.associate_id, r.code]));
+    const shifts = new Map(), other = new Map(), none = [];
+    people.forEach(p => {
+      const c = code.get(p.id);
+      if (!c) { none.push(p); return; }
+      const k = Shift.kind(c);
+      const bucket = k === 'shift' ? shifts : other;
+      const key = k === 'shift' ? c : k;
+      if (!bucket.has(key)) bucket.set(key, { key, label: k === 'shift' ? Shift.label(c) : Shift.label(c), kind: k, items: [] });
+      bucket.get(key).items.push(p);
+    });
+    const byName = (a, b) => a.name.localeCompare(b.name);
+    const sh = [...shifts.values()].sort((a, b) => a.key.localeCompare(b.key));
+    const order = ['wo', 'leave', 'holiday', 'compoff', 'absent', 'other'];
+    const ot = [...other.values()].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+    [...sh, ...ot].forEach(x => x.items.sort(byName));
+    return { shifts: sh, other: ot, none: none.sort(byName), working: sh.reduce((n, x) => n + x.items.length, 0) };
+  }
+
+  function draw(gr, rows){
+    const n = k => gr.other.filter(x => x.kind === k).reduce((a, x) => a + x.items.length, 0);
+    f.tiles.innerHTML = [['Working', gr.working], ['Week off', n('wo')], ['Leave', n('leave')]]
+      .map(([t, v]) => `<div class="tile"><b>${v}</b><span>${t}</span></div>`).join('');
+    const li = (p, c) => `<li><span>${esc(p.name)}</span>${Shift.isExtended(c) ? '<span class="rext">12 hrs</span>' : ''}</li>`;
+    const sec = (x, open) => `<details class="tr-grp"${open ? ' open' : ''}><summary>${esc(x.label)}<span>${x.items.length}</span></summary><ul>${x.items.map(p => li(p, x.key)).join('')}</ul></details>`;
+    f.list.innerHTML = gr.shifts.map(x => sec(x, true)).join('') + gr.other.map(x => sec(x, false)).join('')
+      + (gr.none.length ? `<details class="tr-grp"><summary>No roster entry<span>${gr.none.length}</span></summary><ul>${gr.none.map(p => `<li><span>${esc(p.name)}</span></li>`).join('')}</ul></details>` : '');
+    const latest = rows.reduce((m, x) => (x.updated_at && x.updated_at > m ? x.updated_at : m), '');
+    f.note.textContent = latest ? updatedText(latest) : '';
+  }
+  function updatedText(iso){
+    try {
+      const d = new Date(iso);
+      const day = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }).format(d);
+      const tm = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).format(d);
+      return `Roster updated ${day}, ${tm.toLowerCase()}`;
+    } catch (e) { return ''; }
+  }
+
+  async function load(){
+    if (!me || !date) return;
+    const my = ++seq;
+    try {
+      const [a, r] = await Promise.all([
+        sb.from('associates').select('id,name,team,active').eq('active', true).order('name', { ascending: true }),
+        sb.from('roster_days').select('associate_id,code,updated_at').eq('roster_date', date).limit(2000)
+      ]);
+      if (my !== seq) return;
+      if (a.error) throw a.error; if (r.error) throw r.error;
+      const people = (a.data || []).filter(p => p.team === 'Email');
+      const rows = r.data || [];
+      if (!rows.length) {
+        f.tiles.innerHTML = ''; f.list.innerHTML = '<p class="hint" style="margin-top:14px">No roster has been uploaded for this day yet.</p>'; f.note.textContent = '';
+        return;
+      }
+      draw(group(people, rows), rows);
+    } catch (e) { if (my === seq) { f.list.innerHTML = ''; f.note.textContent = "Couldn't load the team roster. Check your connection and try again."; } }
+  }
+  function refresh(){ return load(); }
+
+  f.chips.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b && b.dataset.d !== date) { date = b.dataset.d; mark(); load(); } });
+  f.refresh.addEventListener('click', load);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && visible()) load(); });
+  function init(person){
+    me = person;
+    const staff = me.role === 'admin' || me.role === 'supervisor';
+    f.sec.hidden = !staff;
+    clearInterval(timer);
+    if (!staff) return;
+    date = istDate(0); buildChips(); load();
+    timer = setInterval(() => { if (!document.hidden && visible()) load(); }, 60000);
+  }
+  return { init, refresh, group };
+})();
+
+/* =====================================================================
+   NAVIGATION  (bottom tabs on phones, side menu on wide screens)
+   ===================================================================== */
+const Nav = (() => {
+  const g = id => document.getElementById(id);
+  const bar = g('tabbar');
+  const ICON = {
+    home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>',
+    roster: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+    team: '<circle cx="9" cy="9" r="3"/><path d="M3.5 19c.6-3 3-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><circle cx="17" cy="10" r="2.4"/><path d="M16 14.7c2.4-.2 4.2 1 4.8 3.8"/>',
+    admin: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>'
+  };
+  const LABEL = { home: 'Home', roster: 'Roster', team: 'Team', admin: 'Admin' };
+  const SEGS = {
+    roster: { el: 'rosterSeg', opts: [['myRoster', 'My roster'], ['teamRoster', 'Team roster']] },
+    admin:  { el: 'adminSeg',  opts: [['people', 'People'], ['adminRoster', 'Roster upload'], ['adminLogins', 'Sign-ins']] }
+  };
+  let tabs = [], current = 'home', me = null;
+  const picked = {};
+
+  function seg(view){
+    const c = SEGS[view]; if (!c) return;
+    const el = g(c.el);
+    const opts = c.opts.filter(([id]) => !g(id).hidden);
+    if (!picked[view] || !opts.some(o => o[0] === picked[view])) picked[view] = opts[0] && opts[0][0];
+    c.opts.forEach(([id]) => g(id).classList.toggle('sub-off', id !== picked[view]));
+    el.hidden = opts.length < 2;
+    el.innerHTML = opts.map(([id, t]) => `<button type="button" data-id="${id}" aria-pressed="${id === picked[view]}">${t}</button>`).join('');
+  }
+  function opened(view){
+    if (view === 'roster') { MyRoster.refresh(); TeamRoster.refresh(); }
+    if (view === 'team') TeamView.refresh();
+    if (view === 'admin') People.refresh();
+  }
+  function go(name, quiet){
+    if (!tabs.includes(name)) name = 'home';
+    current = name;
+    document.querySelectorAll('.view').forEach(v => { v.hidden = v.dataset.view !== name; });
+    bar.querySelectorAll('.tab').forEach(b => { if (b.dataset.v === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    seg(name);
+    if (!quiet) { window.scrollTo(0, 0); opened(name); }
+  }
+  function setup(person){
+    me = person;
+    const staff = me.role === 'admin' || me.role === 'supervisor';
+    tabs = ['home', 'roster'].concat(staff ? ['team', 'admin'] : []);
+    bar.innerHTML = tabs.map(t => `<button type="button" class="tab" data-v="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[t]}</svg>${LABEL[t]}<span class="badge" data-badge="${t}"></span></button>`).join('');
+    bar.hidden = false;
+    picked.roster = picked.admin = null;
+    go('home', true);
+  }
+  bar.addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) go(b.dataset.v); });
+  ['roster', 'admin'].forEach(v => g(SEGS[v].el).addEventListener('click', e => {
+    const b = e.target.closest('[data-id]'); if (!b) return;
+    picked[v] = b.dataset.id; seg(v);
+    if (v === 'roster' && b.dataset.id === 'teamRoster') TeamRoster.refresh();
+  }));
+  return { setup, go, current: () => current };
 })();
 
 const Logins = (() => {
@@ -1910,7 +2135,7 @@ const TeamView = (() => {
     if (!staff) return;
     buildChips(); date = istDate(0); markChip(); load();
   }
-  return { init, compute, textOf };
+  return { init, compute, textOf, refresh: () => (date ? load() : null) };
 })();
 
 /* =====================================================================
