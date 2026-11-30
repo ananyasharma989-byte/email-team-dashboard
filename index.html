@@ -459,6 +459,35 @@
   .ho-grid .f input[type=date],.ho-grid .f input[type=time]{font-size:15px;padding:0 8px}
   .ho-grid .f input.red{border-color:#E5484D;background:#FFEDEC;color:#B4372A}
   .ho-grid .f input.amber{border-color:#E8A317;background:#FFF4D9;color:#7A4B00}
+  .au-tiles{grid-template-columns:repeat(2,1fr)}
+  .au-tiles .tile b{font-size:34px}
+  .tile.grn{background:#DDF6EC}.tile.grn b{color:#0D7A59}
+  .tile.amb{background:#FFF1D1}.tile.amb b{color:#8A5A00}
+  .tile.red{background:#FFE9E5}.tile.red b{color:#B4372A}
+  .au-i{padding:14px 4px;border-bottom:1px solid var(--line)}
+  .au-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .au-top .d{font-weight:600;font-size:15.5px}
+  .au-top .by{margin-top:2px;font-size:13.5px;color:var(--muted)}
+  .au-badge{flex:0 0 auto;border-radius:99px;padding:4px 12px;font-weight:700;font-size:15px}
+  .au-badge.grn{background:#E3F6EE;color:#0F7A58}
+  .au-badge.amb{background:#FFF1D1;color:#6B4600}
+  .au-badge.red{background:#FFE5E2;color:#B4372A}
+  .au-fatal{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:8px;background:#B4372A;color:#fff;font-size:13px;font-weight:700}
+  .au-fbp{display:inline-block;margin-top:8px;margin-left:6px;padding:3px 10px;border-radius:8px;background:#FFF1D1;color:#6B4600;font-size:13px;font-weight:600}
+  .au-imp{margin:8px 0 0;padding-left:18px;font-size:14.5px;line-height:1.45}
+  .au-imp li{margin-top:3px}
+  .au-none{margin-top:8px;font-size:14px;color:var(--muted)}
+  .au-h{margin:20px 0 0;font-size:16.5px}
+  .au-fb{margin-top:10px;padding:12px 14px;border-radius:14px;background:#FFF8E6}
+  .au-fb .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .au-fb .top b{font-size:15.5px}
+  .au-fb ul{margin:8px 0 0;padding-left:18px;font-size:14px;line-height:1.5;color:var(--ink)}
+  details.au-p{border-bottom:1px solid var(--line)}
+  details.au-p > summary{display:flex;align-items:center;gap:10px;padding:13px 4px;cursor:pointer;list-style:none}
+  details.au-p > summary::-webkit-details-marker{display:none}
+  details.au-p .n{flex:1;min-width:0;font-weight:600;font-size:15.5px}
+  details.au-p .c{font-size:13.5px;color:var(--muted)}
+  details.au-p .body{padding:0 0 8px}
   .bal-switch{display:flex;align-items:center;gap:14px;margin-top:12px;padding:12px 14px;border-radius:14px;background:#F3F1FB;cursor:pointer}
   .bal-switch[hidden]{display:none}
   .bal-switch input{position:absolute;opacity:0;width:1px;height:1px}
@@ -608,6 +637,10 @@
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4zM8 7V5h8v2M4 12h16M12 12v3"/></svg></span>
         <b>Leave balance</b><small id="tileBalSub">PL, SL, CL and comp off</small>
       </button>
+      <button type="button" class="htile t-orchid" id="tileAudit" data-t="audit">
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.500-7-10V6z"/><path d="M8.800 12.200l2.200 2.200 4.200-4.400"/></svg></span>
+        <b>My audit score</b><small id="tileAuditSub">Scores and areas to improve</small>
+      </button>
       <button type="button" class="htile t-coral" id="shareApp">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8"/></svg></span>
         <b>Share app</b><small>Send the link on WhatsApp</small>
@@ -732,6 +765,18 @@
       <p class="note" id="balNote"></p>
     </section>
     </div>
+
+    <div id="homeAudit" class="sub-off">
+    <button type="button" class="backbtn" id="auBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
+    <section class="card admin-card" aria-labelledby="hMyAudit" style="margin-top:12px">
+      <h2 id="hMyAudit">My audit score</h2>
+      <div class="chips" id="auMonths" role="group" aria-label="Month"></div>
+      <div class="tiles au-tiles" id="auTiles"></div>
+      <p class="note" id="auNote"></p>
+      <div id="auList"></div>
+    </section>
+    </div>
+
 
 
     </div>
@@ -915,6 +960,30 @@
       <p class="pp-count" id="balCount"></p>
       <div id="balList"></div>
       <p class="upd-msg" id="balMsg" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="card admin-card" id="adminAudit" aria-labelledby="hAa" hidden>
+      <div class="tv-head"><h2 id="hAa">Audits</h2><button type="button" class="linkbtn" id="aaRefresh">Refresh</button></div>
+      <div class="chips" id="aaMonths" role="group" aria-label="Month"></div>
+      <p class="hint" id="aaStat"></p>
+      <div id="aaUpload" hidden>
+        <p class="hint" style="margin-top:6px">Upload the audit sheet once a week. Audits already in the app are updated, not added twice.</p>
+        <label class="filebtn">Choose audit file
+          <input type="file" id="aaFile" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        </label>
+        <div id="aaPrev" hidden>
+          <ul class="sum" id="aaSum"></ul>
+          <details class="warn" id="aaWarn" hidden></details>
+          <div class="share-btns" style="margin-top:14px"><button type="button" class="btn-share" id="aaSave">Save audits</button><button type="button" class="btn-copy" id="aaCancel">Cancel</button></div>
+        </div>
+      </div>
+      <h3 class="au-h" id="aaFbHead">Feedback pending</h3>
+      <div id="aaFeedback"></div>
+      <h3 class="au-h">Associates</h3>
+      <div class="pp-tools"><input id="aaSearch" type="search" maxlength="40" placeholder="Search name" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search associates"></div>
+      <p class="pp-count" id="aaCount"></p>
+      <div id="aaTeam"></div>
+      <p class="upd-msg" id="aaMsg" role="status" aria-live="polite"></p>
     </section>
 
     <section class="card admin-card" id="adminLogins" aria-labelledby="hLogins" hidden>
@@ -1118,6 +1187,7 @@ function showHome(me){
   Briefing.init(me);
   Handover.init(me);
   LeaveBalance.init(me);
+  Audit.init(me);
   TeamRoster.init(me);
   AllRoster.init(me);
   Nav.setup(me);
@@ -2266,7 +2336,7 @@ const Nav = (() => {
   const SEGS = {
     roster: { el: 'rosterSeg', opts: [['myRoster', 'My roster'], ['teamRoster', 'Team roster'], ['allRoster', 'All roster'], ['myReq', 'Requests']] },
     att:    { el: 'attSeg',    opts: [['attView', 'Attendance'], ['hoView', 'Handover']] },
-    admin:  { el: 'adminSeg',  opts: [['people', 'People'], ['adminRoster', 'Roster upload'], ['adminBal', 'Balances'], ['adminLogins', 'Sign-ins'], ['adminReq', 'Requests']] }
+    admin:  { el: 'adminSeg',  opts: [['people', 'People'], ['adminRoster', 'Roster upload'], ['adminBal', 'Balances'], ['adminAudit', 'Audits'], ['adminLogins', 'Sign-ins'], ['adminReq', 'Requests']] }
   };
   let tabs = [], current = 'home', me = null;
   const picked = {};
@@ -2284,7 +2354,7 @@ const Nav = (() => {
     if (view === 'roster') { MyRoster.refresh(); TeamRoster.refresh(); AllRoster.refresh(); Requests.refresh(); }
     if (view === 'team') TeamView.refresh();
     if (view === 'att') { Attendance.refresh(); Handover.refresh(); }
-    if (view === 'admin') { People.refresh(); Requests.refresh(); LeaveBalance.refresh(); }
+    if (view === 'admin') { People.refresh(); Requests.refresh(); LeaveBalance.refresh(); Audit.refresh(); }
   }
   function go(name, quiet){
     if (!tabs.includes(name)) name = 'home';
@@ -2311,6 +2381,7 @@ const Nav = (() => {
     if (v === 'roster' && b.dataset.id === 'teamRoster') TeamRoster.refresh();
     if (v === 'roster' && b.dataset.id === 'allRoster') AllRoster.refresh();
     if (v === 'admin' && b.dataset.id === 'adminBal') LeaveBalance.refresh();
+    if (v === 'admin' && b.dataset.id === 'adminAudit') Audit.refresh();
     if (v === 'att' && b.dataset.id === 'hoView') Handover.refresh();
   }));
   function pick(view, id){ if (!SEGS[view] || g(id).hidden) return; picked[view] = id; seg(view); if (id === 'myReq') Requests.refresh(); }
@@ -4043,6 +4114,226 @@ const Handover = (() => {
 })();
 
 /* =====================================================================
+   AUDIT  (weekly audit sheet: own scores for everyone, team view and feedback chase for staff)
+   ===================================================================== */
+const Audit = (() => {
+  const g = id => document.getElementById(id);
+  const f = { tileSub: g('tileAuditSub'), months: g('auMonths'), tiles: g('auTiles'), note: g('auNote'), list: g('auList'),
+              sec: g('adminAudit'), aMonths: g('aaMonths'), stat: g('aaStat'), up: g('aaUpload'), file: g('aaFile'), prev: g('aaPrev'), sum: g('aaSum'), warn: g('aaWarn'),
+              save: g('aaSave'), cancel: g('aaCancel'), fbHead: g('aaFbHead'), fb: g('aaFeedback'), team: g('aaTeam'), search: g('aaSearch'), count: g('aaCount'), msg: g('aaMsg'), refresh: g('aaRefresh') };
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const GREEN = 95, AMBER = 80;                       // 95 and above green, 80 to 95 amber, below 80 red
+  const RAGMAP = { 'excellent': 'grn', 'needs improvement': 'amb', 'action required': 'red' };
+  let me = null, isAdmin = false, staff = false, myNo = '', monthMine = '', monthStaff = '', rows = [], pending = [], q = '', parsed = null, busy = false, seqM = 0, seqS = 0;
+
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
+  const pct = n => (Math.round(Number(n) * 10) / 10) + '%';
+  const digits = v => String(v == null ? '' : v).replace(/\D/g, '');
+  const dayText = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? `${+m[3]} ${MON[+m[2] - 1]}` : ''; };
+  const monthLabel = ym => `${MON[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
+  function monthsBack(){ let [y, m] = istDate(0).slice(0, 7).split('-').map(Number); const out = []; for (let i = 0; i < 3; i++) { out.push(`${y}-${String(m).padStart(2, '0')}`); m--; if (!m) { m = 12; y--; } } return out; }
+  function range(ym){ const y = +ym.slice(0, 4), m = +ym.slice(5, 7); return [`${ym}-01`, `${ym}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`]; }
+  const avgBand = n => (n >= GREEN ? 'grn' : n >= AMBER ? 'amb' : 'red');
+  /* the sheet's own RAG column wins, otherwise the score decides; a fatal error is always red */
+  const band = a => (a.fatal ? 'red' : RAGMAP[String(a.rag || '').trim().toLowerCase()] || avgBand(Number(a.score)));
+  function bullets(t){
+    return String(t || '').split(/\r?\n/).map(x => x.replace(/^[\s•·*\-\t]+/, '').trim()).filter(x => x && !/^(na|n\/a|nil|none)\.?$/i.test(x));
+  }
+  function chips(box, current, onPick){
+    box.innerHTML = monthsBack().map((ym, i) => `<button type="button" class="chip${ym === current ? ' on' : ''}" data-m="${ym}"><b>${monthLabel(ym)}</b><small>${i === 0 ? 'This month' : i === 1 ? 'Last month' : 'Earlier'}</small></button>`).join('');
+    box.onclick = e => { const b = e.target.closest('.chip'); if (b && b.dataset.m !== current) onPick(b.dataset.m); };
+  }
+
+  function card(a, withFeedback){
+    const imp = bullets(a.improvements), b = band(a);
+    return `<div class="au-i"><div class="au-top"><div><div class="d">${esc(dayText(a.audit_date))}${withFeedback ? ` | ${esc(a.associate_name)}` : ''}</div><div class="by">Audited by ${esc(a.auditor_name)}</div></div><span class="au-badge ${b}">${pct(a.score)}</span></div>` +
+      (a.fatal ? `<span class="au-fatal">Fatal error${a.fatal_type && !/^na$/i.test(a.fatal_type) ? ': ' + esc(a.fatal_type) : ''}</span>` : '') +
+      (withFeedback && a.feedback_status === 'Pending' ? '<span class="au-fbp">Feedback pending</span>' : '') +
+      (imp.length ? `<ul class="au-imp">${imp.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="au-none">No areas of improvement noted.</p>') + '</div>';
+  }
+  const avgOf = l => (l.length ? l.reduce((n, a) => n + Number(a.score), 0) / l.length : 0);
+
+  /* ----- everyone: own audits ----- */
+  async function loadMine(){
+    if (!me) return;
+    const mine = ++seqM, ym = monthMine || (monthMine = monthsBack()[0]), [from, to] = range(ym);
+    chips(f.months, ym, m => { monthMine = m; loadMine(); });
+    f.tiles.innerHTML = ''; f.list.innerHTML = ''; f.note.textContent = 'Loading…';
+    try {
+      const [a, t] = await Promise.all([
+        sb.from('audits').select('audit_key,audit_date,auditor_name,associate_name,score,rag,fatal,fatal_type,improvements').eq('emp_no', myNo).gte('audit_date', from).lte('audit_date', to).order('audit_date', { ascending: false }).limit(200),
+        sb.rpc('audit_team_stats', { p_from: from, p_to: to })
+      ]);
+      if (a.error) throw a.error;
+      if (mine !== seqM) return;
+      const l = a.data || [], ts = (t && !t.error && t.data && t.data[0]) || null;
+      const avg = avgOf(l), fatals = l.filter(x => x.fatal).length;
+      f.tiles.innerHTML = `<div class="tile ${l.length ? avgBand(avg) : ''}"><b>${l.length ? pct(avg) : '-'}</b><span>My average</span></div>` +
+        `<div class="tile"><b>${l.length}</b><span>My audits</span></div>` +
+        `<div class="tile ${ts && ts.audits ? avgBand(Number(ts.avg_score)) : ''}"><b>${ts && ts.audits ? pct(ts.avg_score) : '-'}</b><span>Team average</span></div>` +
+        `<div class="tile"><b>${ts ? ts.audits : '-'}</b><span>Team audits</span></div>`;
+      f.note.textContent = l.length ? (fatals ? `You had ${fatals} fatal error${fatals === 1 ? '' : 's'} this month.` : '') : 'No audits for you in this month yet. The audit sheet is updated every week.';
+      f.note.style.color = fatals ? '#B4372A' : '';
+      f.list.innerHTML = l.map(x => card(x, false)).join('');
+      if (ym === monthsBack()[0]) f.tileSub.textContent = l.length ? `${pct(avg)} this month | ${l.length} audit${l.length === 1 ? '' : 's'}` : 'Scores and areas to improve';
+    } catch (e) {
+      if (mine !== seqM) return;
+      f.note.textContent = /audits|relation|schema cache|does not exist|function/i.test(String((e && e.message) || '')) ? 'Audit scores are not set up yet.' : errorText(e);
+    }
+  }
+
+  /* ----- staff: team, feedback, upload ----- */
+  const slabel = id => id;
+  function paintTeam(){
+    const t = q.toLowerCase(), by = new Map();
+    rows.forEach(a => { if (!by.has(a.emp_no)) by.set(a.emp_no, { no: a.emp_no, name: a.associate_name, list: [] }); by.get(a.emp_no).list.push(a); });
+    let people = [...by.values()].map(p => Object.assign(p, { avg: avgOf(p.list) })).sort((x, y) => x.avg - y.avg || x.name.localeCompare(y.name));
+    if (t) people = people.filter(p => p.name.toLowerCase().includes(t));
+    f.count.textContent = by.size ? `${people.length} of ${by.size} people audited this month` : '';
+    f.team.innerHTML = people.length ? people.map(p => `<details class="au-p"><summary><span class="n">${esc(p.name)}</span><span class="c">${p.list.length} audit${p.list.length === 1 ? '' : 's'}</span><span class="au-badge ${avgBand(p.avg)}">${pct(p.avg)}</span></summary><div class="body">${p.list.map(a => card(a, false).replace(/<div class="d">[^|]*?<\/div>/, m => m)).join('')}</div></details>`).join('')
+      : (by.size ? '<p class="note">Nobody matches this search.</p>' : '<p class="note">No audits in this month yet.</p>');
+  }
+  function remindText(auditor, list){
+    return [`*Audit feedback pending | ${fmtDay(istDate(0), { day: 'numeric', month: 'short', year: 'numeric' })}*`, '', `${auditor}, feedback is still pending for ${list.length} audit${list.length === 1 ? '' : 's'}:`]
+      .concat(list.map(a => `- ${a.associate_name} | ${dayText(a.audit_date)} | ${pct(a.score)}`), ['', 'Please give the feedback and update the audit sheet.']).join('\n');
+  }
+  function groupPending(){
+    const m = new Map(); pending.forEach(a => { if (!m.has(a.auditor_name)) m.set(a.auditor_name, []); m.get(a.auditor_name).push(a); });
+    return [...m.entries()].sort((x, y) => y[1].length - x[1].length);
+  }
+  function paintFeedback(){
+    const gr = groupPending();
+    f.fbHead.textContent = pending.length ? `Feedback pending (${pending.length})` : 'Feedback pending';
+    f.fb.innerHTML = gr.length
+      ? gr.map(([au, l], i) => `<div class="au-fb"><div class="top"><b>${esc(au)} (${l.length})</b><button type="button" class="mini" data-fb="${i}">Remind on WhatsApp</button></div><ul>${l.map(a => `<li>${esc(a.associate_name)}, ${esc(dayText(a.audit_date))}, ${pct(a.score)}</li>`).join('')}</ul></div>`).join('') +
+        (gr.length > 1 ? '<div class="share-btns" style="margin-top:12px"><button type="button" class="btn-copy" data-fb="all">Remind everyone</button></div>' : '')
+      : '<p class="note">No feedback is pending.</p>';
+  }
+  async function shareText(t){
+    if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  }
+  async function loadStaff(){
+    if (!me || !staff) return;
+    const mine = ++seqS, ym = monthStaff || (monthStaff = monthsBack()[0]), [from, to] = range(ym);
+    chips(f.aMonths, ym, m => { monthStaff = m; loadStaff(); });
+    try {
+      const [a, p] = await Promise.all([
+        sb.from('audits').select('audit_key,audit_date,emp_no,associate_name,auditor_name,score,rag,fatal,fatal_type,improvements,feedback_status').gte('audit_date', from).lte('audit_date', to).order('audit_date', { ascending: false }).limit(1000),
+        sb.from('audits').select('audit_key,audit_date,associate_name,auditor_name,score').eq('feedback_status', 'Pending').order('audit_date', { ascending: true }).limit(1000)
+      ]);
+      if (a.error) throw a.error; if (p.error) throw p.error;
+      if (mine !== seqS) return;
+      rows = a.data || []; pending = p.data || [];
+      const fatals = rows.filter(x => x.fatal).length;
+      f.stat.textContent = rows.length ? `${monthLabel(ym)}: ${rows.length} audits, team average ${pct(avgOf(rows))}, ${fatals} fatal error${fatals === 1 ? '' : 's'}.` + (rows.length >= 1000 ? ' Showing the first 1000.' : '') : `${monthLabel(ym)}: no audits yet.`;
+      paintFeedback(); paintTeam();
+    } catch (e) {
+      if (mine !== seqS) return;
+      rows = []; pending = []; f.fb.innerHTML = ''; f.team.innerHTML = ''; f.count.textContent = '';
+      f.stat.textContent = /audits|relation|schema cache|does not exist|function/i.test(String((e && e.message) || '')) ? 'Audits are not set up yet. Run the Step 22 SQL in Supabase first.' : errorText(e);
+    }
+  }
+
+  /* ----- upload ----- */
+  const NA = /^(na|n\/a|nil|none|-)\.?$/i;
+  const txt = (v, n) => { const t = String(v == null ? '' : v).replace(/\s+$/g, '').trim(); return !t || NA.test(t) ? null : t.slice(0, n || 2000); };
+  const isoOf = serial => new Date(Date.UTC(1899, 11, 30) + Math.round(serial) * 86400000).toISOString().slice(0, 10);
+  const toIso = v => (typeof v === 'number' && v > 20000 && v < 80000 ? isoOf(v) : (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v.trim()) ? v.trim().slice(0, 10) : (v instanceof Date && !isNaN(v) ? v.toISOString().slice(0, 10) : null)));
+  async function parseFile(buf){
+    const book = await Xlsx.open(buf);
+    const grid = book.names.length ? await book.sheet(book.names[0]) : null;
+    if (!grid) throw new Error('not-excel');
+    const hi = grid.findIndex(r => r && r.some(c => /^evaluation date/i.test(String(c == null ? '' : c).trim())));
+    if (hi < 0) throw new Error('no-header');
+    const head = grid[hi].map(h => String(h == null ? '' : h).trim().toLowerCase());
+    const col = (...ks) => head.findIndex(h => ks.some(k => h === k || h.startsWith(k)));
+    const c = { date: col('evaluation date'), auditor: col('auditor name'), name: col('associate name'), id: col('associate employee id'), type: col('nature of email'), hotel: col('hotel'),
+      score: col('score (out of 100)', 'score'), pos: col('positives'), imp: col('areas of improvement'), train: col('training needs'), fatal: col('fatal error'), fatalType: col('fatal error type'),
+      rag: col('rag'), fbs: col('feedback status'), fbd: col('feedback date'), fbr: col('feedback remarks'), atype: col('audit type'), key: col('key'), iid: col('interaction id'), aid: col('audit id') };
+    if ([c.date, c.auditor, c.name, c.id, c.score].some(i => i < 0)) throw new Error('no-cols');
+    const out = { rows: [], warnings: [] }, seen = new Set();
+    grid.slice(hi + 1).forEach((r, i) => {
+      if (!r || !r[c.id]) return;
+      const no = digits(r[c.id]), d = toIso(r[c.date]), au = txt(r[c.auditor], 80), nm = txt(r[c.name], 80);
+      let sc = typeof r[c.score] === 'number' ? r[c.score] : parseFloat(String(r[c.score] == null ? '' : r[c.score]).replace(',', '.'));
+      const where = `Row ${hi + i + 2}`;
+      if (!no || !d || !au || !nm || !Number.isFinite(sc)) { out.warnings.push(`${where}: missing ID, date, name, auditor or score. Skipped.`); return; }
+      if (sc <= 1) sc *= 100;
+      sc = Math.round(sc * 100) / 100; if (sc < 0 || sc > 100) { out.warnings.push(`${where}: score ${sc} is not between 0 and 100. Skipped.`); return; }
+      const key = String(r[c.key] || '').trim().toLowerCase() || `${au}|${r[c.iid] || ''}|${nm}|${d}`.toLowerCase();
+      if (seen.has(key)) { out.warnings.push(`${where}: ${nm} on ${d} appears twice. The first one was used.`); return; }
+      seen.add(key);
+      const rag = txt(r[c.rag], 40), fbsRaw = String(c.fbs >= 0 ? r[c.fbs] || '' : '');
+      out.rows.push({ audit_key: key.slice(0, 300), audit_date: d, emp_no: no, associate_name: nm, auditor_name: au, email_type: c.type >= 0 ? txt(r[c.type], 80) : null, hotel: c.hotel >= 0 ? txt(r[c.hotel], 120) : null,
+        score: sc, rag: rag && RAGMAP[rag.toLowerCase()] ? rag : null, fatal: c.fatal >= 0 && /^y/i.test(String(r[c.fatal] || '').trim()), fatal_type: c.fatalType >= 0 ? txt(r[c.fatalType], 120) : null,
+        positives: c.pos >= 0 ? txt(r[c.pos]) : null, improvements: c.imp >= 0 ? txt(r[c.imp]) : null, training_need: c.train >= 0 ? txt(r[c.train]) : null,
+        feedback_status: /pend/i.test(fbsRaw) ? 'Pending' : /clos/i.test(fbsRaw) ? 'Closed' : null, feedback_date: c.fbd >= 0 ? toIso(r[c.fbd]) : null, feedback_remarks: c.fbr >= 0 ? txt(r[c.fbr], 500) : null,
+        audit_type: c.atype >= 0 ? txt(r[c.atype], 40) : null, interaction_id: c.iid >= 0 ? txt(r[c.iid], 60) : null, audit_id: c.aid >= 0 ? txt(r[c.aid], 40) : null });
+    });
+    if (!out.rows.length) throw new Error('empty');
+    return out;
+  }
+  function showPreview(name){
+    const r = parsed.rows, dates = r.map(x => x.audit_date).sort(), au = [...new Set(r.map(x => x.auditor_name))];
+    f.sum.innerHTML = [`File: <b>${esc(name)}</b>`, `Audits: <b>${r.length}</b> for <b>${new Set(r.map(x => x.emp_no)).size}</b> people`, `Dates: ${esc(dayText(dates[0]))} to ${esc(dayText(dates[dates.length - 1]))}`,
+      `Auditors: ${esc(au.join(', '))}`, `Fatal errors: <b>${r.filter(x => x.fatal).length}</b>. Feedback pending: <b>${r.filter(x => x.feedback_status === 'Pending').length}</b>`].map(l => `<li>${l}</li>`).join('');
+    f.warn.hidden = !parsed.warnings.length;
+    if (parsed.warnings.length) f.warn.innerHTML = `<summary>${parsed.warnings.length} thing${parsed.warnings.length === 1 ? '' : 's'} to check</summary><ul>${parsed.warnings.slice(0, 30).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+    f.prev.hidden = false;
+  }
+  async function onFile(){
+    const file = f.file.files && f.file.files[0];
+    f.prev.hidden = true; parsed = null; setMsg('');
+    if (!file) return;
+    setMsg('Reading the file…');
+    try { parsed = await parseFile(await file.arrayBuffer()); showPreview(file.name); setMsg(''); }
+    catch (e) {
+      const m = e && e.message;
+      setMsg(m === 'not-excel' ? 'This is not an Excel file. Choose the .xlsx file.' : m === 'no-header' ? 'Could not find the header row. The sheet should have an "Evaluation Date" column.'
+        : m === 'no-cols' ? 'The sheet needs Evaluation Date, Auditor Name, Associate Name, Associate Employee Id. and Score columns.' : m === 'empty' ? 'No audits were found in this file.' : errorText(e));
+      f.file.value = '';
+    }
+  }
+  const chunks = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
+  async function save(){
+    if (busy || !parsed || !isAdmin) return;
+    busy = true; f.save.disabled = true; f.cancel.disabled = true; setMsg('Saving…', true);
+    try {
+      const data = parsed.rows.map(r => Object.assign({}, r, { uploaded_by: me.id }));
+      for (const c of chunks(data, 100)) { const r = await sb.from('audits').upsert(c, { onConflict: 'audit_key' }); if (r.error) throw r.error; }
+      const n = data.length; parsed = null; f.file.value = ''; f.prev.hidden = true;
+      setMsg(`${n} audit${n === 1 ? '' : 's'} saved.`, true);
+      await loadStaff(); loadMine();
+    } catch (e) {
+      setMsg(/audits|relation|schema cache|does not exist/i.test(String((e && e.message) || '')) ? 'Audits are not set up yet. Run the Step 22 SQL in Supabase first.' : (e && e.code === '42501') ? "You don't have permission to upload audits." : errorText(e));
+    } finally { busy = false; f.save.disabled = false; f.cancel.disabled = false; }
+  }
+
+  f.file.addEventListener('change', onFile);
+  f.save.addEventListener('click', save);
+  f.cancel.addEventListener('click', () => { parsed = null; f.file.value = ''; f.prev.hidden = true; setMsg(''); });
+  f.search.addEventListener('input', () => { q = f.search.value.trim().slice(0, 40); paintTeam(); });
+  f.refresh.addEventListener('click', loadStaff);
+  f.fb.addEventListener('click', e => {
+    const b = e.target.closest('[data-fb]'); if (!b) return;
+    const gr = groupPending();
+    if (b.dataset.fb === 'all') shareText(gr.map(([au, l]) => remindText(au, l)).join('\n\n'));
+    else { const x = gr[+b.dataset.fb]; if (x) shareText(remindText(x[0], x[1])); }
+  });
+
+  function init(person){
+    me = person; isAdmin = me.role === 'admin'; staff = isAdmin || me.role === 'supervisor'; myNo = digits(me.emp_id);
+    monthMine = monthStaff = monthsBack()[0]; rows = []; pending = []; q = ''; f.search.value = ''; parsed = null; setMsg('');
+    f.sec.hidden = !staff; f.up.hidden = !isAdmin;
+    loadMine();
+    if (staff) loadStaff();
+  }
+  return { init, refresh: () => (me && staff ? loadStaff() : null), loadMine, parseFile, band, avgBand, bullets };
+})();
+
+/* =====================================================================
    LEAVE BALANCE  (PL / SL / CL file and comp off file, uploaded separately)
    ===================================================================== */
 const LeaveBalance = (() => {
@@ -4321,7 +4612,7 @@ const LeaveBalance = (() => {
    ===================================================================== */
 const Home = (() => {
   const g = id => document.getElementById(id);
-  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), bal: g('homeBalance'), balBack: g('balBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
+  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), bal: g('homeBalance'), balBack: g('balBack'), aud: g('homeAudit'), audBack: g('auBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
   const QUOTES = [
     ['Small steps every day add up to big results.', ''],
     ['You have the right to do your work, not to the fruits of it. So do it well and let go.', 'Bhagavad Gita'],
@@ -4408,7 +4699,7 @@ const Home = (() => {
       f.shift.textContent = shiftText(r.data && r.data[0] && r.data[0].code);
     } catch (e) { f.shift.textContent = 'Check your roster'; }
   }
-  const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal });
+  const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal, audit: f.aud });
   function open(which){ f.main.classList.add('sub-off'); const all = subs(); Object.keys(all).forEach(k => all[k].classList.toggle('sub-off', k !== which)); window.scrollTo(0, 0); }
   function close(){ const all = subs(); Object.keys(all).forEach(k => all[k].classList.add('sub-off')); f.main.classList.remove('sub-off'); }
 
@@ -4418,12 +4709,14 @@ const Home = (() => {
     if (t === 'update') open('update');
     else if (t === 'brief') { open('brief'); Briefing.refresh(); }
     else if (t === 'balance') { open('balance'); LeaveBalance.loadMine(); }
+    else if (t === 'audit') { open('audit'); Audit.loadMine(); }
     else if (t === 'shift') { Nav.go('roster'); Nav.pick('roster', 'myRoster'); }
     else if (t === 'leave') { Nav.go('roster'); Nav.pick('roster', 'myReq'); }
   });
   f.back.addEventListener('click', close);
   f.briefBack.addEventListener('click', close);
   f.balBack.addEventListener('click', close);
+  f.audBack.addEventListener('click', close);
 
   function init(me){
     close(); paintQuote(); loadShift(me);
