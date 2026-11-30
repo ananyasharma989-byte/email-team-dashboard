@@ -449,6 +449,15 @@
   .bal-row .top span{color:var(--muted);font-size:13px;font-weight:600}
   .bal-row .nums{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px;font-size:14px;color:var(--muted)}
   .bal-row .nums b{color:var(--ink);font-size:14.5px}
+  .ho-h{margin:20px 0 0;font-size:16.5px}
+  .ho-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+  .ho-grid.two{grid-template-columns:repeat(2,1fr)}
+  .ho-grid .f input{height:48px;font-size:17px;padding:0 10px}
+  .ho-grid .f span{font-size:13px;margin-bottom:4px}
+  .ho-grid .f.wide{grid-column:1/-1}
+  .ho-grid .f input[type=datetime-local]{font-size:15px;padding:0 8px}
+  .ho-grid .f input.red{border-color:#E5484D;background:#FFEDEC;color:#B4372A}
+  .ho-grid .f input.amber{border-color:#E8A317;background:#FFF4D9;color:#7A4B00}
   .bal-switch{display:flex;align-items:center;gap:14px;margin-top:12px;padding:12px 14px;border-radius:14px;background:#F3F1FB;cursor:pointer}
   .bal-switch[hidden]{display:none}
   .bal-switch input{position:absolute;opacity:0;width:1px;height:1px}
@@ -800,6 +809,7 @@
     </div>
 
     <div class="view" data-view="att" hidden>
+    <div class="seg" id="attSeg" role="group" aria-label="Attendance and handover" hidden></div>
     <section class="card admin-card" id="attView" aria-labelledby="hAtt" hidden>
       <div class="tv-head"><h2 id="hAtt">Shift attendance</h2><button type="button" class="linkbtn" id="attRefresh">Refresh</button></div>
       <div class="chips" id="attDays" role="group" aria-label="Day"></div>
@@ -818,6 +828,28 @@
         </div>
       </div>
       <p class="upd-msg" id="attMsg" role="status" aria-live="polite"></p>
+    </section>
+    <section class="card admin-card" id="hoView" aria-labelledby="hHo" hidden>
+      <div class="tv-head"><h2 id="hHo">Shift handover</h2><button type="button" class="linkbtn" id="hoRefresh">Refresh</button></div>
+      <div class="chips" id="hoDays" role="group" aria-label="Day"></div>
+      <div class="chips at-slots" id="hoSlots" role="group" aria-label="Handover time"></div>
+      <p class="hint" id="hoInfo" style="margin-top:10px"></p>
+      <h3 class="ho-h">Email team</h3>
+      <div class="ho-grid" id="hoEmail"></div>
+      <h3 class="ho-h">Pending and escalations</h3>
+      <div class="ho-grid two" id="hoPend"></div>
+      <h3 class="ho-h">Voice team (from CCPulse+)</h3>
+      <div class="ho-grid two" id="hoVoice"></div>
+      <label class="f at-rem"><span>Remarks (optional)</span>
+        <input id="hoRemarks" type="text" maxlength="300" autocomplete="off" placeholder="Anything to add to the handover"></label>
+      <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="hoSave">Save handover</button></div>
+      <img class="share-img" id="hoImg" alt="Handover as a picture" hidden>
+      <div class="share-btns"><button type="button" class="btn-share" id="hoPhoto" disabled>Share photo</button></div>
+      <div class="share-btns">
+        <button type="button" class="btn-copy" id="hoText">Share text</button>
+        <button type="button" class="btn-copy" id="hoCopy">Copy text</button>
+      </div>
+      <p class="upd-msg" id="hoMsg" role="status" aria-live="polite"></p>
     </section>
     </div>
 
@@ -1083,6 +1115,7 @@ function showHome(me){
   Requests.init(me);
   Home.init(me);
   Briefing.init(me);
+  Handover.init(me);
   LeaveBalance.init(me);
   TeamRoster.init(me);
   AllRoster.init(me);
@@ -2231,6 +2264,7 @@ const Nav = (() => {
   const LABEL = { home: 'Home', roster: 'Roster', team: 'Team', att: 'Attendance', admin: 'Admin' };
   const SEGS = {
     roster: { el: 'rosterSeg', opts: [['myRoster', 'My roster'], ['teamRoster', 'Team roster'], ['allRoster', 'All roster'], ['myReq', 'Requests']] },
+    att:    { el: 'attSeg',    opts: [['attView', 'Attendance'], ['hoView', 'Handover']] },
     admin:  { el: 'adminSeg',  opts: [['people', 'People'], ['adminRoster', 'Roster upload'], ['adminBal', 'Balances'], ['adminLogins', 'Sign-ins'], ['adminReq', 'Requests']] }
   };
   let tabs = [], current = 'home', me = null;
@@ -2248,7 +2282,7 @@ const Nav = (() => {
   function opened(view){
     if (view === 'roster') { MyRoster.refresh(); TeamRoster.refresh(); AllRoster.refresh(); Requests.refresh(); }
     if (view === 'team') TeamView.refresh();
-    if (view === 'att') Attendance.refresh();
+    if (view === 'att') { Attendance.refresh(); Handover.refresh(); }
     if (view === 'admin') { People.refresh(); Requests.refresh(); LeaveBalance.refresh(); }
   }
   function go(name, quiet){
@@ -2266,16 +2300,17 @@ const Nav = (() => {
     tabs = ['home', 'roster'].concat(staff ? ['team', 'att', 'admin'] : []);
     bar.innerHTML = tabs.map(t => `<button type="button" class="tab" data-v="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[t]}</svg>${LABEL[t]}<span class="badge" data-badge="${t}"></span></button>`).join('');
     bar.hidden = false;
-    picked.roster = picked.admin = null;
+    picked.roster = picked.admin = picked.att = null;
     go('home', true);
   }
   bar.addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) go(b.dataset.v); });
-  ['roster', 'admin'].forEach(v => g(SEGS[v].el).addEventListener('click', e => {
+  ['roster', 'admin', 'att'].forEach(v => g(SEGS[v].el).addEventListener('click', e => {
     const b = e.target.closest('[data-id]'); if (!b) return;
     picked[v] = b.dataset.id; seg(v);
     if (v === 'roster' && b.dataset.id === 'teamRoster') TeamRoster.refresh();
     if (v === 'roster' && b.dataset.id === 'allRoster') AllRoster.refresh();
     if (v === 'admin' && b.dataset.id === 'adminBal') LeaveBalance.refresh();
+    if (v === 'att' && b.dataset.id === 'hoView') Handover.refresh();
   }));
   function pick(view, id){ if (!SEGS[view] || g(id).hidden) return; picked[view] = id; seg(view); if (id === 'myReq') Requests.refresh(); }
   return { setup, go, pick, current: () => current };
@@ -2770,6 +2805,85 @@ const CardImage = (() => {
     }
     return y + PAD - 8;
   }
+
+  /* ----- handover picture ----- */
+  const RED = '#FF5A5A';
+  function drawHO(ctx, dry, m, dateStr, slotLabel, H){
+    let y = PAD;
+    if (!dry) {
+      const g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, C.midnight); g.addColorStop(1, C.deep);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      const r = ctx.createRadialGradient(W * 0.88, 0, 10, W * 0.88, 0, 620);
+      r.addColorStop(0, 'rgba(108,77,246,.55)'); r.addColorStop(1, 'rgba(108,77,246,0)');
+      ctx.fillStyle = r; ctx.fillRect(0, 0, W, H);
+      rr(ctx, PAD, y, 56, 56, 16); ctx.fillStyle = C.orchid; ctx.fill();
+      ctx.strokeStyle = C.saffron; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      rr(ctx, PAD + 12, y + 18, 32, 22, 4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(PAD + 13, y + 19); ctx.lineTo(PAD + 28, y + 31); ctx.lineTo(PAD + 43, y + 19); ctx.stroke();
+      ctx.fillStyle = C.soft; ctx.font = `600 28px ${BODY}`; ctx.textAlign = 'left';
+      ctx.fillText('Email Team Dashboard', PAD + 72, y + 38);
+    }
+    ctx.textBaseline = 'alphabetic';
+    y += 56 + 56;
+    if (!dry) { ctx.fillStyle = C.saffron; ctx.font = `600 34px ${BODY}`; ctx.textAlign = 'left'; ctx.fillText(fmtDay(dateStr, {weekday:'long', day:'numeric', month:'long'}), PAD, y); }
+    y += 28 + 24 + 66;
+    if (!dry) { ctx.fillStyle = C.white; ctx.font = `700 66px ${DISPLAY}`; ctx.textAlign = 'left'; ctx.fillText(`Handover | ${slotLabel}`, PAD, y); }
+    y += 56;
+
+    const head = (t, col) => { if (!dry) { ctx.textAlign = 'left'; ctx.fillStyle = col || C.saffron; ctx.font = `700 36px ${DISPLAY}`; ctx.fillText(t, PAD, y + 36); } y += 36 + 24; };
+    const tile = (x, ty, w, h, big, label, level) => {
+      const col = level === 'red' ? RED : level === 'amber' ? C.saffron : C.white;
+      rr(ctx, x, ty, w, h, 24);
+      ctx.fillStyle = level === 'red' ? 'rgba(255,90,90,.18)' : level === 'amber' ? 'rgba(255,179,33,.16)' : C.panel; ctx.fill();
+      ctx.strokeStyle = level === 'red' ? 'rgba(255,90,90,.8)' : level === 'amber' ? 'rgba(255,179,33,.75)' : C.line; ctx.lineWidth = level ? 3 : 2; ctx.stroke();
+      ctx.textAlign = 'left'; ctx.fillStyle = col; ctx.font = `700 64px ${DISPLAY}`; ctx.fillText(fit(ctx, String(big), w - 40), x + 22, ty + 80);
+      ctx.fillStyle = level ? col : C.soft; ctx.font = `600 25px ${BODY}`; ctx.fillText(label, x + 22, ty + h - 22);
+    };
+    const grid = (items, cols) => {
+      const gap = 18, tw = (IN - gap * (cols - 1)) / cols, th = 140;
+      items.forEach((it, i) => {
+        const x = PAD + (i % cols) * (tw + gap), ty = y + Math.floor(i / cols) * (th + gap);
+        if (!dry) tile(x, ty, tw, th, it.v, it.l, it.level);
+      });
+      y += Math.ceil(items.length / cols) * (140 + 18);
+    };
+    const row = (label, value, level) => {
+      if (!dry) {
+        rr(ctx, PAD, y, IN, 70, 18); ctx.fillStyle = C.panel; ctx.fill();
+        ctx.textAlign = 'left'; ctx.fillStyle = C.soft; ctx.font = `500 29px ${BODY}`; ctx.fillText(label, PAD + 26, y + 45);
+        ctx.textAlign = 'right'; ctx.fillStyle = level === 'red' ? RED : level === 'amber' ? C.saffron : C.white; ctx.font = `700 33px ${DISPLAY}`;
+        ctx.fillText(fit(ctx, value, IN * 0.55), PAD + IN - 26, y + 46);
+      }
+      y += 70 + 12;
+    };
+
+    head('Email team');
+    grid(m.email, 3);
+    y += 14;
+    head('Pending and escalations');
+    m.pend.forEach(r => row(r.l, r.v, r.level));
+    y += 14;
+    if (m.voice.length) { head('Voice team'); grid(m.voice, 2); y += 14; }
+    if (m.remarks) {
+      head('Remarks');
+      ctx.font = `500 29px ${BODY}`;
+      wrap(ctx, m.remarks, IN).slice(0, 4).forEach(l => { if (!dry) { ctx.fillStyle = 'rgba(255,255,255,.86)'; ctx.font = `500 29px ${BODY}`; ctx.textAlign = 'left'; ctx.fillText(l, PAD, y + 26); } y += 40; });
+      y += 14;
+    }
+    if (m.by) { if (!dry) { ctx.fillStyle = C.soft; ctx.font = `600 27px ${BODY}`; ctx.textAlign = 'left'; ctx.fillText('Posted by ' + m.by, PAD, y + 30); } y += 46; }
+    return y + PAD - 8;
+  }
+  async function renderHO(m, dateStr, slotLabel){
+    try { await Promise.all([document.fonts.load(`700 40px "Bricolage Grotesque"`), document.fonts.load(`500 28px "Instrument Sans"`)]); } catch (e) {}
+    const scratch = document.createElement('canvas').getContext('2d');
+    const H = Math.max(Math.ceil(drawHO(scratch, true, m, dateStr, slotLabel, 0)), 900);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    drawHO(cv.getContext('2d'), false, m, dateStr, slotLabel, H);
+    const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+    if (!blob) throw new Error('image');
+    return blob;
+  }
   async function renderAtt(m, dateStr, slotLabel){
     try { await Promise.all([document.fonts.load(`700 40px "Bricolage Grotesque"`), document.fonts.load(`500 28px "Instrument Sans"`)]); } catch (e) {}
     const scratch = document.createElement('canvas').getContext('2d');
@@ -2791,7 +2905,7 @@ const CardImage = (() => {
     if (!blob) throw new Error('image');
     return blob;
   }
-  return { render, renderTeam, renderAtt, praiseFor, PRAISE };
+  return { render, renderTeam, renderAtt, renderHO, praiseFor, PRAISE };
 })();
 
 /* =====================================================================
@@ -3688,6 +3802,229 @@ const Briefing = (() => {
     refresh();
   }
   return { init, refresh, unreadCount };
+})();
+
+/* =====================================================================
+   HANDOVER  (shift-end handover posted by admin / supervisors)
+   ===================================================================== */
+const Handover = (() => {
+  const g = id => document.getElementById(id);
+  const f = { sec: g('hoView'), days: g('hoDays'), slots: g('hoSlots'), info: g('hoInfo'), email: g('hoEmail'), pend: g('hoPend'), voice: g('hoVoice'), rem: g('hoRemarks'),
+              save: g('hoSave'), img: g('hoImg'), photo: g('hoPhoto'), text: g('hoText'), copy: g('hoCopy'), msg: g('hoMsg'), refresh: g('hoRefresh') };
+  const SLOTS = [{ id: '8am', label: '8 AM' }, { id: '5pm', label: '5 PM' }, { id: '8pm', label: '8 PM' }, { id: '11pm', label: '11 PM' }];
+  const EMAIL = [['emails', 'Emails'], ['crs', 'CRS'], ['gst', 'GST'], ['gtr', 'GTR'], ['sales_gcc', 'Sales GCC'], ['events', 'Events'], ['crm', 'CRM'], ['l3', "L3's"], ['l2', "L2's"]];
+  const PEND = [['last_pending_at', 'Last pending email', 'dt'], ['sales_pending', 'Sales pending emails', 'int'], ['sales_last_at', 'Sales last email', 'dt'], ['dg_last_at', 'DG last pending', 'dt'], ['open_escalations', 'Open escalations', 'int']];
+  const VOICE = [['voice_offered', 'Total calls offered', 'int'], ['voice_answered', 'Calls answered', 'int'], ['service_level', 'Service level %', 'dec'], ['abandoned_pct', 'Abandoned %', 'dec']];
+  const KEYS = EMAIL.map(x => x[0]).concat(PEND.map(x => x[0]), VOICE.map(x => x[0]), ['remarks']);
+  const SL_MIN = 80;
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  let me = null, date = '', slot = '8am', saved = {}, drafts = {}, seq = 0, imgSeq = 0, timer = 0, busy = false, blob = null, blobUrl = '';
+
+  const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
+  const num = v => { const n = parseInt(String(v == null ? '' : v).trim(), 10); return Number.isFinite(n) && n >= 0 ? n : 0; };
+  const dec = v => { const t = String(v == null ? '' : v).trim().replace(',', '.'); if (t === '') return null; const n = parseFloat(t); return Number.isFinite(n) ? n : null; };
+  const clean = n => (Math.round(n * 100) / 100).toString();
+  const pad2 = n => String(n).padStart(2, '0');
+  /* 2026-11-27T22:52  ->  27 Nov, 10:52 PM */
+  function when(v){
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(v || ''); if (!m) return '';
+    const h = +m[4];
+    return `${+m[3]} ${MON[+m[2] - 1]}, ${h % 12 || 12}:${m[5]} ${h >= 12 ? 'PM' : 'AM'}`;
+  }
+  const slotLabel = id => (SLOTS.find(s => s.id === id) || SLOTS[0]).label;
+
+  /* The numbers, with colours, for the picture and the text. v = strings as typed, by = poster name */
+  function compute(v, by){
+    const l3 = num(v.l3), l2 = num(v.l2);
+    const m = { email: [], pend: [], voice: [], remarks: String(v.remarks || '').trim(), by: by || '', l3, l2, slLow: false };
+    EMAIL.forEach(([k, l]) => m.email.push({ k, l, v: num(v[k]), level: k === 'l3' && l3 > 0 ? 'red' : k === 'l2' && l2 > 0 ? 'amber' : '' }));
+    PEND.forEach(([k, l, t]) => {
+      if (t === 'dt') { const w = when(v[k]); if (w) m.pend.push({ k, l, v: w }); }
+      else m.pend.push({ k, l, v: String(num(v[k])) });
+    });
+    const sl = dec(v.service_level), ab = dec(v.abandoned_pct);
+    m.slLow = sl !== null && sl < SL_MIN;
+    if (String(v.voice_offered || '').trim() !== '') m.voice.push({ k: 'voice_offered', l: 'Total calls offered', v: num(v.voice_offered), level: '' });
+    if (String(v.voice_answered || '').trim() !== '') m.voice.push({ k: 'voice_answered', l: 'Calls answered', v: num(v.voice_answered), level: '' });
+    if (sl !== null) m.voice.push({ k: 'service_level', l: 'Service level', v: clean(sl) + '%', level: m.slLow ? 'red' : '' });
+    if (ab !== null) m.voice.push({ k: 'abandoned_pct', l: 'Abandoned', v: clean(ab) + '%', level: '' });
+    return m;
+  }
+  function textOf(m, dateStr, slotId){
+    const L = [`*Handover | ${fmtDay(dateStr, { day: 'numeric', month: 'short', year: 'numeric' })} | ${slotLabel(slotId)}*`, '', '*Email team*'];
+    m.email.forEach(x => L.push(`${x.l}: ${x.v}${x.level === 'red' ? ' 🔴' : x.level === 'amber' ? ' 🟠' : ''}`));
+    L.push('', '*Pending and escalations*');
+    m.pend.forEach(x => L.push(`${x.l}: ${x.v}`));
+    if (m.voice.length) {
+      L.push('', '*Voice team*');
+      m.voice.forEach(x => L.push(`${x.l}: ${x.v}${x.level === 'red' ? ' 🔴' : ''}`));
+    }
+    if (m.remarks) L.push('', `Remarks: ${m.remarks}`);
+    if (m.by) L.push('', `– ${m.by}`);
+    return L.join('\n');
+  }
+
+  /* ----- form ----- */
+  const inputHtml = ([k, l, t], wide) => `<label class="f${wide ? ' wide' : ''}"><span>${l}</span><input data-k="${k}" ${t === 'dt' ? 'type="datetime-local"' : `type="text" inputmode="${t === 'dec' ? 'decimal' : 'numeric'}" maxlength="${t === 'dec' ? 6 : 5}" placeholder="${t ? '' : '0'}"`} autocomplete="off"></label>`;
+  function buildForm(){
+    f.email.innerHTML = EMAIL.map(x => inputHtml(x)).join('');
+    f.pend.innerHTML = PEND.map(x => inputHtml(x, x[2] === 'dt')).join('');
+    f.voice.innerHTML = VOICE.map(x => inputHtml(x)).join('');
+  }
+  const field = k => f.sec.querySelector(`[data-k="${k}"]`);
+  const toStr = r => { const o = {}; KEYS.forEach(k => { const x = r ? r[k] : null; o[k] = x === null || x === undefined ? '' : String(x); }); return o; };
+  const cur = () => { const o = {}; KEYS.forEach(k => { o[k] = k === 'remarks' ? f.rem.value : (field(k) ? field(k).value : ''); }); return o; };
+  const valuesFor = id => drafts[id] || toStr(saved[id]);
+  const byName = () => { const r = saved[slot]; return (r && r.author_name) || me.name || ''; };
+  function flag(){
+    const v = cur(), l3 = num(v.l3), l2 = num(v.l2), sl = dec(v.service_level);
+    field('l3').classList.toggle('red', l3 > 0); field('l2').classList.toggle('amber', l2 > 0);
+    field('service_level').classList.toggle('red', sl !== null && sl < SL_MIN);
+  }
+  function fill(){
+    const v = valuesFor(slot);
+    KEYS.forEach(k => { if (k === 'remarks') f.rem.value = v.remarks; else field(k).value = v[k]; });
+    flag();
+    const r = saved[slot];
+    f.info.textContent = r ? `Saved by ${r.author_name || 'someone'}${r.updated_at ? ' at ' + new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(r.updated_at)).toLowerCase() : ''}. You can edit and save again.` : 'Not posted yet for this time.';
+    scheduleImage();
+  }
+  function paintChips(){
+    [...f.days.children].forEach(c => c.classList.toggle('on', c.dataset.d === date));
+    f.slots.innerHTML = SLOTS.map(s => `<button type="button" class="chip${s.id === slot ? ' on' : ''}${saved[s.id] ? ' saved' : ''}" data-s="${s.id}"><b>${s.label}</b><small>${saved[s.id] ? 'Posted' : 'Pending'}</small></button>`).join('');
+  }
+  function buildDays(){
+    f.days.innerHTML = '';
+    [0, -1, -2].forEach(off => {
+      const d = istDate(off), b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.dataset.d = d;
+      b.innerHTML = `<b>${off === 0 ? 'Today' : off === -1 ? 'Yesterday' : fmtDay(d, { weekday: 'long' })}</b><small>${fmtDay(d, { day: 'numeric', month: 'short' })}</small>`;
+      f.days.appendChild(b);
+    });
+  }
+  function defaultSlot(d){
+    if (d !== istDate(0)) return '8am';
+    const h = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }).format(new Date());
+    return h >= 23 ? '11pm' : h >= 20 ? '8pm' : h >= 17 ? '5pm' : '8am';
+  }
+  const model = () => compute(cur(), byName());
+
+  function scheduleImage(){
+    clearTimeout(timer);
+    const mine = ++imgSeq; f.photo.disabled = true;
+    timer = setTimeout(async () => {
+      try {
+        const b = await CardImage.renderHO(model(), date, slotLabel(slot));
+        if (mine !== imgSeq) return;
+        if (blobUrl) URL.revokeObjectURL(blobUrl);
+        blob = b; blobUrl = URL.createObjectURL(b);
+        f.img.src = blobUrl; f.img.hidden = false; f.photo.disabled = false;
+      } catch (e) { if (mine === imgSeq) { blob = null; f.img.hidden = true; setMsg("Couldn't make the picture. You can still share the text."); } }
+    }, 350);
+  }
+
+  /* ----- loading and saving ----- */
+  async function load(){
+    const mine = ++seq;
+    setMsg(''); drafts = {};
+    try {
+      const r = await sb.from('handovers').select('*').eq('handover_date', date);
+      if (r.error) throw r.error;
+      if (mine !== seq) return;
+      saved = {}; (r.data || []).forEach(x => { saved[x.slot] = x; });
+      paintChips(); fill();
+    } catch (err) {
+      if (mine !== seq) return;
+      saved = {}; paintChips(); fill();
+      setMsg(/handovers|relation|schema cache|does not exist/i.test(String((err && err.message) || '')) ? 'Handover is not set up yet. Run the Step 21 SQL in Supabase first.' : "Couldn't load the handover. Check your connection and try again.");
+    }
+  }
+  function check(v){
+    for (const [k, l, t] of EMAIL.map(x => [x[0], x[1], 'int']).concat(PEND.filter(x => x[2] === 'int'), VOICE.filter(x => x[2] === 'int'))) {
+      const t2 = String(v[k] || '').trim(); if (t2 !== '' && !/^\d{1,6}$/.test(t2)) return `${l} should be a whole number.`;
+    }
+    for (const [k, l] of VOICE.filter(x => x[2] === 'dec')) {
+      const t2 = String(v[k] || '').trim(); if (t2 === '') continue;
+      const n = dec(t2); if (n === null || n < 0 || n > 100) return `${l.replace(' %', '')} should be a number between 0 and 100.`;
+    }
+    return '';
+  }
+  async function save(quiet){
+    if (busy) return false;
+    const v = cur(), bad = check(v);
+    if (bad) { setMsg(bad); return false; }
+    busy = true; f.save.disabled = true; if (!quiet) setMsg('Saving…');
+    const sl = slot, d = date;
+    try {
+      const row = { handover_date: d, slot: sl, saved_by: me.id, author_name: me.name };
+      EMAIL.forEach(([k]) => { row[k] = num(v[k]); });
+      PEND.forEach(([k, , t]) => { row[k] = t === 'dt' ? (v[k] || null) : num(v[k]); });
+      row.voice_offered = String(v.voice_offered).trim() === '' ? null : num(v.voice_offered);
+      row.voice_answered = String(v.voice_answered).trim() === '' ? null : num(v.voice_answered);
+      row.service_level = dec(v.service_level); row.abandoned_pct = dec(v.abandoned_pct);
+      row.remarks = v.remarks.trim() || null;
+      const r = await sb.from('handovers').upsert(row, { onConflict: 'handover_date,slot' });
+      if (r.error) throw r.error;
+      saved[sl] = Object.assign({}, saved[sl], row, { updated_at: new Date().toISOString() }); delete drafts[sl];
+      paintChips();
+      f.info.textContent = `Saved by ${me.name}. You can edit and save again.`;
+      if (!quiet) setMsg('Handover saved.', true);
+      return true;
+    } catch (err) {
+      setMsg(/handovers|relation|schema cache|does not exist/i.test(String((err && err.message) || '')) ? 'Handover is not set up yet. Run the Step 21 SQL in Supabase first.' : "Couldn't save the handover. Check your connection and try again.");
+      return false;
+    } finally { busy = false; f.save.disabled = false; }
+  }
+
+  /* ----- sharing ----- */
+  async function sharePhoto(){
+    if (!blob) return;
+    if (!(await save(true))) return;
+    const file = new File([blob], `handover-${date}-${slot}.png`, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = blobUrl; a.download = file.name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setMsg('Picture saved to your phone. Open WhatsApp and attach it.');
+  }
+  async function shareText(){
+    if (!(await save(true))) return;
+    const t = textOf(model(), date, slot);
+    if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  }
+  async function copyText(){
+    if (!(await save(true))) return;
+    const t = textOf(model(), date, slot);
+    try { await navigator.clipboard.writeText(t); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} document.body.removeChild(ta); }
+    f.copy.textContent = 'Copied'; setTimeout(() => { f.copy.textContent = 'Copy text'; }, 1600);
+  }
+
+  /* ----- events ----- */
+  f.days.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b && b.dataset.d !== date) { date = b.dataset.d; slot = defaultSlot(date); load(); } });
+  f.slots.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b && b.dataset.s !== slot) { drafts[slot] = cur(); slot = b.dataset.s; paintChips(); fill(); setMsg(''); } });
+  f.sec.addEventListener('input', e => {
+    const el = e.target; if (!el.dataset || !el.dataset.k) { if (el === f.rem) scheduleImage(); return; }
+    const k = el.dataset.k, isDt = el.type === 'datetime-local';
+    if (!isDt) { const isDec = k === 'service_level' || k === 'abandoned_pct'; const c = el.value.replace(isDec ? /[^0-9.,]/g : /\D/g, ''); if (c !== el.value) el.value = c; }
+    flag(); scheduleImage();
+  });
+  f.save.addEventListener('click', () => save(false));
+  f.refresh.addEventListener('click', load);
+  f.photo.addEventListener('click', sharePhoto);
+  f.text.addEventListener('click', shareText);
+  f.copy.addEventListener('click', copyText);
+
+  function init(person){
+    me = person;
+    const staff = me.role === 'admin' || me.role === 'supervisor';
+    f.sec.hidden = !staff;
+    if (!staff) return;
+    buildForm(); buildDays(); date = istDate(0); slot = defaultSlot(date); saved = {}; drafts = {}; paintChips(); load();
+  }
+  return { init, compute, textOf, when, refresh: () => (date ? load() : null) };
 })();
 
 /* =====================================================================
