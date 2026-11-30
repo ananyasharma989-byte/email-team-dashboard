@@ -455,7 +455,8 @@
   .ho-grid .f input{height:48px;font-size:17px;padding:0 10px}
   .ho-grid .f span{font-size:13px;margin-bottom:4px}
   .ho-grid .f.wide{grid-column:1/-1}
-  .ho-grid .f input[type=datetime-local]{font-size:15px;padding:0 8px}
+  .ho-dt{display:grid;grid-template-columns:1.35fr 1fr;gap:8px}
+  .ho-grid .f input[type=date],.ho-grid .f input[type=time]{font-size:15px;padding:0 8px}
   .ho-grid .f input.red{border-color:#E5484D;background:#FFEDEC;color:#B4372A}
   .ho-grid .f input.amber{border-color:#E8A317;background:#FFF4D9;color:#7A4B00}
   .bal-switch{display:flex;align-items:center;gap:14px;margin-top:12px;padding:12px 14px;border-radius:14px;background:#F3F1FB;cursor:pointer}
@@ -3814,8 +3815,9 @@ const Handover = (() => {
   const SLOTS = [{ id: '8am', label: '8 AM' }, { id: '5pm', label: '5 PM' }, { id: '8pm', label: '8 PM' }, { id: '11pm', label: '11 PM' }];
   const EMAIL = [['emails', 'Emails'], ['crs', 'CRS'], ['gst', 'GST'], ['gtr', 'GTR'], ['sales_gcc', 'Sales GCC'], ['events', 'Events'], ['crm', 'CRM'], ['l3', "L3's"], ['l2', "L2's"]];
   const PEND = [['last_pending_at', 'Last pending email', 'dt'], ['sales_pending', 'Sales pending emails', 'int'], ['sales_last_at', 'Sales last email', 'dt'], ['dg_last_at', 'DG last pending', 'dt'], ['open_escalations', 'Open escalations', 'int']];
-  const VOICE = [['voice_offered', 'Total calls offered', 'int'], ['voice_answered', 'Calls answered', 'int'], ['service_level', 'Service level %', 'dec'], ['abandoned_pct', 'Abandoned %', 'dec']];
-  const KEYS = EMAIL.map(x => x[0]).concat(PEND.map(x => x[0]), VOICE.map(x => x[0]), ['remarks']);
+  const VOICE = [['voice_offered', 'Total calls offered', 'int'], ['voice_answered', 'Calls answered', 'int'], ['service_level', 'Service level %', 'dec']];
+  const DT = PEND.filter(x => x[2] === 'dt').map(x => x[0]);
+  const KEYS = EMAIL.map(x => x[0]).concat(PEND.filter(x => x[2] !== 'dt').map(x => x[0]), DT.reduce((a, k) => a.concat([k + '_d', k + '_t']), []), VOICE.map(x => x[0]), ['remarks']);
   const SL_MIN = 80;
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   let me = null, date = '', slot = '8am', saved = {}, drafts = {}, seq = 0, imgSeq = 0, timer = 0, busy = false, blob = null, blobUrl = '';
@@ -3831,6 +3833,8 @@ const Handover = (() => {
     const h = +m[4];
     return `${+m[3]} ${MON[+m[2] - 1]}, ${h % 12 || 12}:${m[5]} ${h >= 12 ? 'PM' : 'AM'}`;
   }
+  /* a date and a time typed in two boxes  ->  2026-11-27T22:52 (empty unless both are there) */
+  const joined = (v, k) => v[k] || (v[k + '_d'] && v[k + '_t'] ? `${v[k + '_d']}T${v[k + '_t']}` : '');
   const slotLabel = id => (SLOTS.find(s => s.id === id) || SLOTS[0]).label;
 
   /* The numbers, with colours, for the picture and the text. v = strings as typed, by = poster name */
@@ -3839,15 +3843,14 @@ const Handover = (() => {
     const m = { email: [], pend: [], voice: [], remarks: String(v.remarks || '').trim(), by: by || '', l3, l2, slLow: false };
     EMAIL.forEach(([k, l]) => m.email.push({ k, l, v: num(v[k]), level: k === 'l3' && l3 > 0 ? 'red' : k === 'l2' && l2 > 0 ? 'amber' : '' }));
     PEND.forEach(([k, l, t]) => {
-      if (t === 'dt') { const w = when(v[k]); if (w) m.pend.push({ k, l, v: w }); }
+      if (t === 'dt') { const w = when(joined(v, k)); if (w) m.pend.push({ k, l, v: w }); }
       else m.pend.push({ k, l, v: String(num(v[k])) });
     });
-    const sl = dec(v.service_level), ab = dec(v.abandoned_pct);
+    const sl = dec(v.service_level);
     m.slLow = sl !== null && sl < SL_MIN;
     if (String(v.voice_offered || '').trim() !== '') m.voice.push({ k: 'voice_offered', l: 'Total calls offered', v: num(v.voice_offered), level: '' });
     if (String(v.voice_answered || '').trim() !== '') m.voice.push({ k: 'voice_answered', l: 'Calls answered', v: num(v.voice_answered), level: '' });
     if (sl !== null) m.voice.push({ k: 'service_level', l: 'Service level', v: clean(sl) + '%', level: m.slLow ? 'red' : '' });
-    if (ab !== null) m.voice.push({ k: 'abandoned_pct', l: 'Abandoned', v: clean(ab) + '%', level: '' });
     return m;
   }
   function textOf(m, dateStr, slotId){
@@ -3865,16 +3868,25 @@ const Handover = (() => {
   }
 
   /* ----- form ----- */
-  const inputHtml = ([k, l, t], wide) => `<label class="f${wide ? ' wide' : ''}"><span>${l}</span><input data-k="${k}" ${t === 'dt' ? 'type="datetime-local"' : `type="text" inputmode="${t === 'dec' ? 'decimal' : 'numeric'}" maxlength="${t === 'dec' ? 6 : 5}" placeholder="${t ? '' : '0'}"`} autocomplete="off"></label>`;
+  const inputHtml = ([k, l, t], wide) => t === 'dt'
+    ? `<div class="f wide"><span>${l}</span><div class="ho-dt"><input data-k="${k}_d" type="date" aria-label="${l}, date"><input data-k="${k}_t" type="time" aria-label="${l}, time"></div></div>`
+    : `<label class="f${wide ? ' wide' : ''}"><span>${l}</span><input data-k="${k}" type="text" inputmode="${t === 'dec' ? 'decimal' : 'numeric'}" maxlength="${t === 'dec' ? 6 : 5}" placeholder="${t ? '' : '0'}" autocomplete="off"></label>`;
   function buildForm(){
     f.email.innerHTML = EMAIL.map(x => inputHtml(x)).join('');
     f.pend.innerHTML = PEND.map(x => inputHtml(x, x[2] === 'dt')).join('');
     f.voice.innerHTML = VOICE.map(x => inputHtml(x)).join('');
   }
   const field = k => f.sec.querySelector(`[data-k="${k}"]`);
-  const toStr = r => { const o = {}; KEYS.forEach(k => { const x = r ? r[k] : null; o[k] = x === null || x === undefined ? '' : String(x); }); return o; };
+  const toStr = r => {
+    const o = {};
+    KEYS.forEach(k => { const x = r ? r[k] : null; o[k] = x === null || x === undefined ? '' : String(x); });
+    DT.forEach(k => { const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec((r && r[k]) || ''); o[k + '_d'] = m ? m[1] : ''; o[k + '_t'] = m ? m[2] : ''; });
+    return o;
+  };
+  /* a new handover starts with today's date in the three time boxes (blank for the 8 AM one, which is for last night) */
+  const defaults = id => { const o = toStr(null); if (id !== '8am') DT.forEach(k => { o[k + '_d'] = istDate(0); }); return o; };
   const cur = () => { const o = {}; KEYS.forEach(k => { o[k] = k === 'remarks' ? f.rem.value : (field(k) ? field(k).value : ''); }); return o; };
-  const valuesFor = id => drafts[id] || toStr(saved[id]);
+  const valuesFor = id => drafts[id] || (saved[id] ? toStr(saved[id]) : defaults(id));
   const byName = () => { const r = saved[slot]; return (r && r.author_name) || me.name || ''; };
   function flag(){
     const v = cur(), l3 = num(v.l3), l2 = num(v.l2), sl = dec(v.service_level);
@@ -3943,6 +3955,9 @@ const Handover = (() => {
     for (const [k, l, t] of EMAIL.map(x => [x[0], x[1], 'int']).concat(PEND.filter(x => x[2] === 'int'), VOICE.filter(x => x[2] === 'int'))) {
       const t2 = String(v[k] || '').trim(); if (t2 !== '' && !/^\d{1,6}$/.test(t2)) return `${l} should be a whole number.`;
     }
+    for (const [k, l] of PEND.filter(x => x[2] === 'dt')) {
+      if (v[k + '_t'] && !v[k + '_d']) return `Add the date for ${l}.`;
+    }
     for (const [k, l] of VOICE.filter(x => x[2] === 'dec')) {
       const t2 = String(v[k] || '').trim(); if (t2 === '') continue;
       const n = dec(t2); if (n === null || n < 0 || n > 100) return `${l.replace(' %', '')} should be a number between 0 and 100.`;
@@ -3958,10 +3973,10 @@ const Handover = (() => {
     try {
       const row = { handover_date: d, slot: sl, saved_by: me.id, author_name: me.name };
       EMAIL.forEach(([k]) => { row[k] = num(v[k]); });
-      PEND.forEach(([k, , t]) => { row[k] = t === 'dt' ? (v[k] || null) : num(v[k]); });
+      PEND.forEach(([k, , t]) => { row[k] = t === 'dt' ? (joined(v, k) || null) : num(v[k]); });
       row.voice_offered = String(v.voice_offered).trim() === '' ? null : num(v.voice_offered);
       row.voice_answered = String(v.voice_answered).trim() === '' ? null : num(v.voice_answered);
-      row.service_level = dec(v.service_level); row.abandoned_pct = dec(v.abandoned_pct);
+      row.service_level = dec(v.service_level);
       row.remarks = v.remarks.trim() || null;
       const r = await sb.from('handovers').upsert(row, { onConflict: 'handover_date,slot' });
       if (r.error) throw r.error;
@@ -4007,8 +4022,8 @@ const Handover = (() => {
   f.slots.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b && b.dataset.s !== slot) { drafts[slot] = cur(); slot = b.dataset.s; paintChips(); fill(); setMsg(''); } });
   f.sec.addEventListener('input', e => {
     const el = e.target; if (!el.dataset || !el.dataset.k) { if (el === f.rem) scheduleImage(); return; }
-    const k = el.dataset.k, isDt = el.type === 'datetime-local';
-    if (!isDt) { const isDec = k === 'service_level' || k === 'abandoned_pct'; const c = el.value.replace(isDec ? /[^0-9.,]/g : /\D/g, ''); if (c !== el.value) el.value = c; }
+    const k = el.dataset.k, isDt = el.type === 'date' || el.type === 'time';
+    if (!isDt) { const isDec = k === 'service_level'; const c = el.value.replace(isDec ? /[^0-9.,]/g : /\D/g, ''); if (c !== el.value) el.value = c; }
     flag(); scheduleImage();
   });
   f.save.addEventListener('click', () => save(false));
