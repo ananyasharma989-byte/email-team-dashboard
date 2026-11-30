@@ -299,6 +299,12 @@
   .seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(27,24,64,.12)}
   .seg[hidden]{display:none}
   .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;background:#fff;border-top:1px solid #E6E2F4;padding:6px 6px max(8px,env(safe-area-inset-bottom))}
+  .iconbtn{width:38px;height:38px;border-radius:50%;display:inline-grid;place-items:center;color:var(--orchid)}
+  .iconbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .iconbtn.spin svg{animation:rspin .8s linear infinite}
+  @keyframes rspin{to{transform:rotate(360deg)}}
+  .ptr{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translate(-50%,-70px);z-index:40;padding:8px 16px;border-radius:99px;background:var(--ink);color:#fff;font-size:14px;font-weight:600;transition:transform .2s;pointer-events:none}
+  .ptr.on{transform:translate(-50%,0)}
   .tabbar[hidden]{display:none}
   body.app-on{height:100vh;height:100dvh;overflow:hidden}
   body.app-on .home{height:100vh;height:100dvh;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
@@ -596,6 +602,7 @@
 </section>
 
 <!-- HOME -->
+<div id="ptr" class="ptr" role="status" aria-live="polite" hidden></div>
 <section id="home" class="home" hidden>
   <div class="topbar">
     <div class="brand">
@@ -604,6 +611,7 @@
     </div>
     <div class="acts">
       <button class="install" id="installHome" type="button" hidden>Install app</button>
+      <button class="iconbtn" id="refreshBtn" type="button" aria-label="Refresh data" title="Refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.700"/><path d="M20 4.500V11h-6.500"/></svg></button>
       <button class="linkbtn" id="signOut" type="button">Sign out</button>
     </div>
   </div>
@@ -1199,6 +1207,46 @@ function showHome(me){
   AllRoster.init(me);
   Nav.setup(me);
 }
+
+/* =====================================================================
+   REFRESH  (button, pull down, and when the app comes back after a while)
+   ===================================================================== */
+const Refresh = (() => {
+  const btn = document.getElementById('refreshBtn'), pill = document.getElementById('ptr'), home = document.getElementById('home');
+  const STALE = 5 * 60 * 1000;
+  let last = Date.now(), busy = false, timer = 0;
+  const say = (t, ms) => { pill.textContent = t; pill.hidden = false; requestAnimationFrame(() => pill.classList.add('on')); clearTimeout(timer); if (ms) timer = setTimeout(() => { pill.classList.remove('on'); }, ms); };
+  async function all(quiet){
+    if (busy || home.hidden) return;
+    busy = true; btn.classList.add('spin'); if (!quiet) say('Updating…');
+    try {
+      const { data } = await sb.auth.getSession();
+      if (!data || !data.session) { pill.classList.remove('on'); showLogin('Your session ended. Sign in again.'); return; }
+      const jobs = [MyRoster, People, TeamRoster, AllRoster, Logins, TeamView, Attendance, Requests, Briefing, Handover, LeaveBalance, Audit].map(m => { try { return m.refresh && m.refresh(); } catch (e) { return null; } });
+      try { jobs.push(Audit.loadMine()); jobs.push(LeaveBalance.loadMine()); } catch (e) {}
+      await Promise.allSettled(jobs);
+      last = Date.now();
+      if (!quiet) say('Updated', 1200); else pill.classList.remove('on');
+    } catch (e) { say(errorText(e), 2500); }
+    finally { busy = false; btn.classList.remove('spin'); }
+  }
+  btn.addEventListener('click', () => all(false));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > STALE) all(true); });
+  window.addEventListener('online', () => all(true));
+  /* pull down from the top of the page */
+  let y0 = null, pulled = 0;
+  home.addEventListener('touchstart', e => { y0 = home.scrollTop <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null; pulled = 0; }, { passive: true });
+  home.addEventListener('touchmove', e => {
+    if (y0 === null || busy) return;
+    pulled = e.touches[0].clientY - y0;
+    if (pulled > 20 && home.scrollTop <= 0) say(pulled > 90 ? 'Release to refresh' : 'Pull to refresh');
+  }, { passive: true });
+  home.addEventListener('touchend', () => {
+    if (y0 !== null && pulled > 90 && home.scrollTop <= 0) all(false); else if (!busy) pill.classList.remove('on');
+    y0 = null; pulled = 0;
+  }, { passive: true });
+  return { all, stale: () => { last = 0; } };
+})();
 
 /* =====================================================================
    SIGN IN
