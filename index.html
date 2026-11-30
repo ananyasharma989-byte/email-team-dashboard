@@ -4158,25 +4158,36 @@ const Audit = (() => {
   async function loadMine(){
     if (!me) return;
     const mine = ++seqM, ym = monthMine || (monthMine = monthsBack()[0]), [from, to] = range(ym);
+    const nm = String(me.name || '').trim().replace(/[%_\\]/g, ' ');
     chips(f.months, ym, m => { monthMine = m; loadMine(); });
     f.tiles.innerHTML = ''; f.list.innerHTML = ''; f.note.textContent = 'Loading…';
     try {
-      const [a, t] = await Promise.all([
+      const [a, t, d] = await Promise.all([
         sb.from('audits').select('audit_key,audit_date,auditor_name,associate_name,score,rag,fatal,fatal_type,improvements').eq('emp_no', myNo).gte('audit_date', from).lte('audit_date', to).order('audit_date', { ascending: false }).limit(200),
-        sb.rpc('audit_team_stats', { p_from: from, p_to: to })
+        sb.rpc('audit_team_stats', { p_from: from, p_to: to }),
+        nm ? sb.from('audits').select('audit_key,audit_date,auditor_name,associate_name,score,rag,fatal,fatal_type,improvements,feedback_status').ilike('auditor_name', nm).gte('audit_date', from).lte('audit_date', to).order('audit_date', { ascending: false }).limit(500) : Promise.resolve({ data: [] })
       ]);
       if (a.error) throw a.error;
       if (mine !== seqM) return;
-      const l = a.data || [], ts = (t && !t.error && t.data && t.data[0]) || null;
-      const avg = avgOf(l), fatals = l.filter(x => x.fatal).length;
-      f.tiles.innerHTML = `<div class="tile ${l.length ? avgBand(avg) : ''}"><b>${l.length ? pct(avg) : '-'}</b><span>My average</span></div>` +
-        `<div class="tile"><b>${l.length}</b><span>My audits</span></div>` +
-        `<div class="tile ${ts && ts.audits ? avgBand(Number(ts.avg_score)) : ''}"><b>${ts && ts.audits ? pct(ts.avg_score) : '-'}</b><span>Team average</span></div>` +
-        `<div class="tile"><b>${ts ? ts.audits : '-'}</b><span>Team audits</span></div>`;
-      f.note.textContent = l.length ? (fatals ? `You had ${fatals} fatal error${fatals === 1 ? '' : 's'} this month.` : '') : 'No audits for you in this month yet. The audit sheet is updated every week.';
+      const l = a.data || [], did = (d && !d.error && d.data) || [], ts = (t && !t.error && t.data && t.data[0]) || null;
+      const avg = avgOf(l), fatals = l.filter(x => x.fatal).length, both = l.length && did.length;
+      let h = '', lst = '';
+      if (l.length || !did.length) {
+        h += `<div class="tile ${l.length ? avgBand(avg) : ''}"><b>${l.length ? pct(avg) : '-'}</b><span>My average</span></div>` +
+          `<div class="tile"><b>${l.length}</b><span>My audits</span></div>` +
+          `<div class="tile ${ts && ts.audits ? avgBand(Number(ts.avg_score)) : ''}"><b>${ts && ts.audits ? pct(ts.avg_score) : '-'}</b><span>Team average</span></div>` +
+          `<div class="tile"><b>${ts ? ts.audits : '-'}</b><span>Team audits</span></div>`;
+        lst += (both ? '<h3 class="au-h">My score</h3>' : '') + l.map(x => card(x, false)).join('');
+      }
+      if (did.length) {
+        const pend = did.filter(x => x.feedback_status === 'Pending').length, dfat = did.filter(x => x.fatal).length;
+        lst += `<h3 class="au-h">Audits I did (${did.length})</h3><p class="note" style="margin-top:6px">Average score of the audits you did: <b>${pct(avgOf(did))}</b>. ${dfat ? dfat + ' with fatal error. ' : ''}${pend ? 'Feedback pending for ' + pend + '.' : 'No feedback pending.'}</p>` + did.map(x => card(x, true)).join('');
+      }
+      f.tiles.innerHTML = h;
+      f.note.textContent = l.length ? (fatals ? `You had ${fatals} fatal error${fatals === 1 ? '' : 's'} this month.` : '') : (did.length ? '' : 'No audits for you in this month yet. The audit sheet is updated every week.');
       f.note.style.color = fatals ? '#B4372A' : '';
-      f.list.innerHTML = l.map(x => card(x, false)).join('');
-      if (ym === monthsBack()[0]) f.tileSub.textContent = l.length ? `${pct(avg)} this month | ${l.length} audit${l.length === 1 ? '' : 's'}` : 'Scores and areas to improve';
+      f.list.innerHTML = lst;
+      if (ym === monthsBack()[0]) f.tileSub.textContent = l.length ? `${pct(avg)} this month | ${l.length} audit${l.length === 1 ? '' : 's'}` + (did.length ? ` | ${did.length} done` : '') : (did.length ? `${did.length} audits done this month` : 'Scores and areas to improve');
     } catch (e) {
       if (mine !== seqM) return;
       f.note.textContent = /audits|relation|schema cache|does not exist|function/i.test(String((e && e.message) || '')) ? 'Audit scores are not set up yet.' : errorText(e);
