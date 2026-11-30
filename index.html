@@ -70,7 +70,11 @@
   }
   .field input::placeholder{color:rgba(255,255,255,.38);font-weight:400}
   .field input:focus{border-color:var(--saffron);background:rgba(255,255,255,.1);outline:none}
-  .pin-label{margin-top:22px;font-size:14px;font-weight:500;color:rgba(255,255,255,.8)}
+  .pin-head{display:flex;justify-content:space-between;align-items:flex-end;margin-top:22px}
+  .pin-eye{font-size:13.5px;font-weight:600;color:var(--saffron);padding:4px 2px}
+  .pin.show{height:30px;gap:9px;align-items:center}
+  .pin.show .dot.on{width:26px;height:26px;display:grid;place-items:center;border-radius:50%;font-size:15px;font-weight:700;color:#14112B;transform:none}
+  .pin-label{margin-top:0;font-size:14px;font-weight:500;color:rgba(255,255,255,.8)}
   .pin{display:flex;justify-content:center;gap:16px;margin:14px 0 6px;height:18px}
   .dot{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.4);transition:background .15s, border-color .15s, transform .15s}
   .dot.on{background:var(--saffron);border-color:var(--saffron);transform:scale(1.15)}
@@ -195,7 +199,7 @@
     .field{margin-top:12px}
     .field label{margin-bottom:5px}
     .field input{height:46px}
-    .pin-label{margin-top:12px}
+    .pin-head{margin-top:12px}
     .pin{margin:10px 0 2px}
     .msg{min-height:18px;margin-top:4px;font-size:13px}
     .pad{grid-template-columns:repeat(3,52px);row-gap:8px;margin-top:4px}
@@ -563,7 +567,7 @@
              autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="PRAXIS1234" maxlength="14">
     </div>
 
-    <div class="pin-label" id="pinLabel">PIN</div>
+    <div class="pin-head"><div class="pin-label" id="pinLabel">PIN</div><button type="button" class="pin-eye" id="pinEye" aria-pressed="false">Show PIN</button></div>
     <div class="pin" id="pin" role="img" aria-labelledby="pinLabel" aria-describedby="pinCount">
       <span class="dot"></span><span class="dot"></span><span class="dot"></span>
       <span class="dot"></span><span class="dot"></span><span class="dot"></span>
@@ -1067,7 +1071,7 @@ const $ = id => document.getElementById(id);
 const els = {
   splash: $('splash'), login: $('login'), home: $('home'), setpin: $('setpin'),
   empId: $('empId'), pin: $('pin'), pinCount: $('pinCount'), msg: $('msg'), pad: $('pad'),
-  loginGreeting: $('loginGreeting'), homeGreeting: $('homeGreeting'), today: $('today'),
+  pinEye: $('pinEye'), loginGreeting: $('loginGreeting'), homeGreeting: $('homeGreeting'), today: $('today'),
   avatar: $('avatar'), whoName: $('whoName'), whoMeta: $('whoMeta'), whoRole: $('whoRole'),
   signOut: $('signOut')
 };
@@ -1103,6 +1107,7 @@ function initials(full){
 function sentenceCase(s){ s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
 
 function rememberId(id){ try{ localStorage.setItem('etd_last_id', id); }catch(e){} }
+function lastName(){ try{ return localStorage.getItem('etd_last_name') || ''; }catch(e){ return ''; } }
 function lastId(){ try{ return localStorage.getItem('etd_last_id') || ''; }catch(e){ return ''; } }
 
 /* =====================================================================
@@ -1127,8 +1132,10 @@ function buildPad(){
     if (b.dataset.k === 'back') delDigit(); else addDigit(b.dataset.k);
   });
 }
+let showPin = false;
 function paintPin(){
-  [...els.pin.children].forEach((d,i) => d.classList.toggle('on', i < pin.length));
+  els.pin.classList.toggle('show', showPin);
+  [...els.pin.children].forEach((d,i) => { d.classList.toggle('on', i < pin.length); d.textContent = showPin && i < pin.length ? pin[i] : ''; });
   els.pinCount.textContent = `${pin.length} of ${CONFIG.pinLength} digits entered`;
 }
 function setMsg(text, info){
@@ -1146,6 +1153,7 @@ function delDigit(){
   pin = pin.slice(0,-1); setMsg(''); paintPin();
 }
 function clearPin(){ pin = ''; paintPin(); }
+els.pinEye.addEventListener('click', () => { showPin = !showPin; els.pinEye.textContent = showPin ? 'Hide PIN' : 'Show PIN'; els.pinEye.setAttribute('aria-pressed', String(showPin)); paintPin(); });
 
 document.addEventListener('keydown', e => {
   if (els.login.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1173,7 +1181,8 @@ function enter(me){ if (me.must_change_pin) SetPin.open(me); else showHome(me); 
 function showLogin(note){
   els.login.classList.remove('leaving','busy');
   els.pin.classList.remove('err','ok');
-  els.loginGreeting.textContent = greeting();
+  showPin = false; els.pinEye.textContent = 'Show PIN'; els.pinEye.setAttribute('aria-pressed', 'false');
+  els.loginGreeting.textContent = lastName() ? `${greeting()}, ${lastName()}` : greeting();
   clearPin();
   setMsg(note || '', !!note);
   els.empId.value = lastId();
@@ -1272,6 +1281,7 @@ function errorText(e){
 }
 
 function failLogin(text){
+  try { if (navigator.vibrate) navigator.vibrate([90, 60, 90]); } catch (e) {}
   els.pin.classList.add('err');
   setMsg(text);
   setTimeout(() => { els.pin.classList.remove('err'); clearPin(); }, 650);
@@ -1296,7 +1306,7 @@ async function submit(){
       failLogin("This login isn't linked to an active associate. Ask your supervisor.");
       return;
     }
-    rememberId(id);
+    rememberId(id); try { localStorage.setItem('etd_last_name', firstName(me.name)); } catch (e) {}
     els.pin.classList.add('ok'); setMsg('');
     setTimeout(() => {
       els.login.classList.add('leaving');
