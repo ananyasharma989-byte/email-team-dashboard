@@ -300,6 +300,8 @@
   .seg[hidden]{display:none}
   .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;background:#fff;border-top:1px solid #E6E2F4;padding:6px 6px max(8px,env(safe-area-inset-bottom))}
   .tabbar[hidden]{display:none}
+  body.app-on{height:100vh;height:100dvh;overflow:hidden}
+  body.app-on .home{height:100vh;height:100dvh;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
   .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:12px;font-size:12.5px;font-weight:600;color:var(--muted);position:relative}
   .tab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
   .tab[aria-current="page"]{color:var(--orchid)}
@@ -481,6 +483,9 @@
   .au-fb{margin-top:10px;padding:12px 14px;border-radius:14px;background:#FFF8E6}
   .au-fb .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
   .au-fb .top b{font-size:15.5px}
+  .au-fb li{display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none;margin-left:-18px}
+  .au-done{flex:0 0 auto;padding:5px 12px;border-radius:10px;border:1.5px solid var(--orchid);background:#F0EDFF;font-size:13px;font-weight:600;color:var(--ink)}
+  .au-done:disabled{opacity:.5}
   .au-fb ul{margin:8px 0 0;padding-left:18px;font-size:14px;line-height:1.5;color:var(--ink)}
   details.au-p{border-bottom:1px solid var(--line)}
   details.au-p > summary{display:flex;align-items:center;gap:10px;padding:13px 4px;cursor:pointer;list-style:none}
@@ -1153,7 +1158,9 @@ function show(which){
   els.login.hidden  = which !== 'login';
   els.home.hidden   = which !== 'home';
   els.setpin.hidden = which !== 'setpin';
+  document.body.classList.toggle('app-on', which === 'home');
 }
+function toTop(){ const h = document.getElementById('home'); if (h) h.scrollTop = 0; window.scrollTo(0, 0); }
 function enter(me){ if (me.must_change_pin) SetPin.open(me); else showHome(me); }
 function showLogin(note){
   els.login.classList.remove('leaving','busy');
@@ -1172,7 +1179,7 @@ function showHome(me){
   els.whoMeta.textContent = `${me.emp_id} · ${me.team} team`;
   els.whoRole.textContent = sentenceCase(me.role);
   show('home');
-  window.scrollTo(0,0);
+  toTop();
   const posts = me.does_productivity !== false;
   document.getElementById('updateSection').hidden = !posts;
   if (posts) Entry.init(me);
@@ -1718,7 +1725,7 @@ const SetPin = (() => {
     me = person; busy = false;
     f.a.value = ''; f.b.value = ''; setMsg(''); f.go.disabled = false; f.go.textContent = 'Save PIN and continue';
     show('setpin');
-    window.scrollTo(0, 0);
+    toTop();
     setTimeout(() => f.a.focus(), 50);
   }
 
@@ -2363,7 +2370,7 @@ const Nav = (() => {
     bar.querySelectorAll('.tab').forEach(b => { if (b.dataset.v === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     seg(name);
     if (name === 'home') Home.close();
-    if (!quiet) { window.scrollTo(0, 0); opened(name); }
+    if (!quiet) { toTop(); opened(name); }
   }
   function setup(person){
     me = person;
@@ -4149,7 +4156,7 @@ const Audit = (() => {
     const imp = bullets(a.improvements), b = band(a);
     return `<div class="au-i"><div class="au-top"><div><div class="d">${esc(dayText(a.audit_date))}${withFeedback ? ` | ${esc(a.associate_name)}` : ''}</div><div class="by">Audited by ${esc(a.auditor_name)}</div></div><span class="au-badge ${b}">${pct(a.score)}</span></div>` +
       (a.fatal ? `<span class="au-fatal">Fatal error${a.fatal_type && !/^na$/i.test(a.fatal_type) ? ': ' + esc(a.fatal_type) : ''}</span>` : '') +
-      (withFeedback && a.feedback_status === 'Pending' ? '<span class="au-fbp">Feedback pending</span>' : '') +
+      (withFeedback && a.feedback_status === 'Pending' ? `<span class="au-fbp">Feedback pending</span> <button type="button" class="au-done" data-done="${esc(a.audit_key)}">Feedback done</button>` : '') +
       (imp.length ? `<ul class="au-imp">${imp.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="au-none">No areas of improvement noted.</p>') + '</div>';
   }
   const avgOf = l => (l.length ? l.reduce((n, a) => n + Number(a.score), 0) / l.length : 0);
@@ -4217,7 +4224,7 @@ const Audit = (() => {
     const gr = groupPending();
     f.fbHead.textContent = pending.length ? `Feedback pending (${pending.length})` : 'Feedback pending';
     f.fb.innerHTML = gr.length
-      ? gr.map(([au, l], i) => `<div class="au-fb"><div class="top"><b>${esc(au)} (${l.length})</b><button type="button" class="mini" data-fb="${i}">Remind on WhatsApp</button></div><ul>${l.map(a => `<li>${esc(a.associate_name)}, ${esc(dayText(a.audit_date))}, ${pct(a.score)}</li>`).join('')}</ul></div>`).join('') +
+      ? gr.map(([au, l], i) => `<div class="au-fb"><div class="top"><b>${esc(au)} (${l.length})</b><button type="button" class="mini" data-fb="${i}">Remind on WhatsApp</button></div><ul>${l.map(a => `<li><span>${esc(a.associate_name)}, ${esc(dayText(a.audit_date))}, ${pct(a.score)}</span><button type="button" class="au-done" data-done="${esc(a.audit_key)}">Done</button></li>`).join('')}</ul></div>`).join('') +
         (gr.length > 1 ? '<div class="share-btns" style="margin-top:12px"><button type="button" class="btn-copy" data-fb="all">Remind everyone</button></div>' : '')
       : '<p class="note">No feedback is pending.</p>';
   }
@@ -4327,7 +4334,16 @@ const Audit = (() => {
   f.cancel.addEventListener('click', () => { parsed = null; f.file.value = ''; f.prev.hidden = true; setMsg(''); });
   f.search.addEventListener('input', () => { q = f.search.value.trim().slice(0, 40); paintTeam(); });
   f.refresh.addEventListener('click', loadStaff);
+  async function markDone(b){
+    if (busy || !b.dataset.done) return;
+    busy = true; b.disabled = true;
+    try { const r = await sb.rpc('audit_feedback_done', { p_key: b.dataset.done }); if (r.error) throw r.error; await Promise.all([loadMine(), staff ? loadStaff() : null]); }
+    catch (e) { b.disabled = false; const m = String((e && e.message) || ''); (staff ? f.msg : f.note).textContent = /not allowed/.test(m) ? "You can't close this feedback." : /audit_feedback_done|schema cache|function/i.test(m) ? 'Run the latest Step 22 SQL in Supabase first.' : errorText(e); }
+    finally { busy = false; }
+  }
+  f.list.addEventListener('click', e => { const b = e.target.closest('[data-done]'); if (b) markDone(b); });
   f.fb.addEventListener('click', e => {
+    const d = e.target.closest('[data-done]'); if (d) return markDone(d);
     const b = e.target.closest('[data-fb]'); if (!b) return;
     const gr = groupPending();
     if (b.dataset.fb === 'all') shareText(gr.map(([au, l]) => remindText(au, l)).join('\n\n'));
@@ -4711,7 +4727,7 @@ const Home = (() => {
     } catch (e) { f.shift.textContent = 'Check your roster'; }
   }
   const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal, audit: f.aud });
-  function open(which){ f.main.classList.add('sub-off'); const all = subs(); Object.keys(all).forEach(k => all[k].classList.toggle('sub-off', k !== which)); window.scrollTo(0, 0); }
+  function open(which){ f.main.classList.add('sub-off'); const all = subs(); Object.keys(all).forEach(k => all[k].classList.toggle('sub-off', k !== which)); toTop(); }
   function close(){ const all = subs(); Object.keys(all).forEach(k => all[k].classList.add('sub-off')); f.main.classList.remove('sub-off'); }
 
   f.tiles.addEventListener('click', e => {
