@@ -449,6 +449,16 @@
   .bal-row .top span{color:var(--muted);font-size:13px;font-weight:600}
   .bal-row .nums{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px;font-size:14px;color:var(--muted)}
   .bal-row .nums b{color:var(--ink);font-size:14.5px}
+  .bal-switch{display:flex;align-items:center;gap:14px;margin-top:12px;padding:12px 14px;border-radius:14px;background:#F3F1FB;cursor:pointer}
+  .bal-switch[hidden]{display:none}
+  .bal-switch input{position:absolute;opacity:0;width:1px;height:1px}
+  .bal-switch .trk{flex:0 0 auto;position:relative;width:50px;height:30px;border-radius:15px;background:#C9C4E4;transition:background .15s}
+  .bal-switch .trk::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(27,24,64,.3);transition:transform .15s}
+  .bal-switch input:checked + .trk{background:#0F9D6E}
+  .bal-switch input:checked + .trk::after{transform:translateX(20px)}
+  .bal-switch input:focus-visible + .trk{outline:3px solid rgba(108,77,246,.5);outline-offset:2px}
+  .bal-switch .lbl b{display:block;font-size:15.5px}
+  .bal-switch .lbl small{display:block;margin-top:2px;font-size:13px;color:var(--muted)}
   .bal-block{margin-top:18px;padding-top:4px;border-top:1px solid var(--line)}
   .bal-block h3{margin:14px 0 0;font-size:16px}
   .br-list{margin-top:14px}
@@ -861,6 +871,11 @@
 
     <section class="card admin-card" id="adminBal" aria-labelledby="hBal" hidden>
       <div class="tv-head"><h2 id="hBal">Leave balances</h2><button type="button" class="linkbtn" id="balRefresh">Refresh</button></div>
+      <label class="bal-switch" id="balSwitchWrap" hidden>
+        <input type="checkbox" id="balSwitch">
+        <span class="trk" aria-hidden="true"></span>
+        <span class="lbl"><b>Show leave balance to everyone</b><small id="balSwitchSub"></small></span>
+      </label>
       <p class="hint" id="balStat"></p>
       <div id="balUpload" hidden></div>
       <div class="pp-tools" style="margin-top:16px"><input id="balSearch" type="search" maxlength="40" placeholder="Search name or ID" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search balances"></div>
@@ -3681,12 +3696,13 @@ const Briefing = (() => {
 const LeaveBalance = (() => {
   const g = id => document.getElementById(id);
   const f = { sec: g('adminBal'), stat: g('balStat'), up: g('balUpload'), search: g('balSearch'), count: g('balCount'), list: g('balList'), msg: g('balMsg'), refresh: g('balRefresh'),
-              tiles: g('balTiles'), asOn: g('balAsOn'), note: g('balNote'), sub: g('tileBalSub') };
+              tiles: g('balTiles'), asOn: g('balAsOn'), note: g('balNote'), sub: g('tileBalSub'), tile: g('tileBal'), sw: g('balSwitch'), swWrap: g('balSwitchWrap'), swSub: g('balSwitchSub') };
   const MONTHS = ['january','february','march','april','may','june','july','august','september','october','november','december'];
   const KINDS = { leave: { title: 'Leave file (PL, SL, CL)', pick: 'Choose leave file', save: 'Save leave balances' },
                   comp:  { title: 'Comp off file', pick: 'Choose comp off file', save: 'Save comp off balances' } };
   const LIST_MAX = 60;
-  let me = null, isAdmin = false, staff = false, rows = [], parsed = { leave: null, comp: null }, busy = false, q = '', seqL = 0;
+  let me = null, isAdmin = false, staff = false, rows = [], parsed = { leave: null, comp: null }, busy = false, q = '', seqL = 0, shown = false;
+  const KEY = 'balance_visible';
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
@@ -3882,6 +3898,31 @@ const LeaveBalance = (() => {
   }
 
   /* ----- everyone: own balance on Home ----- */
+  const paintSwitch = () => {
+    f.sw.checked = shown;
+    f.swSub.textContent = shown ? 'On. Everyone can see their own balance on Home.' : 'Off. Only you can see the Leave balance tile for now.';
+  };
+  function paintTile(){ f.tile.hidden = !(shown || isAdmin); }
+  async function loadSetting(){
+    if (!me) return;
+    try {
+      const r = await sb.from('app_settings').select('value').eq('key', KEY).limit(1);
+      if (r.error) throw r.error;
+      shown = !!(r.data && r.data[0] && r.data[0].value === 'on');
+    } catch (e) { /* keep the last known state */ }
+    paintTile(); paintSwitch();
+    if (shown || isAdmin) loadMine();
+  }
+  async function toggle(){
+    if (!isAdmin) return;
+    const want = f.sw.checked; f.sw.disabled = true;
+    try {
+      const r = await sb.from('app_settings').upsert([{ key: KEY, value: want ? 'on' : 'off' }], { onConflict: 'key' });
+      if (r.error) throw r.error;
+      shown = want; setMsg(want ? 'Leave balance is now visible to everyone.' : 'Leave balance is now hidden from everyone except you.', true);
+    } catch (e) { f.sw.checked = shown; setMsg((e && e.code === '42501') ? "You don't have permission to change this." : errorText(e)); }
+    finally { f.sw.disabled = false; paintTile(); paintSwitch(); }
+  }
   async function loadMine(){
     if (!me) return;
     f.tiles.innerHTML = ''; f.note.textContent = 'Loading…'; f.asOn.textContent = '';
@@ -3906,6 +3947,8 @@ const LeaveBalance = (() => {
     const c = e.target.closest('[data-cancel]'); if (c) { clearKind(c.dataset.cancel); setMsg(''); }
   });
   f.search.addEventListener('input', () => { q = f.search.value.trim().slice(0, 40); paintList(); });
+  f.sw.addEventListener('change', toggle);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && me && !isAdmin) loadSetting(); });
   f.refresh.addEventListener('click', load);
 
   function init(person){
@@ -3913,11 +3956,12 @@ const LeaveBalance = (() => {
     f.sec.hidden = !staff; f.up.hidden = !isAdmin;
     parsed = { leave: null, comp: null }; rows = []; q = ''; f.search.value = ''; setMsg('');
     if (isAdmin) buildUpload();
-    loadMine();
+    shown = false; f.swWrap.hidden = !isAdmin; paintTile(); paintSwitch();
+    loadSetting();
     if (staff) load();
   }
   function refresh(){ if (me && staff) load(); }
-  return { init, refresh, loadMine, parseLeave, parseComp, monthFromTitle, fmt };
+  return { init, refresh, loadMine, loadSetting, parseLeave, parseComp, monthFromTitle, fmt };
 })();
 
 /* =====================================================================
