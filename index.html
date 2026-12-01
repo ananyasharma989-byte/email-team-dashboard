@@ -983,6 +983,13 @@
       <div class="tv-head"><h2 id="hAa">Audits</h2><button type="button" class="linkbtn" id="aaRefresh">Refresh</button></div>
       <div class="chips" id="aaMonths" role="group" aria-label="Month"></div>
       <p class="hint" id="aaStat"></p>
+      <div id="aaScoreBox" style="margin-top:14px">
+        <button type="button" class="btn-share" id="aaScoreMake">Make team scorecard</button>
+        <div id="aaScoreOut" hidden>
+          <img id="aaScoreImg" alt="Team scorecard picture" style="width:100%;border-radius:16px;margin-top:14px">
+          <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="aaScorePhoto">Share photo</button><button type="button" class="btn-copy" id="aaScoreText">Share text</button><button type="button" class="btn-copy" id="aaScoreCopy">Copy text</button></div>
+        </div>
+      </div>
       <div id="aaUpload" hidden>
         <p class="hint" style="margin-top:6px">Upload the audit sheet once a week. Audits already in the app are updated, not added twice.</p>
         <label class="filebtn">Choose audit file
@@ -3042,7 +3049,116 @@ const CardImage = (() => {
     if (!blob) throw new Error('image');
     return blob;
   }
-  return { render, renderTeam, renderAtt, renderHO, praiseFor, PRAISE };
+
+  /* Monthly team scorecard (audit scores) */
+  function drawScore(ctx, dry, m, H){
+    let y = PAD;
+    const T = (txt, x, yy, font, col, al) => { if (dry) return; ctx.font = font; ctx.fillStyle = col; ctx.textAlign = al || 'left'; ctx.fillText(txt, x, yy); };
+    const fit = (txt, maxW, size, weight, face) => { let s = size; ctx.font = `${weight} ${s}px ${face}`; while (ctx.measureText(txt).width > maxW && s > 18) { s -= 1; ctx.font = `${weight} ${s}px ${face}`; } return s; };
+    if (!dry) {
+      const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, C.midnight); g.addColorStop(1, C.deep); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      const r = ctx.createRadialGradient(W * 0.85, 60, 10, W * 0.85, 60, 640); r.addColorStop(0, 'rgba(108,77,246,.55)'); r.addColorStop(1, 'rgba(108,77,246,0)'); ctx.fillStyle = r; ctx.fillRect(0, 0, W, H);
+      rr(ctx, PAD, y, 56, 56, 16); ctx.fillStyle = C.orchid; ctx.fill();
+      ctx.strokeStyle = C.saffron; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      rr(ctx, PAD + 12, y + 18, 32, 22, 4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(PAD + 13, y + 19); ctx.lineTo(PAD + 28, y + 31); ctx.lineTo(PAD + 43, y + 19); ctx.stroke();
+    }
+    ctx.textBaseline = 'alphabetic';
+    T('Email Team', PAD + 74, y + 38, `600 30px ${BODY}`, 'rgba(255,255,255,.88)');
+    y += 56 + 64;
+    T(m.monthLabel, PAD, y + 56, `700 74px ${DISPLAY}`, C.white); y += 78;
+    T('Quality Score', PAD, y + 56, `700 74px ${DISPLAY}`, C.white); y += 78;
+    T('Monthly audit scores have been updated', PAD, y + 34, `500 30px ${BODY}`, 'rgba(255,255,255,.7)'); y += 74;
+
+    // hero number
+    const big = m.avg.toFixed(1);
+    ctx.font = `700 230px ${DISPLAY}`; const bw = ctx.measureText(big).width;
+    T(big, PAD, y + 190, `700 230px ${DISPLAY}`, C.saffron);
+    T('%', PAD + bw + 6, y + 190, `700 100px ${DISPLAY}`, C.saffron);
+    ctx.font = `700 100px ${DISPLAY}`; const pw = ctx.measureText('%').width;
+    const tx = PAD + bw + pw + 40;
+    T('Team average', tx, y + 120, `700 36px ${BODY}`, C.white);
+    T(`${m.audits} audits`, tx, y + 166, `500 30px ${BODY}`, 'rgba(255,255,255,.75)');
+    T(`${m.people} associates`, tx, y + 206, `500 30px ${BODY}`, 'rgba(255,255,255,.75)');
+    y += 236;
+
+    // comparison with last month
+    if (m.prevAvg != null) {
+      const diff = m.avg - m.prevAvg, up = diff >= 0.05, down = diff <= -0.05;
+      const col = up ? C.mint : down ? C.coral : C.soft;
+      const label = `${up ? '▲' : down ? '▼' : '●'} ${up || down ? Math.abs(diff).toFixed(1) + ' pts' : 'No change'}  |  ${m.prevLabel}: ${m.prevAvg.toFixed(1)}%`;
+      ctx.font = `700 30px ${BODY}`; const w = ctx.measureText(label).width + 56;
+      if (!dry) { rr(ctx, PAD, y, w, 64, 32); ctx.fillStyle = 'rgba(255,255,255,.09)'; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke(); }
+      T(label, PAD + 28, y + 43, `700 30px ${BODY}`, col);
+      y += 64 + 36;
+    } else y += 10;
+
+    // band card
+    const cardH = 262;
+    if (!dry) { rr(ctx, PAD, y, IN, cardH, 34); ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1.5; ctx.stroke(); }
+    T('Where our associates stand', PAD + 40, y + 66, `700 34px ${BODY}`, C.white);
+    T("Based on each associate's monthly average", PAD + 40, y + 106, `500 25px ${BODY}`, 'rgba(255,255,255,.62)');
+    const bx = PAD + 40, bwid = IN - 80, by = y + 132, bh = 70, segs = [[m.g, C.mint], [m.a, C.saffron], [m.r, C.coral]].filter(x => x[0] > 0);
+    const tot = segs.reduce((n, x) => n + x[0], 0) || 1, gap = 6, avail = bwid - gap * (segs.length - 1);
+    let widths = segs.map(x => Math.max(60, avail * x[0] / tot)); const ws = widths.reduce((n, x) => n + x, 0); widths = widths.map(x => x * avail / ws);
+    let cx = bx;
+    segs.forEach((sg, i) => {
+      if (!dry) { ctx.save(); rr(ctx, bx, by, bwid, bh, 22); ctx.clip(); ctx.fillStyle = sg[1]; ctx.fillRect(cx, by, widths[i], bh); ctx.restore(); }
+      T(String(sg[0]), cx + widths[i] / 2, by + 47, `700 34px ${BODY}`, C.midnight, 'center');
+      cx += widths[i] + gap;
+    });
+    const leg = [['95% and above', C.mint, bx], ['80% to 95%', C.saffron, bx + bwid * 0.39], ['Below 80%', C.coral, bx + bwid * 0.74]];
+    leg.forEach(l => { if (!dry) { ctx.beginPath(); ctx.arc(l[2] + 9, by + bh + 36, 9, 0, 7); ctx.fillStyle = l[1]; ctx.fill(); } T(l[0], l[2] + 28, by + bh + 45, `500 25px ${BODY}`, 'rgba(255,255,255,.82)'); });
+    y += cardH + 34;
+
+    // tiles
+    const tw = (IN - 40) / 3, th = 190;
+    [[String(m.audits), 'Audits done this month', C.white], [String(m.perfect), 'Audits scored a perfect 100%', C.mint], [String(m.fatal), 'Fatal errors to avoid', C.coral]].forEach((t, i) => {
+      const x = PAD + i * (tw + 20);
+      if (!dry) { rr(ctx, x, y, tw, th, 28); ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1.5; ctx.stroke(); }
+      T(t[0], x + 26, y + 84, `700 72px ${DISPLAY}`, t[2]);
+      ctx.font = `500 25px ${BODY}`; wrap(ctx, t[1], tw - 44).slice(0, 2).forEach((l, j) => T(l, x + 26, y + 124 + j * 32, `500 25px ${BODY}`, 'rgba(255,255,255,.7)'));
+    });
+    y += th + 40;
+
+    // top performers
+    if (m.top.length) {
+      const rowH = 64, topH = 128 + m.top.length * rowH + 18;
+      if (!dry) { rr(ctx, PAD, y, IN, topH, 34); ctx.fillStyle = 'rgba(255,179,33,.10)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,179,33,.35)'; ctx.lineWidth = 1.5; ctx.stroke(); }
+      T(`Top ${m.top.length} performers`, PAD + 40, y + 70, `700 36px ${BODY}`, C.saffron);
+      T(`Highest monthly average. Minimum ${m.minAudits} audits.`, PAD + 40, y + 108, `500 24px ${BODY}`, 'rgba(255,255,255,.62)');
+      m.top.forEach((p, i) => {
+        const ry = y + 128 + i * rowH + 40, cxr = PAD + 40 + 23;
+        if (!dry) { ctx.beginPath(); ctx.arc(cxr, ry - 10, 23, 0, 7); ctx.fillStyle = i < 3 ? C.saffron : 'rgba(255,255,255,.14)'; ctx.fill(); }
+        T(String(i + 1), cxr, ry - 1, `700 25px ${BODY}`, i < 3 ? C.midnight : C.white, 'center');
+        const nx = PAD + 40 + 64, nameW = 400, sz = fit(p.name, nameW, 30, 600, BODY);
+        T(p.name, nx, ry, `600 ${sz}px ${BODY}`, C.white);
+        const barX = nx + nameW + 14, barW = IN - 40 - 64 - nameW - 14 - 130 - 40;
+        if (!dry) { rr(ctx, barX, ry - 20, barW, 14, 7); ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fill(); const f = Math.max(0.04, Math.min(1, (p.avg - 60) / 40)); rr(ctx, barX, ry - 20, barW * f, 14, 7); ctx.fillStyle = C.mint; ctx.fill(); }
+        T(p.avg.toFixed(1) + '%', PAD + IN - 40, ry, `700 30px ${BODY}`, C.white, 'right');
+      });
+      y += topH + 40;
+    }
+
+    // closing message
+    ctx.font = `600 29px ${BODY}`;
+    const lines = wrap(ctx, m.closing, IN - 72), bh2 = lines.length * 40 + 60;
+    if (!dry) { rr(ctx, PAD, y, IN, bh2, 30); ctx.fillStyle = C.saffron; ctx.fill(); }
+    lines.forEach((l, i) => T(l, PAD + 36, y + 56 + i * 40, `600 29px ${BODY}`, C.midnight));
+    y += bh2;
+    return y + PAD;
+  }
+  async function renderScore(m){
+    try { await Promise.all([document.fonts.load(`700 40px "Bricolage Grotesque"`), document.fonts.load(`500 28px "Instrument Sans"`), document.fonts.load(`700 28px "Instrument Sans"`)]); } catch (e) {}
+    const scratch = document.createElement('canvas').getContext('2d');
+    const H = Math.max(Math.ceil(drawScore(scratch, true, m, 0)), 900);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    drawScore(cv.getContext('2d'), false, m, H);
+    const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+    if (!blob) throw new Error('image');
+    return blob;
+  }
+  return { render, renderTeam, renderAtt, renderHO, renderScore, praiseFor, PRAISE };
 })();
 
 /* =====================================================================
@@ -4293,7 +4409,7 @@ const Audit = (() => {
   async function loadStaff(){
     if (!me || !staff) return;
     const mine = ++seqS, ym = monthStaff || (monthStaff = monthsBack()[0]), [from, to] = range(ym);
-    chips(f.aMonths, ym, m => { monthStaff = m; loadStaff(); });
+    chips(f.aMonths, ym, m => { monthStaff = m; g('aaScoreOut').hidden = true; scoreBlob = null; scoreText = ''; loadStaff(); });
     try {
       const [a, p] = await Promise.all([
         sb.from('audits').select('audit_key,audit_date,emp_no,associate_name,auditor_name,score,rag,fatal,fatal_type,improvements,feedback_status').gte('audit_date', from).lte('audit_date', to).order('audit_date', { ascending: false }).limit(1000),
@@ -4387,6 +4503,61 @@ const Audit = (() => {
     } finally { busy = false; f.save.disabled = false; f.cancel.disabled = false; }
   }
 
+
+  /* ----- team scorecard (picture + text) ----- */
+  const MIN_TOP = 3;
+  let scoreBlob = null, scoreUrl = '', scoreText = '';
+  function prevMonth(ym){ let y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1; if (!m) { m = 12; y--; } return `${y}-${String(m).padStart(2, '0')}`; }
+  function nextMonth(ym){ let y = +ym.slice(0, 4), m = +ym.slice(5, 7) + 1; if (m > 12) { m = 1; y++; } return `${y}-${String(m).padStart(2, '0')}`; }
+  function scoreModel(list, prev){
+    const by = new Map();
+    list.forEach(a => { if (!by.has(a.emp_no)) by.set(a.emp_no, { name: a.associate_name, list: [] }); by.get(a.emp_no).list.push(a); });
+    const per = [...by.values()].map(p => ({ name: p.name, n: p.list.length, avg: avgOf(p.list) }));
+    const ym = monthStaff;
+    const top = per.filter(p => p.n >= MIN_TOP).sort((x, y) => y.avg - x.avg || y.n - x.n || x.name.localeCompare(y.name)).slice(0, 10);
+    return { monthLabel: new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+      avg: avgOf(list), audits: list.length, people: per.length, g: per.filter(p => p.avg >= GREEN).length, a: per.filter(p => p.avg >= AMBER && p.avg < GREEN).length, r: per.filter(p => p.avg < AMBER).length,
+      perfect: list.filter(x => Number(x.score) >= 100).length, fatal: list.filter(x => x.fatal).length, top, minAudits: MIN_TOP,
+      prevAvg: prev && prev.audits ? Number(prev.avg_score) : null, prevLabel: new Date(Date.UTC(+prevMonth(ym).slice(0, 4), +prevMonth(ym).slice(5, 7) - 1, 1)).toLocaleDateString('en-GB', { month: 'short' }),
+      closing: `Congratulations to our top performers, and thank you to the whole team. Let's take every associate to 80% and above in ${new Date(Date.UTC(+nextMonth(ym).slice(0, 4), +nextMonth(ym).slice(5, 7) - 1, 1)).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })}. Please check your monthly score with your Supervisor or Manager, and make it a habit to check last month's score after the 1st of every month.` };
+  }
+  function scoreTextOf(m){
+    return [`*Dear Associates,*`, '', `We have updated the Monthly audit scores for the month of *${m.monthLabel}*.`, '',
+      `*TEAM AVERAGE: ${m.avg.toFixed(1)}%*` + (m.prevAvg != null ? ` (Last month's average: ${m.prevAvg.toFixed(1)}%)` : ''), `Audits: ${m.audits} | Associates audited: ${m.people}`, '',
+      m.top.length ? `*Top ${m.top.length} performers*` : '', ...m.top.map((p, i) => `${i + 1}. ${p.name} - ${p.avg.toFixed(1)}%`), '',
+      'Kindly check your monthly average score with your Supervisor/Manager. Please make it a habit to check last month\'s score after the 1st of every month.'].filter((x, i, a) => !(x === '' && (i === 0 || a[i - 1] === ''))).join('\n');
+  }
+  async function makeScore(){
+    if (busy) return;
+    if (!rows.length) { setMsg('No audits in this month yet.'); return; }
+    busy = true; g('aaScoreMake').disabled = true; setMsg('Making the scorecard…', true);
+    try {
+      const [from, to] = range(prevMonth(monthStaff));
+      const r = await sb.rpc('audit_team_stats', { p_from: from, p_to: to });
+      const m = scoreModel(rows, r && !r.error && r.data && r.data[0]);
+      scoreBlob = await CardImage.renderScore(m); scoreText = scoreTextOf(m);
+      if (scoreUrl) URL.revokeObjectURL(scoreUrl);
+      scoreUrl = URL.createObjectURL(scoreBlob); g('aaScoreImg').src = scoreUrl; g('aaScoreOut').hidden = false;
+      setMsg(rows.length >= 1000 ? 'Only the first 1000 audits were used.' : '', false);
+    } catch (e) { setMsg('Could not make the picture. Try again.'); }
+    finally { busy = false; g('aaScoreMake').disabled = false; }
+  }
+  async function scorePhoto(){
+    if (!scoreBlob) return;
+    const file = new File([scoreBlob], `team-scorecard-${monthStaff}.png`, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = scoreUrl; a.download = file.name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setMsg('Picture saved to your phone. Open WhatsApp and attach it.', true);
+  }
+  g('aaScoreMake').addEventListener('click', makeScore);
+  g('aaScorePhoto').addEventListener('click', scorePhoto);
+  g('aaScoreText').addEventListener('click', () => scoreText && shareText(scoreText));
+  g('aaScoreCopy').addEventListener('click', async () => {
+    if (!scoreText) return;
+    try { await navigator.clipboard.writeText(scoreText); } catch (e) { const ta = document.createElement('textarea'); ta.value = scoreText; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} document.body.removeChild(ta); }
+    g('aaScoreCopy').textContent = 'Copied'; setTimeout(() => { g('aaScoreCopy').textContent = 'Copy text'; }, 1600);
+  });
+
   f.file.addEventListener('change', onFile);
   f.save.addEventListener('click', save);
   f.cancel.addEventListener('click', () => { parsed = null; f.file.value = ''; f.prev.hidden = true; setMsg(''); });
@@ -4411,7 +4582,7 @@ const Audit = (() => {
   function init(person){
     me = person; isAdmin = me.role === 'admin'; staff = isAdmin || me.role === 'supervisor'; myNo = digits(me.emp_id);
     monthMine = monthStaff = monthsBack()[0]; rows = []; pending = []; q = ''; f.search.value = ''; parsed = null; setMsg('');
-    f.sec.hidden = !staff; f.up.hidden = !isAdmin;
+    f.sec.hidden = !staff; f.up.hidden = !isAdmin; g('aaScoreOut').hidden = true; scoreBlob = null; scoreText = '';
     loadMine();
     if (staff) loadStaff();
   }
