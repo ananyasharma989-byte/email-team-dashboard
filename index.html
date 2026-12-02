@@ -455,6 +455,27 @@
   .htile{position:relative}
   .tbadge{position:absolute;top:12px;right:12px;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:#E5484D;color:#fff;font-size:13px;font-weight:700;line-height:24px;text-align:center}
   .tbadge[hidden]{display:none}
+  .htile[hidden]{display:none}
+  .tbadge.grn{background:#0F9D6B}
+  .htile.has-bday{border-color:#3DDC97;box-shadow:0 0 0 3px rgba(61,220,151,.25)}
+  .bd-today{margin-top:14px;padding:16px;border-radius:18px;background:#DDF6EC;border:1.5px solid #8FE3BF}
+  .bd-today b{font-size:16.5px;color:#0D5C43}
+  .bd-names{margin:8px 0 12px;font-size:19px;font-weight:700;line-height:1.35}
+  .bd-m{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .bd-m button{padding:8px 13px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font-weight:600;font-size:14px}
+  .bd-m button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .bd-g{display:flex;gap:12px;align-items:flex-start;padding:12px 2px;border-bottom:1px solid var(--line)}
+  .bd-d{flex:0 0 48px;text-align:center}.bd-d b{display:block;font-size:21px;line-height:1.1}.bd-d small{color:var(--muted);font-size:12px}
+  .bd-n{flex:1;min-width:0}
+  .bd-p{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;font-size:15.5px}
+  .bd-x{font-size:12.5px;font-weight:600;color:#B4372A;padding:4px 9px;border-radius:8px;background:#FFE9E5;flex:0 0 auto}
+  .bd-b{flex:0 0 auto;padding:6px 12px;border-radius:10px;border:1.5px solid var(--orchid);background:#F0EDFF;font-size:13px;font-weight:600;color:var(--ink)}
+  .bd-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .bd-form .wide{grid-column:1/-1}
+  .bd-form input,.bd-form select{width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);font-size:16px;background:#fff}
+  #bdManage details{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+  #bdManage summary{font-weight:700;font-size:16px;cursor:pointer}
+
   .htile.has-new{border-color:#D9B5E8;box-shadow:0 0 0 3px rgba(142,47,176,.12)}
   .bal-tiles{grid-template-columns:repeat(2,1fr)}
   .bal-tiles .tile b{font-size:36px}
@@ -665,6 +686,11 @@
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.500-7-10V6z"/><path d="M8.800 12.200l2.200 2.200 4.200-4.400"/></svg></span>
         <b>My audit score</b><small id="tileAuditSub">Scores and areas to improve</small>
       </button>
+      <button type="button" class="htile t-mint" id="tileBday" data-t="birthday" hidden>
+        <span class="tbadge grn" id="bdayBadge" hidden>0</span>
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14v-6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z"/><path d="M5 16.500c2.300 1.600 4.700 1.600 7 0s4.700-1.600 7 0M12 12V8.500M12 5.500c.9.8 1.200 1.500.7 2.400-.5.500-1.500.5-1.400 0-.4-.9 0-1.600.7-2.400z"/></svg></span>
+        <b>Birthdays</b><small id="tileBdaySub">Today and coming up</small>
+      </button>
       <button type="button" class="htile t-coral" id="shareApp">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8"/></svg></span>
         <b>Share app</b><small>Send the link on WhatsApp</small>
@@ -787,6 +813,47 @@
       <p class="hint" id="balAsOn"></p>
       <div class="tiles bal-tiles" id="balTiles"></div>
       <p class="note" id="balNote"></p>
+    </section>
+    </div>
+
+    <div id="homeBirthday" class="sub-off">
+    <button type="button" class="backbtn" id="bdBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
+    <section class="card admin-card" aria-labelledby="hBd" style="margin-top:12px">
+      <h2 id="hBd">Birthdays</h2>
+      <div id="bdToday"></div>
+      <div id="bdOut" hidden style="margin-top:14px">
+        <img id="bdImg" alt="Birthday banner" style="width:100%;border-radius:16px">
+        <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="bdPhoto">Share banner</button><button type="button" class="btn-copy" id="bdText">Share wish</button><button type="button" class="btn-copy" id="bdWish">Copy wish</button></div>
+      </div>
+      <h3 class="au-h">Coming up (next 7 days)</h3>
+      <div id="bdSoon"></div>
+      <h3 class="au-h">By month</h3>
+      <div class="bd-m" id="bdMonths" role="group" aria-label="Month"></div>
+      <p class="hint" id="bdStat"></p>
+      <div id="bdList"></div>
+      <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-copy" id="bdShare">Share month list</button><button type="button" class="btn-copy" id="bdCopy">Copy month list</button></div>
+      <div id="bdManage" hidden>
+        <details>
+          <summary>Manage list</summary>
+          <p class="hint" style="margin-top:8px">Upload the birthday sheet (Employee ID, Name, DOB). People already in the app are updated and nobody is removed. The year of birth is not saved.</p>
+          <label class="filebtn">Choose birthday file<input type="file" id="bdFile" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+          <div id="bdPrev" hidden>
+            <ul class="sum" id="bdSum"></ul>
+            <details class="warn" id="bdWarn" hidden></details>
+            <div class="share-btns" style="margin-top:14px"><button type="button" class="btn-share" id="bdSave">Save list</button><button type="button" class="btn-copy" id="bdCancel">Cancel</button></div>
+          </div>
+          <p class="hint" style="margin-top:16px"><b>Add one person</b></p>
+          <div class="bd-form">
+            <input id="bdName" class="wide" type="text" maxlength="80" placeholder="Name" autocomplete="off" aria-label="Name">
+            <input id="bdId" type="text" maxlength="30" placeholder="Employee ID (optional)" autocomplete="off" autocapitalize="characters" aria-label="Employee ID">
+            <span></span>
+            <select id="bdDay" aria-label="Day"></select>
+            <select id="bdMonth" aria-label="Month"></select>
+            <button type="button" class="btn-share wide" id="bdAdd">Add person</button>
+          </div>
+        </details>
+      </div>
+      <p class="upd-msg" id="bdMsg" role="status" aria-live="polite"></p>
     </section>
     </div>
 
@@ -1227,6 +1294,7 @@ function showHome(me){
   Handover.init(me);
   LeaveBalance.init(me);
   Audit.init(me);
+  Birthday.init(me);
   TeamRoster.init(me);
   AllRoster.init(me);
   Nav.setup(me);
@@ -1246,7 +1314,7 @@ const Refresh = (() => {
     try {
       const { data } = await sb.auth.getSession();
       if (!data || !data.session) { pill.classList.remove('on'); showLogin('Your session ended. Sign in again.'); return; }
-      const jobs = [MyRoster, People, TeamRoster, AllRoster, Logins, TeamView, Attendance, Requests, Briefing, Handover, LeaveBalance, Audit].map(m => { try { return m.refresh && m.refresh(); } catch (e) { return null; } });
+      const jobs = [MyRoster, People, TeamRoster, AllRoster, Logins, TeamView, Attendance, Requests, Briefing, Handover, LeaveBalance, Audit, Birthday].map(m => { try { return m.refresh && m.refresh(); } catch (e) { return null; } });
       try { jobs.push(Audit.loadMine()); jobs.push(LeaveBalance.loadMine()); } catch (e) {}
       await Promise.allSettled(jobs);
       last = Date.now();
@@ -3173,7 +3241,62 @@ const CardImage = (() => {
     if (!blob) throw new Error('image');
     return blob;
   }
-  return { render, renderTeam, renderAtt, renderHO, renderScore, praiseFor, PRAISE };
+
+  /* Birthday banner: names only, confetti, a simple cake */
+  function drawBirthday(ctx, dry, m, H){
+    const names = m.names, n = names.length;
+    const baseSize = n <= 2 ? 96 : n <= 4 ? 84 : n <= 6 ? 70 : n <= 10 ? 58 : 48;
+    const lineH = Math.round(baseSize * 1.3);
+    const fitSize = (txt, maxW, size) => { let s = size; ctx.font = `700 ${s}px ${DISPLAY}`; while (ctx.measureText(txt).width > maxW && s > 28) { s -= 2; ctx.font = `700 ${s}px ${DISPLAY}`; } return s; };
+    const cakeTop = PAD + 56 + 40, cakeH = 250, titleY = cakeTop + cakeH + 40;
+    const namesTop = titleY + 150 + 36, namesBottom = namesTop + n * lineH;
+    const wishY = namesBottom + 40, endY = wishY + 60 + 90 + 70 + PAD;
+    if (dry) return endY;
+    const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#12102E'); g.addColorStop(1, '#2A1B5B'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const r1 = ctx.createRadialGradient(W * 0.5, cakeTop + 120, 10, W * 0.5, cakeTop + 120, 620); r1.addColorStop(0, 'rgba(255,179,33,.30)'); r1.addColorStop(1, 'rgba(255,179,33,0)'); ctx.fillStyle = r1; ctx.fillRect(0, 0, W, H);
+    // confetti (fixed pattern so the same names give the same banner)
+    let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const cols = [C.saffron, C.mint, C.coral, '#8E7BFF', '#FFFFFF', '#FF8BD0'];
+    for (let i = 0; i < 110; i++) {
+      const x = rnd() * W, y = rnd() * H, s = 8 + rnd() * 12, c = cols[i % cols.length], t = rnd();
+      if (y > namesTop - 30 && y < namesBottom + 30 && x > PAD - 40 && x < W - PAD + 40) continue;
+      if (y > cakeTop && y < cakeTop + cakeH && x > W / 2 - 230 && x < W / 2 + 230) continue;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rnd() * 6.28); ctx.globalAlpha = 0.85; ctx.fillStyle = c;
+      if (t < 0.4) ctx.fillRect(-s / 2, -s / 4, s, s / 2); else if (t < 0.75) { ctx.beginPath(); ctx.arc(0, 0, s / 2.4, 0, 7); ctx.fill(); } else { ctx.beginPath(); for (let k = 0; k < 5; k++) { const a = k * 1.2566 - 1.5708, a2 = a + 0.6283; ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s); ctx.lineTo(Math.cos(a2) * s * 0.45, Math.sin(a2) * s * 0.45); } ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+    }
+    // brand
+    rr(ctx, PAD, PAD, 56, 56, 16); ctx.fillStyle = C.orchid; ctx.fill();
+    ctx.strokeStyle = C.saffron; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    rr(ctx, PAD + 12, PAD + 18, 32, 22, 4); ctx.stroke(); ctx.beginPath(); ctx.moveTo(PAD + 13, PAD + 19); ctx.lineTo(PAD + 28, PAD + 31); ctx.lineTo(PAD + 43, PAD + 19); ctx.stroke();
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(255,255,255,.88)'; ctx.font = `600 30px ${BODY}`; ctx.fillText('Email Team', PAD + 74, PAD + 38);
+    // cake
+    const cx = W / 2, by = cakeTop + cakeH;
+    ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.beginPath(); ctx.ellipse(cx, by + 6, 270, 22, 0, 0, 7); ctx.fill();
+    const layer = (w, h, y, col, frost) => { rr(ctx, cx - w / 2, y - h, w, h, 18); ctx.fillStyle = col; ctx.fill(); ctx.fillStyle = frost; rr(ctx, cx - w / 2, y - h, w, 22, 11); ctx.fill(); for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(cx - w / 2 + 28 + i * ((w - 56) / 5), y - h + 22, 13, 0, Math.PI); ctx.fill(); } };
+    layer(440, 84, by, C.coral, '#FFFFFF'); layer(320, 74, by - 84, C.saffron, '#FFFFFF'); layer(200, 64, by - 158, C.orchid, '#FFE9A8');
+    [-52, 0, 52].forEach(dx => { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(cx + dx - 6, by - 222 - 44, 12, 44); ctx.fillStyle = C.saffron; ctx.beginPath(); ctx.ellipse(cx + dx, by - 222 - 58, 9, 15, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#FFF3C4'; ctx.beginPath(); ctx.ellipse(cx + dx, by - 222 - 54, 4, 8, 0, 0, 7); ctx.fill(); });
+    // title
+    ctx.textAlign = 'center'; ctx.fillStyle = C.saffron; let ts = 128; ctx.font = `700 ${ts}px ${DISPLAY}`; while (ctx.measureText('Happy Birthday!').width > IN && ts > 60) { ts -= 4; ctx.font = `700 ${ts}px ${DISPLAY}`; }
+    ctx.fillText('Happy Birthday!', cx, titleY + 120);
+    // names
+    names.forEach((nm, i) => { const sz = fitSize(nm, IN - 40, baseSize); ctx.font = `700 ${sz}px ${DISPLAY}`; ctx.fillStyle = C.white; ctx.fillText(nm, cx, namesTop + i * lineH + baseSize); });
+    // wish and date
+    ctx.fillStyle = 'rgba(255,255,255,.86)'; ctx.font = `500 36px ${BODY}`; ctx.fillText('Wishing you a wonderful year ahead!', cx, wishY + 40);
+    if (m.dateLabel) { ctx.fillStyle = C.saffron; ctx.font = `600 30px ${BODY}`; ctx.fillText(m.dateLabel, cx, wishY + 100); }
+    return endY;
+  }
+  async function renderBirthday(m){
+    try { await Promise.all([document.fonts.load(`700 40px "Bricolage Grotesque"`), document.fonts.load(`500 28px "Instrument Sans"`), document.fonts.load(`600 28px "Instrument Sans"`)]); } catch (e) {}
+    const scratch = document.createElement('canvas').getContext('2d');
+    const H = Math.max(Math.ceil(drawBirthday(scratch, true, m, 0)), 1080);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    drawBirthday(cv.getContext('2d'), false, m, H);
+    const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+    if (!blob) throw new Error('image');
+    return blob;
+  }
+  return { render, renderTeam, renderAtt, renderHO, renderScore, renderBirthday, praiseFor, PRAISE };
 })();
 
 /* =====================================================================
@@ -4611,6 +4734,227 @@ const Audit = (() => {
 })();
 
 /* =====================================================================
+   BIRTHDAYS  (list kept on its own, not tied to any team; admin and supervisors see it)
+   ===================================================================== */
+const Birthday = (() => {
+  const g = id => document.getElementById(id);
+  const f = { tile: g('tileBday'), sub: g('tileBdaySub'), badge: g('bdayBadge'), today: g('bdToday'), out: g('bdOut'), img: g('bdImg'), photo: g('bdPhoto'), text: g('bdText'), wish: g('bdWish'),
+              soon: g('bdSoon'), months: g('bdMonths'), stat: g('bdStat'), list: g('bdList'), share: g('bdShare'), copy: g('bdCopy'), manage: g('bdManage'),
+              file: g('bdFile'), prev: g('bdPrev'), sum: g('bdSum'), warn: g('bdWarn'), save: g('bdSave'), cancel: g('bdCancel'), nm: g('bdName'), id: g('bdId'), dd: g('bdDay'), mm: g('bdMonth'), add: g('bdAdd'), msg: g('bdMsg') };
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  let me = null, staff = false, isAdmin = false, rows = [], mon = 1, parsed = null, busy = false, bannerBlob = null, bannerUrl = '', wishText = '', armed = null, seq = 0;
+
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
+  const isLeap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const dim = (m, y) => [31, isLeap(y) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+  const nowParts = () => { const [y, m, d] = istDate(0).split('-').map(Number); return { y, m, d }; };
+  /* 29 Feb is celebrated on 28 Feb in years that are not leap years */
+  const effDay = (r, y) => (r.birth_month === 2 && r.birth_day === 29 && !isLeap(y) ? 28 : r.birth_day);
+  const onDate = (m, d, y) => rows.filter(r => r.birth_month === m && effDay(r, y) === d).sort((a, b) => a.name.localeCompare(b.name));
+  const wdOf = (y, m, d) => WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  function plusDays(n){ const t = nowParts(), dt = new Date(Date.UTC(t.y, t.m - 1, t.d + n)); return { y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate() }; }
+  const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+  const keyFor = (id, name) => { const k = String(id || '').toUpperCase().replace(/\s+/g, ''); return k || 'NA-' + slug(name); };
+  const wishOf = names => ['🎂 *Happy Birthday!* 🎉', '', 'Wishing a very happy birthday to:', ...names.map(n => `• ${n}`), '', 'Have a wonderful year ahead! 🎈', '- Email Team'].join('\n');
+
+  async function load(){
+    if (!me || !staff) return;
+    const mine = ++seq;
+    try {
+      const r = await sb.from('birthdays').select('id,emp_id,name,birth_month,birth_day').order('birth_month').order('birth_day').limit(3000);
+      if (r.error) throw r.error;
+      if (mine !== seq) return;
+      rows = r.data || [];
+      paintTile(); if (visible()) paint();
+    } catch (e) {
+      if (mine !== seq) return;
+      rows = []; f.sub.textContent = /birthdays|relation|schema cache|does not exist/i.test(String((e && e.message) || '')) ? 'Run the Step 23 SQL first' : 'Could not load';
+    }
+  }
+  const visible = () => !!g('homeBirthday') && !g('homeBirthday').classList.contains('sub-off');
+
+  function paintTile(){
+    const t = nowParts(), tod = onDate(t.m, t.d, t.y);
+    f.tile.classList.toggle('has-bday', tod.length > 0);
+    f.badge.hidden = !tod.length; f.badge.textContent = String(tod.length);
+    if (tod.length) f.sub.textContent = 'Today: ' + tod.slice(0, 2).map(x => x.name.split(' ')[0]).join(', ') + (tod.length > 2 ? ` +${tod.length - 2}` : '');
+    else { const nx = nextOne(); f.sub.textContent = rows.length ? (nx ? `Next: ${nx.names[0].split(' ')[0]}${nx.names.length > 1 ? ` +${nx.names.length - 1}` : ''}, ${nx.d} ${MON[nx.m - 1]}` : 'No birthdays today') : 'Today and coming up'; }
+  }
+  function nextOne(){ for (let i = 1; i <= 366; i++) { const p = plusDays(i), l = onDate(p.m, p.d, p.y); if (l.length) return { m: p.m, d: p.d, names: l.map(x => x.name) }; } return null; }
+
+  function groupRows(list, y){
+    const by = new Map(); list.forEach(r => { const d = effDay(r, y); if (!by.has(d)) by.set(d, []); by.get(d).push(r); });
+    return [...by.entries()].sort((a, b) => a[0] - b[0]);
+  }
+  function row(day, wd, list, m){
+    return `<div class="bd-g"><div class="bd-d"><b>${day}</b><small>${esc(wd)}</small></div><div class="bd-n">${list.map(r => `<div class="bd-p"><span>${esc(r.name)}</span>${isAdmin ? `<button type="button" class="bd-x" data-del="${esc(r.id)}" aria-label="Remove ${esc(r.name)}">Remove</button>` : ''}</div>`).join('')}</div><button type="button" class="bd-b" data-banner="${m}-${day}">Banner</button></div>`;
+  }
+  function paint(){
+    if (!staff) return;
+    const t = nowParts(), tod = onDate(t.m, t.d, t.y);
+    f.today.innerHTML = tod.length
+      ? `<div class="bd-today"><b>Today's birthday${tod.length === 1 ? '' : 's'}</b><div class="bd-names">${tod.map(x => esc(x.name)).join('<br>')}</div><button type="button" class="btn-share" data-banner="${t.m}-${t.d}">Make birthday banner</button></div>`
+      : `<p class="note">${rows.length ? 'No birthdays today.' : 'No birthday list yet.' + (isAdmin ? ' Add it under Manage list below.' : '')}</p>`;
+    let soon = '';
+    for (let i = 1; i <= 7; i++) { const p = plusDays(i), l = onDate(p.m, p.d, p.y); if (l.length) soon += row(p.d, `${wdOf(p.y, p.m, p.d)} ${MON[p.m - 1]}`, l, p.m); }
+    f.soon.innerHTML = soon || '<p class="note">No birthdays in the next 7 days.</p>';
+    f.months.innerHTML = MON.map((x, i) => `<button type="button" data-mon="${i + 1}" class="${i + 1 === mon ? 'on' : ''}">${x} ${rows.filter(r => r.birth_month === i + 1).length || ''}</button>`.replace(' </', '</')).join('');
+    const yr = mon >= t.m ? t.y : t.y + 1, list = rows.filter(r => r.birth_month === mon);
+    f.stat.textContent = `${FULL[mon - 1]}: ${list.length} birthday${list.length === 1 ? '' : 's'}`;
+    f.list.innerHTML = groupRows(list, yr).map(([d, l]) => row(d, wdOf(yr, mon, d), l, mon)).join('') || '<p class="note">Nobody has a birthday in this month.</p>';
+    f.share.hidden = f.copy.hidden = !list.length;
+  }
+  const monthText = () => {
+    const t = nowParts(), yr = mon >= t.m ? t.y : t.y + 1, list = rows.filter(r => r.birth_month === mon);
+    return [`*Birthdays in ${FULL[mon - 1]}* 🎂`, '', ...groupRows(list, yr).flatMap(([d, l]) => l.map(r => `${d} ${MON[mon - 1]} - ${r.name}`))].join('\n');
+  };
+  async function shareText(t){
+    if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  }
+  async function copyText(t, btn, label){
+    try { await navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} document.body.removeChild(ta); }
+    btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = label; }, 1600);
+  }
+
+  async function banner(m, d){
+    const t = nowParts(), yr = (m > t.m || (m === t.m && d >= t.d)) ? t.y : t.y + 1, names = onDate(m, d, yr).map(x => x.name);
+    if (!names.length) return;
+    setMsg('Making the banner…', true);
+    try {
+      bannerBlob = await CardImage.renderBirthday({ names, dateLabel: `${wdOf(yr, m, d)}, ${d} ${FULL[m - 1]}` });
+      wishText = wishOf(names);
+      if (bannerUrl) URL.revokeObjectURL(bannerUrl);
+      bannerUrl = URL.createObjectURL(bannerBlob); f.img.src = bannerUrl; f.out.hidden = false; setMsg('');
+      f.out.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (e) { setMsg('Could not make the banner. Try again.'); }
+  }
+  async function sharePhoto(){
+    if (!bannerBlob) return;
+    const file = new File([bannerBlob], 'birthday-banner.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = bannerUrl; a.download = file.name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setMsg('Picture saved to your phone. Open WhatsApp and attach it.', true);
+  }
+
+  /* ----- manage (admin) ----- */
+  async function remove(btn){
+    const id = btn.dataset.del;
+    if (armed !== id) { armed = id; btn.textContent = 'Sure?'; setTimeout(() => { if (armed === id) { armed = null; if (btn.isConnected) btn.textContent = 'Remove'; } }, 3000); return; }
+    armed = null; btn.disabled = true;
+    try { const r = await sb.from('birthdays').delete().eq('id', id); if (r.error) throw r.error; await load(); setMsg('Removed.', true); }
+    catch (e) { btn.disabled = false; setMsg(errorText(e)); }
+  }
+  async function addOne(){
+    if (busy) return;
+    const name = f.nm.value.replace(/\s+/g, ' ').trim(), m = +f.mm.value, d = +f.dd.value;
+    if (!name) { setMsg('Enter the name.'); return; }
+    if (!m || !d) { setMsg('Choose the day and month.'); return; }
+    if (d > dim(m, 2024)) { setMsg(`${FULL[m - 1]} does not have ${d} days.`); return; }
+    busy = true; f.add.disabled = true;
+    try {
+      const r = await sb.from('birthdays').upsert({ emp_id: keyFor(f.id.value, name), name: name.slice(0, 80), birth_month: m, birth_day: d }, { onConflict: 'emp_id' });
+      if (r.error) throw r.error;
+      f.nm.value = ''; f.id.value = ''; setMsg(`${name} added.`, true); await load();
+    } catch (e) { setMsg(/birthdays|relation|schema cache/i.test(String((e && e.message) || '')) ? 'Run the Step 23 SQL in Supabase first.' : errorText(e)); }
+    finally { busy = false; f.add.disabled = false; }
+  }
+
+  const isoOf = n => new Date(Date.UTC(1899, 11, 30) + Math.round(n) * 86400000);
+  const MONIDX = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  function dobParts(v){
+    if (v instanceof Date && !isNaN(v)) return { m: v.getUTCMonth() + 1, d: v.getUTCDate() };
+    if (typeof v === 'number' && v > 1 && v < 80000) { const dt = isoOf(v); return { m: dt.getUTCMonth() + 1, d: dt.getUTCDate() }; }
+    const s = String(v == null ? '' : v).trim(); let x;
+    if ((x = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))) return { m: +x[2], d: +x[3] };
+    if ((x = /^(\d{1,2})[-\/. ](\d{1,2})[-\/. ](\d{2,4})$/.exec(s))) return { m: +x[2], d: +x[1] };          // day first
+    if ((x = /^(\d{1,2})[-\/. ]([A-Za-z]{3})[a-z]*[-\/. ,]*(\d{2,4})?$/.exec(s))) return MONIDX[x[2].toLowerCase()] ? { m: MONIDX[x[2].toLowerCase()], d: +x[1] } : null;
+    return null;
+  }
+  async function parseFile(buf){
+    const book = await Xlsx.open(buf);
+    let grid = null, hi = -1, c = null;
+    for (const nm of book.names) {
+      const gr = await book.sheet(nm); if (!gr) continue;
+      for (let i = 0; i < Math.min(gr.length, 15); i++) {
+        const h = (gr[i] || []).map(x => String(x == null ? '' : x).trim().toLowerCase());
+        const di = h.findIndex(x => /dob|birth/.test(x)), ni = h.findIndex(x => /^(employee )?name$|^name\b|associate name/.test(x));
+        if (di >= 0 && ni >= 0) { grid = gr; hi = i; c = { dob: di, name: ni, id: h.findIndex(x => /employee id|emp.?id|^id$|employee code/.test(x)) }; break; }
+      }
+      if (grid) break;
+    }
+    if (!grid) throw new Error('no-header');
+    const out = { rows: [], warnings: [] }, seen = new Set();
+    grid.slice(hi + 1).forEach((r, i) => {
+      if (!r || (r[c.name] == null && r[c.dob] == null)) return;
+      const name = String(r[c.name] == null ? '' : r[c.name]).replace(/\s+/g, ' ').trim(), where = `Row ${hi + i + 2}`;
+      const p = dobParts(r[c.dob]);
+      if (!name) { out.warnings.push(`${where}: no name. Skipped.`); return; }
+      if (!p || p.m < 1 || p.m > 12 || p.d < 1 || p.d > dim(p.m, 2024)) { out.warnings.push(`${where}: ${name} has a date of birth I could not read. Skipped.`); return; }
+      const key = keyFor(c.id >= 0 ? r[c.id] : '', name);
+      if (seen.has(key)) { out.warnings.push(`${where}: ${name} (${key}) appears twice. The first one was used.`); return; }
+      seen.add(key); out.rows.push({ emp_id: key.slice(0, 40), name: name.slice(0, 80), birth_month: p.m, birth_day: p.d });
+    });
+    if (!out.rows.length) throw new Error('empty');
+    return out;
+  }
+  async function onFile(){
+    const file = f.file.files && f.file.files[0]; f.prev.hidden = true; parsed = null; setMsg('');
+    if (!file) return; setMsg('Reading the file…');
+    try {
+      parsed = await parseFile(await file.arrayBuffer());
+      const per = Array(12).fill(0); parsed.rows.forEach(x => per[x.birth_month - 1]++);
+      f.sum.innerHTML = [`File: <b>${esc(file.name)}</b>`, `People: <b>${parsed.rows.length}</b>`, `Per month: ${per.map((n, i) => `${MON[i]} ${n}`).join(', ')}`].map(l => `<li>${l}</li>`).join('');
+      f.warn.hidden = !parsed.warnings.length;
+      if (parsed.warnings.length) f.warn.innerHTML = `<summary>${parsed.warnings.length} thing${parsed.warnings.length === 1 ? '' : 's'} to check</summary><ul>${parsed.warnings.slice(0, 30).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+      f.prev.hidden = false; setMsg('');
+    } catch (e) {
+      const m = e && e.message;
+      setMsg(m === 'not-excel' ? 'This is not an Excel file. Choose the .xlsx file.' : m === 'no-header' ? 'Could not find the columns. The sheet needs Name and DOB columns (and Employee ID).' : m === 'empty' ? 'No people were found in this file.' : errorText(e));
+      f.file.value = '';
+    }
+  }
+  async function saveFile(){
+    if (busy || !parsed || !isAdmin) return;
+    busy = true; f.save.disabled = true; f.cancel.disabled = true; setMsg('Saving…', true);
+    try {
+      for (let i = 0; i < parsed.rows.length; i += 100) { const r = await sb.from('birthdays').upsert(parsed.rows.slice(i, i + 100), { onConflict: 'emp_id' }); if (r.error) throw r.error; }
+      const n = parsed.rows.length; parsed = null; f.file.value = ''; f.prev.hidden = true; setMsg(`${n} people saved.`, true); await load();
+    } catch (e) { setMsg(/birthdays|relation|schema cache/i.test(String((e && e.message) || '')) ? 'Run the Step 23 SQL in Supabase first.' : e && e.code === '42501' ? "You don't have permission to change the list." : errorText(e)); }
+    finally { busy = false; f.save.disabled = false; f.cancel.disabled = false; }
+  }
+
+  f.today.addEventListener('click', e => { const b = e.target.closest('[data-banner]'); if (b) { const [m, d] = b.dataset.banner.split('-').map(Number); banner(m, d); } });
+  const listClick = e => {
+    const b = e.target.closest('[data-banner]'); if (b) { const [m, d] = b.dataset.banner.split('-').map(Number); return banner(m, d); }
+    const x = e.target.closest('[data-del]'); if (x) remove(x);
+  };
+  f.soon.addEventListener('click', listClick); f.list.addEventListener('click', listClick);
+  f.months.addEventListener('click', e => { const b = e.target.closest('[data-mon]'); if (b) { mon = +b.dataset.mon; paint(); } });
+  f.photo.addEventListener('click', sharePhoto);
+  f.text.addEventListener('click', () => wishText && shareText(wishText));
+  f.wish.addEventListener('click', () => wishText && copyText(wishText, f.wish, 'Copy wish'));
+  f.share.addEventListener('click', () => shareText(monthText()));
+  f.copy.addEventListener('click', () => copyText(monthText(), f.copy, 'Copy month list'));
+  f.file.addEventListener('change', onFile); f.save.addEventListener('click', saveFile);
+  f.cancel.addEventListener('click', () => { parsed = null; f.file.value = ''; f.prev.hidden = true; setMsg(''); });
+  f.add.addEventListener('click', addOne);
+  f.dd.innerHTML = '<option value="">Day</option>' + Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
+  f.mm.innerHTML = '<option value="">Month</option>' + FULL.map((x, i) => `<option value="${i + 1}">${x}</option>`).join('');
+
+  function init(person){
+    me = person; isAdmin = me.role === 'admin'; staff = isAdmin || me.role === 'supervisor';
+    rows = []; parsed = null; bannerBlob = null; wishText = ''; f.out.hidden = true; f.prev.hidden = true; setMsg('');
+    mon = nowParts().m; f.tile.hidden = !staff; f.manage.hidden = !isAdmin;
+    if (staff) load();
+  }
+  return { init, refresh: () => (me && staff ? load() : null), paint, parseFile, dobParts };
+})();
+
+/* =====================================================================
    LEAVE BALANCE  (PL / SL / CL file and comp off file, uploaded separately)
    ===================================================================== */
 const LeaveBalance = (() => {
@@ -4889,7 +5233,7 @@ const LeaveBalance = (() => {
    ===================================================================== */
 const Home = (() => {
   const g = id => document.getElementById(id);
-  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), bal: g('homeBalance'), balBack: g('balBack'), aud: g('homeAudit'), audBack: g('auBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
+  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), bal: g('homeBalance'), balBack: g('balBack'), aud: g('homeAudit'), audBack: g('auBack'), bday: g('homeBirthday'), bdayBack: g('bdBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
   const QUOTES = [
     ['Small steps every day add up to big results.', ''],
     ['You have the right to do your work, not to the fruits of it. So do it well and let go.', 'Bhagavad Gita'],
@@ -4976,7 +5320,7 @@ const Home = (() => {
       f.shift.textContent = shiftText(r.data && r.data[0] && r.data[0].code);
     } catch (e) { f.shift.textContent = 'Check your roster'; }
   }
-  const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal, audit: f.aud });
+  const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal, audit: f.aud, birthday: f.bday });
   function open(which){ f.main.classList.add('sub-off'); const all = subs(); Object.keys(all).forEach(k => all[k].classList.toggle('sub-off', k !== which)); toTop(); }
   function close(){ const all = subs(); Object.keys(all).forEach(k => all[k].classList.add('sub-off')); f.main.classList.remove('sub-off'); }
 
@@ -4987,6 +5331,7 @@ const Home = (() => {
     else if (t === 'brief') { open('brief'); Briefing.refresh(); }
     else if (t === 'balance') { open('balance'); LeaveBalance.loadMine(); }
     else if (t === 'audit') { open('audit'); Audit.loadMine(); }
+    else if (t === 'birthday') { open('birthday'); Birthday.paint(); }
     else if (t === 'shift') { Nav.go('roster'); Nav.pick('roster', 'myRoster'); }
     else if (t === 'leave') { Nav.go('roster'); Nav.pick('roster', 'myReq'); }
   });
@@ -4994,6 +5339,7 @@ const Home = (() => {
   f.briefBack.addEventListener('click', close);
   f.balBack.addEventListener('click', close);
   f.audBack.addEventListener('click', close);
+  f.bdayBack.addEventListener('click', close);
 
   function init(me){
     close(); paintQuote(); loadShift(me);
