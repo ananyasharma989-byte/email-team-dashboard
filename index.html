@@ -2818,7 +2818,7 @@ const CardImage = (() => {
 
   async function render(me, dateStr, d, audits){
     try {
-      await Promise.all([document.fonts.load(`700 40px "Bricolage Grotesque"`), document.fonts.load(`500 28px "Instrument Sans"`)]);
+      await Promise.all([document.fonts.load(`700 40px "Bricolage Grotesque"`), document.fonts.load(`800 40px "Bricolage Grotesque"`), document.fonts.load(`italic 500 28px "Instrument Sans"`), document.fonts.load(`500 28px "Instrument Sans"`)]);
     } catch (e) { /* fall back to system fonts */ }
     const scratch = document.createElement('canvas').getContext('2d');
     const H = Math.max(Math.ceil(draw(scratch, true, me, dateStr, d, audits, 0)), 1000);
@@ -3243,51 +3243,70 @@ const CardImage = (() => {
   }
 
   /* Birthday banner: names only, confetti, a simple cake */
+  const LOGO = new Image(); LOGO.src = 'data:image/png;base64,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';
   function drawBirthday(ctx, dry, m, H){
-    const names = m.names, n = names.length;
-    const baseSize = n <= 2 ? 96 : n <= 4 ? 84 : n <= 6 ? 70 : n <= 10 ? 58 : 48;
-    const lineH = Math.round(baseSize * 1.3);
-    const fitSize = (txt, maxW, size) => { let s = size; ctx.font = `700 ${s}px ${DISPLAY}`; while (ctx.measureText(txt).width > maxW && s > 28) { s -= 2; ctx.font = `700 ${s}px ${DISPLAY}`; } return s; };
-    const cakeTop = PAD + 56 + 40, cakeH = 250, titleY = cakeTop + cakeH + 40;
-    const namesTop = titleY + 150 + 36, namesBottom = namesTop + n * lineH;
-    const wishY = namesBottom + 40, endY = wishY + 60 + 90 + 70 + PAD;
+    const names = m.names, n = names.length, cx = W / 2;
+    const baseSize = n <= 2 ? 92 : n <= 4 ? 80 : n <= 6 ? 66 : n <= 10 ? 54 : 44;
+    const lineH = Math.round(baseSize * 1.28);
+    const fitSize = (txt, maxW, size) => { let s = size; ctx.font = `700 ${s}px ${DISPLAY}`; while (ctx.measureText(txt).width > maxW && s > 26) { s -= 2; ctx.font = `700 ${s}px ${DISPLAY}`; } return s; };
+    ctx.font = `italic 500 38px ${BODY}`;
+    const qLines = m.quote ? wrap(ctx, m.quote, IN - 120) : [];
+    const cakeTop = PAD + 165, cakeH = 250, titleY = cakeTop + cakeH + 34;
+    const panelTop = titleY + 150, panelPad = 44, namesTop = panelTop + panelPad, panelH = n * lineH + panelPad * 2 - 8;
+    const qTop = panelTop + panelH + 50, qH = qLines.length * 54;
+    const endY = qTop + qH + (m.dateLabel ? 70 : 0) + 120 + PAD;
     if (dry) return endY;
-    const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#12102E'); g.addColorStop(1, '#2A1B5B'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    const r1 = ctx.createRadialGradient(W * 0.5, cakeTop + 120, 10, W * 0.5, cakeTop + 120, 620); r1.addColorStop(0, 'rgba(255,179,33,.30)'); r1.addColorStop(1, 'rgba(255,179,33,0)'); ctx.fillStyle = r1; ctx.fillRect(0, 0, W, H);
-    // confetti (fixed pattern so the same names give the same banner)
-    let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    // background
+    const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0E0C26'); g.addColorStop(0.55, '#26185A'); g.addColorStop(1, '#3A1E6B'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const r1 = ctx.createRadialGradient(cx, cakeTop + 130, 10, cx, cakeTop + 130, 640); r1.addColorStop(0, 'rgba(255,179,33,.38)'); r1.addColorStop(1, 'rgba(255,179,33,0)'); ctx.fillStyle = r1; ctx.fillRect(0, 0, W, H);
+    // light rays
+    ctx.save(); ctx.translate(cx, cakeTop + 130); for (let i = 0; i < 14; i++) { ctx.rotate(Math.PI / 7); ctx.fillStyle = 'rgba(255,214,120,.05)'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-60, -900); ctx.lineTo(60, -900); ctx.closePath(); ctx.fill(); } ctx.restore();
+    // bunting
+    const flags = [C.saffron, C.coral, C.mint, '#8E7BFF', '#FF8BD0'];
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 20); ctx.quadraticCurveTo(cx, 120, W, 20); ctx.stroke();
+    for (let i = 1; i < 14; i++) { const t = i / 14, x = t * W, y = (1 - t) * (1 - t) * 20 + 2 * t * (1 - t) * 120 + t * t * 20 + 2; ctx.fillStyle = flags[i % flags.length]; ctx.beginPath(); ctx.moveTo(x - 18, y); ctx.lineTo(x + 18, y); ctx.lineTo(x, y + 44); ctx.closePath(); ctx.fill(); }
+    // confetti
+    let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     const cols = [C.saffron, C.mint, C.coral, '#8E7BFF', '#FFFFFF', '#FF8BD0'];
-    for (let i = 0; i < 110; i++) {
-      const x = rnd() * W, y = rnd() * H, s = 8 + rnd() * 12, c = cols[i % cols.length], t = rnd();
-      if (y > namesTop - 30 && y < namesBottom + 30 && x > PAD - 40 && x < W - PAD + 40) continue;
-      if (y > cakeTop && y < cakeTop + cakeH && x > W / 2 - 230 && x < W / 2 + 230) continue;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(rnd() * 6.28); ctx.globalAlpha = 0.85; ctx.fillStyle = c;
+    for (let i = 0; i < 130; i++) {
+      const x = rnd() * W, y = 140 + rnd() * (H - 140), s = 8 + rnd() * 13, c = cols[i % cols.length], t = rnd();
+      if (y > panelTop - 20 && y < panelTop + panelH + 20 && x > PAD - 40 && x < W - PAD + 40) continue;
+      if (y > cakeTop && y < cakeTop + cakeH && x > cx - 240 && x < cx + 240) continue;
+      if (y > qTop - 10 && y < qTop + qH + 10 && x > PAD && x < W - PAD) continue;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rnd() * 6.28); ctx.globalAlpha = 0.9; ctx.fillStyle = c;
       if (t < 0.4) ctx.fillRect(-s / 2, -s / 4, s, s / 2); else if (t < 0.75) { ctx.beginPath(); ctx.arc(0, 0, s / 2.4, 0, 7); ctx.fill(); } else { ctx.beginPath(); for (let k = 0; k < 5; k++) { const a = k * 1.2566 - 1.5708, a2 = a + 0.6283; ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s); ctx.lineTo(Math.cos(a2) * s * 0.45, Math.sin(a2) * s * 0.45); } ctx.closePath(); ctx.fill(); }
       ctx.restore();
     }
-    // brand
-    rr(ctx, PAD, PAD, 56, 56, 16); ctx.fillStyle = C.orchid; ctx.fill();
-    ctx.strokeStyle = C.saffron; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    rr(ctx, PAD + 12, PAD + 18, 32, 22, 4); ctx.stroke(); ctx.beginPath(); ctx.moveTo(PAD + 13, PAD + 19); ctx.lineTo(PAD + 28, PAD + 31); ctx.lineTo(PAD + 43, PAD + 19); ctx.stroke();
-    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(255,255,255,.88)'; ctx.font = `600 30px ${BODY}`; ctx.fillText('Email Team', PAD + 74, PAD + 38);
+    // brand: Praxis wordmark (replace with the logo image later if wanted)
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    if (LOGO.complete && LOGO.naturalWidth) { const lh = 84, lw = lh * LOGO.naturalWidth / LOGO.naturalHeight; ctx.drawImage(LOGO, PAD, 122, lw, lh); }
+    else { ctx.fillStyle = C.white; ctx.font = `800 52px ${DISPLAY}`; ctx.fillText('praxis', PAD, 178); }
+    ctx.fillStyle = 'rgba(255,255,255,.72)'; ctx.font = `500 22px ${BODY}`; ctx.fillText("Services Pvt. Ltd.", PAD + 4, 232);
     // cake
-    const cx = W / 2, by = cakeTop + cakeH;
+    const by = cakeTop + cakeH;
     ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.beginPath(); ctx.ellipse(cx, by + 6, 270, 22, 0, 0, 7); ctx.fill();
     const layer = (w, h, y, col, frost) => { rr(ctx, cx - w / 2, y - h, w, h, 18); ctx.fillStyle = col; ctx.fill(); ctx.fillStyle = frost; rr(ctx, cx - w / 2, y - h, w, 22, 11); ctx.fill(); for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(cx - w / 2 + 28 + i * ((w - 56) / 5), y - h + 22, 13, 0, Math.PI); ctx.fill(); } };
     layer(440, 84, by, C.coral, '#FFFFFF'); layer(320, 74, by - 84, C.saffron, '#FFFFFF'); layer(200, 64, by - 158, C.orchid, '#FFE9A8');
     [-52, 0, 52].forEach(dx => { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(cx + dx - 6, by - 222 - 44, 12, 44); ctx.fillStyle = C.saffron; ctx.beginPath(); ctx.ellipse(cx + dx, by - 222 - 58, 9, 15, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#FFF3C4'; ctx.beginPath(); ctx.ellipse(cx + dx, by - 222 - 54, 4, 8, 0, 0, 7); ctx.fill(); });
     // title
-    ctx.textAlign = 'center'; ctx.fillStyle = C.saffron; let ts = 128; ctx.font = `700 ${ts}px ${DISPLAY}`; while (ctx.measureText('Happy Birthday!').width > IN && ts > 60) { ts -= 4; ctx.font = `700 ${ts}px ${DISPLAY}`; }
-    ctx.fillText('Happy Birthday!', cx, titleY + 120);
-    // names
-    names.forEach((nm, i) => { const sz = fitSize(nm, IN - 40, baseSize); ctx.font = `700 ${sz}px ${DISPLAY}`; ctx.fillStyle = C.white; ctx.fillText(nm, cx, namesTop + i * lineH + baseSize); });
-    // wish and date
-    ctx.fillStyle = 'rgba(255,255,255,.86)'; ctx.font = `500 36px ${BODY}`; ctx.fillText('Wishing you a wonderful year ahead!', cx, wishY + 40);
-    if (m.dateLabel) { ctx.fillStyle = C.saffron; ctx.font = `600 30px ${BODY}`; ctx.fillText(m.dateLabel, cx, wishY + 100); }
+    ctx.textAlign = 'center'; let ts = 128; ctx.font = `800 ${ts}px ${DISPLAY}`; while (ctx.measureText('Happy Birthday!').width > IN && ts > 60) { ts -= 4; ctx.font = `800 ${ts}px ${DISPLAY}`; }
+    ctx.shadowColor = 'rgba(255,179,33,.55)'; ctx.shadowBlur = 28; const tg = ctx.createLinearGradient(0, titleY, 0, titleY + 120); tg.addColorStop(0, '#FFE08A'); tg.addColorStop(1, C.saffron); ctx.fillStyle = tg;
+    ctx.fillText('Happy Birthday!', cx, titleY + 116); ctx.shadowBlur = 0;
+    // names in a glass panel with a gold edge
+    rr(ctx, PAD, panelTop, W - PAD * 2, panelH, 36); ctx.fillStyle = 'rgba(255,255,255,.10)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,200,90,.7)'; ctx.lineWidth = 3; ctx.stroke();
+    names.forEach((nm, i) => { const sz = fitSize(nm, IN - 100, baseSize); ctx.font = `700 ${sz}px ${DISPLAY}`; ctx.fillStyle = C.white; ctx.fillText(nm, cx, namesTop + i * lineH + baseSize); });
+    // quote
+    ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.font = `italic 500 38px ${BODY}`;
+    qLines.forEach((l, i) => ctx.fillText(l, cx, qTop + 38 + i * 54));
+    let y = qTop + qH + 20;
+    if (m.dateLabel) { ctx.fillStyle = C.saffron; ctx.font = `700 32px ${BODY}`; ctx.fillText(m.dateLabel, cx, y + 36); y += 70; }
+    // footer
+    ctx.strokeStyle = 'rgba(255,200,90,.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - 140, y + 28); ctx.lineTo(cx + 140, y + 28); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = `600 28px ${BODY}`; ctx.fillText('With warm wishes from Praxis Services Pvt. Ltd.', cx, y + 76);
     return endY;
   }
   async function renderBirthday(m){
-    try { await Promise.all([document.fonts.load(`700 40px "Bricolage Grotesque"`), document.fonts.load(`500 28px "Instrument Sans"`), document.fonts.load(`600 28px "Instrument Sans"`)]); } catch (e) {}
+    try { await Promise.all([document.fonts.load(`700 40px "Bricolage Grotesque"`), document.fonts.load(`500 28px "Instrument Sans"`), document.fonts.load(`600 28px "Instrument Sans"`), document.fonts.load(`800 40px "Bricolage Grotesque"`), document.fonts.load(`italic 500 28px "Instrument Sans"`), LOGO.decode ? LOGO.decode() : 0]); } catch (e) {}
     const scratch = document.createElement('canvas').getContext('2d');
     const H = Math.max(Math.ceil(drawBirthday(scratch, true, m, 0)), 1080);
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -4744,6 +4763,8 @@ const Birthday = (() => {
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const QUOTES = ["Another year older, another year more brilliant. Happy Birthday!", "May your inbox be empty and your day full of joy!", "Wishing you a day as wonderful as the work you do.", "Great teams are built by people like you. Have a fantastic birthday!", "May this year bring you growth, good health and plenty of happy moments.", "Today, the cake is the only target that matters. Enjoy!", "Your hard work makes the whole team shine. Happy Birthday!", "May all your goals this year be met, and then some!", "Cheers to a year of success, smiles and zero escalations!", "Work hard, celebrate harder. It is your day!", "Thank you for being such a valuable part of our team.", "Wishing you a year filled with wins big and small.", "May your day be as bright as your smile.", "Here is to many more years of great teamwork. Happy Birthday!", "Take the day off from worries, not from the cake.", "You make Mondays better. Have a wonderful birthday!", "May this year take you higher than ever before.", "A big cheer for someone who always goes the extra mile!", "Wishing you joy, laughter and a very long lunch break today.", "Success looks good on you. So does another year. Happy Birthday!", "May every day of the new year bring you something to smile about.", "Grateful to work alongside you. Enjoy every moment today!", "Sending you wishes for health, happiness and great success.", "May your year be full of good shifts and great memories.", "The best is yet to come. Happy Birthday!", "Your energy lifts everyone around you. Keep shining!", "Here is to dreams that come true and cake that never ends.", "Celebrate yourself today. You have earned it!", "Wishing you a birthday that is one for the books.", "Thank you for all you do. Have an amazing year ahead!"];
+  const dayOfYear = (m, d) => { let n = d; for (let i = 1; i < m; i++) n += [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][i - 1]; return n; };
   let me = null, staff = false, isAdmin = false, rows = [], mon = 1, parsed = null, busy = false, bannerBlob = null, bannerUrl = '', wishText = '', armed = null, seq = 0;
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -4758,7 +4779,7 @@ const Birthday = (() => {
   function plusDays(n){ const t = nowParts(), dt = new Date(Date.UTC(t.y, t.m - 1, t.d + n)); return { y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate() }; }
   const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
   const keyFor = (id, name) => { const k = String(id || '').toUpperCase().replace(/\s+/g, ''); return k || 'NA-' + slug(name); };
-  const wishOf = names => ['🎂 *Happy Birthday!* 🎉', '', 'Wishing a very happy birthday to:', ...names.map(n => `• ${n}`), '', 'Have a wonderful year ahead! 🎈', '- Email Team'].join('\n');
+  const wishOf = (names, q) => ['🎂 *Happy Birthday!* 🎉', '', ...names.map(n => `• *${n}*`), '', q, '', '🎈 With warm wishes from Praxis Services Pvt. Ltd.'].join('\n');
 
   async function load(){
     if (!me || !staff) return;
@@ -4825,8 +4846,9 @@ const Birthday = (() => {
     if (!names.length) return;
     setMsg('Making the banner…', true);
     try {
-      bannerBlob = await CardImage.renderBirthday({ names, dateLabel: `${wdOf(yr, m, d)}, ${d} ${FULL[m - 1]}` });
-      wishText = wishOf(names);
+      const q = QUOTES[dayOfYear(m, d) % QUOTES.length];
+      bannerBlob = await CardImage.renderBirthday({ names, quote: q, dateLabel: `${wdOf(yr, m, d)}, ${d} ${FULL[m - 1]}` });
+      wishText = wishOf(names, q);
       if (bannerUrl) URL.revokeObjectURL(bannerUrl);
       bannerUrl = URL.createObjectURL(bannerBlob); f.img.src = bannerUrl; f.out.hidden = false; setMsg('');
       f.out.scrollIntoView({ behavior: 'smooth', block: 'center' });
