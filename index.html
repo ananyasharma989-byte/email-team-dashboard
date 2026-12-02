@@ -350,6 +350,13 @@
   .ar-c.leave,.ar-c.absent{background:#FFE3DF;color:#B4372A}
   .ar-c.holiday,.ar-c.compoff,.ar-c.other{background:#FFF1D1;color:#8A5A00}
   .ar-c.none{color:#B7B2D3;font-weight:500}
+  .b-morning{background:#D9EEFF!important;color:#0B5CA8!important}
+  .b-day{background:#E1F5D2!important;color:#2F6B12!important}
+  .b-evening{background:#F8DCF4!important;color:#8A1F7E!important}
+  .b-night{background:#2B2563!important;color:#F1EEFF!important}
+  .shift-legend{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;font-size:12.5px}
+  .shift-legend span{padding:4px 10px;border-radius:99px;font-weight:600}
+
   .tr-grp{margin-top:14px;border-radius:16px;background:#F7F5FD;padding:4px 14px}
   .tr-grp summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:12px 0;font-weight:700;font-size:16px}
   .tr-grp summary::-webkit-details-marker{display:none}
@@ -820,6 +827,7 @@
       <div class="pp-tools"><input id="arSearch" type="search" placeholder="Search name or ID" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search people"></div>
       <div class="pp-chips" id="arChips" role="group" aria-label="Team"></div>
       <div class="pp-chips" id="arLobs" role="group" aria-label="LOB" hidden></div>
+      <div class="shift-legend" aria-label="Shift colours by start time"><span class="b-morning">Morning 5-11 AM</span><span class="b-day">Day 11 AM-3 PM</span><span class="b-evening">Evening 3-8 PM</span><span class="b-night">Night 8 PM on</span></div>
       <div class="ar-wrap" id="arWrap"><table class="ar-t" id="arTable"></table></div>
       <p class="note" id="arNote" role="status" aria-live="polite"></p>
     </section>
@@ -1397,7 +1405,13 @@ const Shift = (() => {
     if (RE.test(code || '')) return 'shift';
     return { WO:'wo', LEAVE:'leave', HOLIDAY:'holiday', COMPOFF:'compoff', ABS:'absent' }[String(code || '').toUpperCase()] || 'other';
   }
-  return { hours, isExtended, label, kind };
+  /* time of day by start time: morning 5-11, day 11-3 PM, evening 3-8 PM, night 8 PM-5 AM */
+  function band(code){
+    const m = RE.exec(code || ''); if (!m) return '';
+    const h = +m[1] + +m[2] / 60;
+    return h >= 20 || h < 5 ? 'night' : h < 11 ? 'morning' : h < 15 ? 'day' : 'evening';
+  }
+  return { hours, isExtended, label, kind, band };
 })();
 
 /* =====================================================================
@@ -1589,7 +1603,7 @@ const MyRoster = (() => {
         day.innerHTML = `<b></b><small></small>`;
         day.querySelector('b').textContent = x.roster_date === today ? 'Today' : fmtDay(x.roster_date, { weekday: 'short' });
         day.querySelector('small').textContent = fmtDay(x.roster_date, { day: 'numeric', month: 'short' });
-        const chip = document.createElement('span'); chip.className = 'rchip ' + k;
+        const chip = document.createElement('span'); chip.className = 'rchip ' + k + (Shift.band(x.code) ? ' b-' + Shift.band(x.code) : '');
         chip.textContent = Shift.label(x.code);
         li.append(day, chip);
         if (Shift.isExtended(x.code)) {
@@ -2219,7 +2233,7 @@ const TeamRoster = (() => {
     f.tiles.innerHTML = [['Working', gr.working], ['Week off', n('wo')], ['Leave', n('leave')]]
       .map(([t, v]) => `<div class="tile"><b>${v}</b><span>${t}</span></div>`).join('');
     const li = (p, c) => `<li><span>${esc(p.name)}</span>${Shift.isExtended(c) ? '<span class="rext">12 hrs</span>' : ''}</li>`;
-    const sec = (x, open) => `<details class="tr-grp"${open ? ' open' : ''}><summary>${esc(x.label)}<span>${x.items.length}</span></summary><ul>${x.items.map(p => li(p, x.key)).join('')}</ul></details>`;
+    const sec = (x, open) => `<details class="tr-grp"${open ? ' open' : ''}><summary${x.kind === 'shift' && Shift.band(x.key) ? ' class="b-' + Shift.band(x.key) + '"' : ''}>${esc(x.label)}<span>${x.items.length}</span></summary><ul>${x.items.map(p => li(p, x.key)).join('')}</ul></details>`;
     f.list.innerHTML = gr.shifts.map(x => sec(x, true)).join('') + gr.other.map(x => sec(x, false)).join('')
       + (gr.none.length ? `<details class="tr-grp"><summary>No roster entry<span>${gr.none.length}</span></summary><ul>${gr.none.map(p => `<li><span>${esc(p.name)}</span></li>`).join('')}</ul></details>` : '');
     const latest = rows.reduce((m, x) => (x.updated_at && x.updated_at > m ? x.updated_at : m), '');
@@ -2292,7 +2306,8 @@ const AllRoster = (() => {
   function short(code){
     const m = /^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/.exec(code || '');
     if (!m) return { WO: 'WO', LEAVE: 'Leave', HOLIDAY: 'Hol', COMPOFF: 'C-off', ABS: 'Abs' }[String(code || '').toUpperCase()] || String(code || '');
-    return `${(+m[1] % 12) || 12}${+m[2] ? ':' + m[2] : ''}-${(+m[3] % 12) || 12}${+m[4] ? ':' + m[4] : ''}`;
+    const ap = h => (h >= 12 && h < 24 ? 'p' : 'a');
+    return `${(+m[1] % 12) || 12}${+m[2] ? ':' + m[2] : ''}${ap(+m[1])}-${(+m[3] % 12) || 12}${+m[4] ? ':' + m[4] : ''}${ap(+m[3])}`;
   }
 
   /* Pure: which people to show, in order */
@@ -2327,7 +2342,7 @@ const AllRoster = (() => {
     const cell = (p, d) => {
       const c = days[p.id + '|' + d];
       if (!c) return `<td class="${d === today ? 'td' : ''}"><span class="ar-c none">-</span></td>`;
-      return `<td class="${d === today ? 'td' : ''}"><span class="ar-c ${Shift.kind(c)}" title="${esc(Shift.label(c))}">${esc(short(c))}</span></td>`;
+      return `<td class="${d === today ? 'td' : ''}"><span class="ar-c ${Shift.kind(c)}${Shift.band(c) ? ' b-' + Shift.band(c) : ''}" title="${esc(Shift.label(c))}">${esc(short(c))}</span></td>`;
     };
     const body = rows.map(p => `<tr><th class="nm" scope="row">${esc(p.name)}<small>${esc(p.lob || '')}</small></th>${dates.map(d => cell(p, d)).join('')}</tr>`).join('');
     const foot = `<tfoot><tr><td class="nm">Working</td>${dates.map(d => `<td class="${d === today ? 'td' : ''}">${rows.filter(p => Shift.kind(days[p.id + '|' + d]) === 'shift').length}</td>`).join('')}</tr></tfoot>`;
@@ -4435,10 +4450,16 @@ const Audit = (() => {
   const toIso = v => (typeof v === 'number' && v > 20000 && v < 80000 ? isoOf(v) : (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v.trim()) ? v.trim().slice(0, 10) : (v instanceof Date && !isNaN(v) ? v.toISOString().slice(0, 10) : null)));
   async function parseFile(buf){
     const book = await Xlsx.open(buf);
-    const grid = book.names.length ? await book.sheet(book.names[0]) : null;
-    if (!grid) throw new Error('not-excel');
-    const hi = grid.findIndex(r => r && r.some(c => /^evaluation date/i.test(String(c == null ? '' : c).trim())));
-    if (hi < 0) throw new Error('no-header');
+    if (!book.names.length) throw new Error('not-excel');
+    /* the audits may be on any sheet (for example "Raw audits" after a summary sheet): use the first one with the Evaluation Date header */
+    let grid = null, hi = -1;
+    const order = book.names.slice().sort((x, y) => (/raw|audit/i.test(y) ? 1 : 0) - (/raw|audit/i.test(x) ? 1 : 0));
+    for (const nm of order) {
+      const gr = await book.sheet(nm);
+      const h = gr ? gr.findIndex(r => r && r.some(c => /^evaluation date/i.test(String(c == null ? '' : c).trim()))) : -1;
+      if (h >= 0) { grid = gr; hi = h; break; }
+    }
+    if (!grid) throw new Error('no-header');
     const head = grid[hi].map(h => String(h == null ? '' : h).trim().toLowerCase());
     const col = (...ks) => head.findIndex(h => ks.some(k => h === k || h.startsWith(k)));
     const c = { date: col('evaluation date'), auditor: col('auditor name'), name: col('associate name'), id: col('associate employee id'), type: col('nature of email'), hotel: col('hotel'),
