@@ -37,8 +37,7 @@
   body{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
   input,textarea,select{-webkit-user-select:text;user-select:text}
   img{-webkit-user-drag:none;-webkit-touch-callout:none}
-  #wmark{position:fixed;inset:0;z-index:9000;pointer-events:none}
-  body.cover > *:not(#wmark){visibility:hidden!important}
+  body.cover > *{visibility:hidden!important}
   body.cover{background:#12102E}
   @media print{body > *{display:none!important}}
   body{font-family:var(--body);font-size:16px;line-height:1.5;color:var(--ink);background:var(--midnight);min-height:100vh;min-height:100dvh}
@@ -2533,14 +2532,8 @@ const AllRoster = (() => {
    A web app cannot truly block screenshots; this makes them traceable and harder.
    ===================================================================== */
 const Guard = (() => {
-  let wm = null, timer = 0;
-  function mark(text){
-    if (!wm) { wm = document.createElement('div'); wm.id = 'wmark'; wm.setAttribute('aria-hidden', 'true'); document.body.appendChild(wm); }
-    const t = text.replace(/[<>&"]/g, '');
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="190"><g transform="rotate(-24 150 95)" font-family="Arial,sans-serif" font-size="17" font-weight="700" text-anchor="middle"><text x="150" y="95" fill="#6C4DF6" fill-opacity="0.18">${t}</text><text x="150" y="96" fill="#FFFFFF" fill-opacity="0.12">${t}</text></g></svg>`;
-    wm.style.background = `url("data:image/svg+xml,${encodeURIComponent(svg)}") repeat`;
-  }
-  function on(me){ mark(me ? `${me.name} · ${me.emp_id}` : 'Praxis · Confidential'); }
+  let timer = 0;
+  function on() {}  // watermark removed
   const uncover = () => { clearTimeout(timer); if (!document.hidden) document.body.classList.remove('cover'); };
   const cover = ms => { document.body.classList.add('cover'); clearTimeout(timer); if (ms) timer = setTimeout(uncover, ms); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) cover(0); else uncover(); });
@@ -2556,7 +2549,6 @@ const Guard = (() => {
     if (e.key === 'PrintScreen') cover(2500);
   });
   window.addEventListener('beforeprint', () => cover(0)); window.addEventListener('afterprint', uncover);
-  on(null);
   return { on };
 })();
 
