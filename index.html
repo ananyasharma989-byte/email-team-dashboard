@@ -467,6 +467,12 @@
   .prp-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
   .prp-b button{padding:9px 13px;border-radius:12px;border:1.5px solid var(--ink);background:#fff;font-weight:600;font-size:14px}
   .prp-b button.go{background:var(--ink);color:#fff}.prp-b button.rm{border-color:#E7A39B;color:#B4372A}
+  .myprp{margin:14px 0;padding:14px 16px;border-radius:16px;background:#FFF8E6;border:1.5px solid #FFB321}
+  .myprp b{font-size:16px}.myprp p{margin:6px 0 0;font-size:15px;line-height:1.45}
+  .prp-pop{position:fixed;inset:0;z-index:99;background:rgba(18,16,46,.6);display:flex;align-items:center;justify-content:center;padding:20px}
+  .prp-pop > div{background:#fff;border-radius:20px;padding:20px;max-width:420px;width:100%;max-height:80vh;overflow:auto}
+  .prp-pop h3{margin:0 0 8px;font-size:19px}.prp-pop li{margin:6px 0;font-size:15.5px}
+  .prp-pop .prp-b button{flex:1}
   .prp-f{display:grid;gap:10px;margin-top:10px}
   .prp-f input,.prp-f select,.prp-f textarea{width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);font-size:16px;background:#fff;font-family:inherit}
   .prp-f textarea{min-height:84px;resize:vertical}
@@ -675,6 +681,8 @@
       <p class="q" id="quoteText"></p>
       <p class="by" id="quoteBy" hidden></p>
     </section>
+
+    <section class="card myprp" id="myPrp" hidden aria-label="Your PRP"><b>Your PRP</b><div id="myPrpBody"></div></section>
 
     <div class="hgrid" id="homeTiles">
       <button type="button" class="htile t-orchid" id="tileUpdate" data-t="update">
@@ -5035,7 +5043,7 @@ const Prp = (() => {
   const g = id => document.getElementById(id);
   const f = { tile: g('tilePrp'), sub: g('tilePrpSub'), badge: g('prpBadge'), nw: g('prpNew'), form: g('prpForm'), ft: g('prpFormTitle'), who: g('prpWho'), search: g('prpSearch'), pick: g('prpPick'), type: g('prpType'), note: g('prpNote'), date: g('prpDate'), days: g('prpDays'), dn: g('prpDaysN'), when: g('prpWhen'), save: g('prpSave'), cancel: g('prpCancel'), msg: g('prpMsg'), list: g('prpList'), cbox: g('prpClosedBox'), closed: g('prpClosed') };
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  let me = null, staff = false, isAdmin = false, rows = [], people = [], parent = null, type = 'performance', days = 30, busy = false, armed = null, seq = 0;
+  let me = null, staff = false, isAdmin = false, rows = [], people = [], parent = null, type = 'performance', days = 30, busy = false, armed = null, seq = 0, shown = false;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
   const utc = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d); };
@@ -5057,7 +5065,7 @@ const Prp = (() => {
     try {
       const r = await sb.from('prps').select('*').order('review_date', { ascending: true }).limit(2000);
       if (r.error) throw r.error; if (mine !== seq) return;
-      rows = r.data || []; paintTile(); if (visible()) paint();
+      rows = r.data || []; paintTile(); if (visible()) paint(); if (!shown) { shown = true; popup(); }
     } catch (e) { if (mine !== seq) return; rows = []; f.sub.textContent = /prps|relation|schema cache|does not exist/i.test(String((e && e.message) || '')) ? 'Run the Step 24 SQL first' : 'Could not load'; }
   }
   const visible = () => !!g('homePrp') && !g('homePrp').classList.contains('sub-off');
@@ -5143,12 +5151,32 @@ const Prp = (() => {
   f.days.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { days = +b.dataset.d; f.dn.value = ''; syncChips(); whenText(); } });
   f.dn.addEventListener('input', () => { syncChips(); whenText(); }); f.date.addEventListener('change', whenText);
   f.save.addEventListener('click', save);
+  async function loadMine(){
+    const box = g('myPrp'), body = g('myPrpBody'); if (!box) return; box.hidden = true;
+    try {
+      const r = await sb.rpc('my_prps'); if (r.error || !Array.isArray(r.data) || !r.data.length) return;
+      body.innerHTML = r.data.map(x => `<p>A PRP was issued to you by <b>${esc(x.issued_by_name)}</b> on <b>${fmt(x.issue_date)}</b>. Your review (closure) date is <b>${fmt(x.review_date)}</b>.</p>`).join(''); box.hidden = false;
+    } catch (e) {}
+  }
+  function popup(){
+    const due = rows.filter(r => r.status === 'open').map(r => ({ r, s: state(r) })).filter(x => x.s.k === 'red' || x.s.k === 'amber');
+    if (!due.length) return;
+    const key = 'prp_pop_' + today(); try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch (e) {}
+    const el = document.createElement('div'); el.className = 'prp-pop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'PRP reviews due');
+    el.innerHTML = `<div><h3>PRP reviews need attention</h3><ul style="padding-left:18px;margin:0">${due.map(x => `<li><b>${esc(x.r.associate_name)}</b>: ${esc(x.s.text)} (closure ${fmt(x.r.review_date)}, issued by ${esc(x.r.issued_by_name)})</li>`).join('')}</ul><div class="prp-b"><button type="button" class="go" id="prpPopOpen">Open PRP tracker</button><button type="button" id="prpPopOk">Later</button></div></div>`;
+    document.body.appendChild(el);
+    const done = () => el.remove();
+    el.querySelector('#prpPopOk').addEventListener('click', done);
+    el.querySelector('#prpPopOpen').addEventListener('click', () => { done(); const t = document.getElementById('tilePrp'); if (t) t.click(); });
+    el.querySelector('#prpPopOpen').focus();
+  }
   function init(person){
     me = person; isAdmin = me.role === 'admin'; staff = isAdmin || me.role === 'supervisor';
-    rows = []; people = []; f.tile.hidden = !staff; f.form.hidden = true; f.nw.hidden = false; setMsg('');
+    loadMine();
+    shown = false; rows = []; people = []; f.tile.hidden = !staff; f.form.hidden = true; f.nw.hidden = false; setMsg('');
     if (staff) load();
   }
-  return { init, refresh: () => (me && staff ? load() : null), paint, state, addDays };
+  return { init, refresh: () => { loadMine(); return me && staff ? load() : null; }, paint, state, addDays };
 })();
 
 /* =====================================================================
