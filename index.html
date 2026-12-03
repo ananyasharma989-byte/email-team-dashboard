@@ -33,6 +33,14 @@
   html{-webkit-text-size-adjust:100%;touch-action:manipulation;overscroll-behavior-y:none}
   *{-webkit-tap-highlight-color:transparent}
   button,a,label,select,summary,[role=button],input{touch-action:manipulation}
+  /* screen privacy: no selection or save menus, hidden when printing or when the app goes to the background */
+  body{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+  input,textarea,select{-webkit-user-select:text;user-select:text}
+  img{-webkit-user-drag:none;-webkit-touch-callout:none}
+  #wmark{position:fixed;inset:0;z-index:9000;pointer-events:none}
+  body.cover > *:not(#wmark){visibility:hidden!important}
+  body.cover{background:#12102E}
+  @media print{body > *{display:none!important}}
   body{font-family:var(--body);font-size:16px;line-height:1.5;color:var(--ink);background:var(--midnight);min-height:100vh;min-height:100dvh}
   [hidden]{display:none !important}
   button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
@@ -682,7 +690,6 @@
       <p class="by" id="quoteBy" hidden></p>
     </section>
 
-    <section class="card myprp" id="myPrp" hidden aria-label="Your PRP"><b>Your PRP</b><div id="myPrpBody"></div></section>
 
     <div class="hgrid" id="homeTiles">
       <button type="button" class="htile t-orchid" id="tileUpdate" data-t="update">
@@ -1327,6 +1334,7 @@ function showLogin(note){
   clearPin();
   setMsg(note || '', !!note);
   els.empId.value = lastId();
+  Guard.on(null);
   show('login');
 }
 function showHome(me){
@@ -1338,6 +1346,8 @@ function showHome(me){
   els.whoRole.textContent = sentenceCase(me.role);
   show('home');
   toTop();
+  { const staffUser = me.role === 'admin' || me.role === 'supervisor'; const sa = document.getElementById('shareApp'), sm = document.getElementById('shareAppMsg'); if (sa) sa.hidden = !staffUser; if (sm) sm.hidden = !staffUser; }
+  Guard.on(me);
   const posts = me.does_productivity !== false;
   document.getElementById('updateSection').hidden = !posts;
   if (posts) Entry.init(me);
@@ -2515,6 +2525,39 @@ const AllRoster = (() => {
     timer = setInterval(() => { if (!document.hidden && visible()) load(); }, 60000);
   }
   return { init, refresh: () => load(), pick, short };
+})();
+
+
+/* =====================================================================
+   GUARD  (screen privacy deterrents: watermark, cover on background, no print/save)
+   A web app cannot truly block screenshots; this makes them traceable and harder.
+   ===================================================================== */
+const Guard = (() => {
+  let wm = null, timer = 0;
+  function mark(text){
+    if (!wm) { wm = document.createElement('div'); wm.id = 'wmark'; wm.setAttribute('aria-hidden', 'true'); document.body.appendChild(wm); }
+    const t = text.replace(/[<>&"]/g, '');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="190"><g transform="rotate(-24 150 95)" font-family="Arial,sans-serif" font-size="17" font-weight="700" text-anchor="middle"><text x="150" y="95" fill="#6C4DF6" fill-opacity="0.18">${t}</text><text x="150" y="96" fill="#FFFFFF" fill-opacity="0.12">${t}</text></g></svg>`;
+    wm.style.background = `url("data:image/svg+xml,${encodeURIComponent(svg)}") repeat`;
+  }
+  function on(me){ mark(me ? `${me.name} · ${me.emp_id}` : 'Praxis · Confidential'); }
+  const uncover = () => { clearTimeout(timer); if (!document.hidden) document.body.classList.remove('cover'); };
+  const cover = ms => { document.body.classList.add('cover'); clearTimeout(timer); if (ms) timer = setTimeout(uncover, ms); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cover(0); else uncover(); });
+  window.addEventListener('pagehide', () => cover(0));
+  window.addEventListener('pageshow', uncover);
+  document.addEventListener('contextmenu', e => { if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName || '')) e.preventDefault(); });
+  document.addEventListener('dragstart', e => e.preventDefault());
+  document.addEventListener('keyup', e => { if (e.key === 'PrintScreen') { try { navigator.clipboard.writeText(' '); } catch (x) {} cover(2500); } });
+  document.addEventListener('keydown', e => {
+    const k = (e.key || '').toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && (k === 'p' || k === 's')) { e.preventDefault(); cover(1500); }
+    if (e.metaKey && e.shiftKey && ['3', '4', '5'].includes(k)) cover(2500);
+    if (e.key === 'PrintScreen') cover(2500);
+  });
+  window.addEventListener('beforeprint', () => cover(0)); window.addEventListener('afterprint', uncover);
+  on(null);
+  return { on };
 })();
 
 /* =====================================================================
@@ -5151,13 +5194,6 @@ const Prp = (() => {
   f.days.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { days = +b.dataset.d; f.dn.value = ''; syncChips(); whenText(); } });
   f.dn.addEventListener('input', () => { syncChips(); whenText(); }); f.date.addEventListener('change', whenText);
   f.save.addEventListener('click', save);
-  async function loadMine(){
-    const box = g('myPrp'), body = g('myPrpBody'); if (!box) return; box.hidden = true;
-    try {
-      const r = await sb.rpc('my_prps'); if (r.error || !Array.isArray(r.data) || !r.data.length) return;
-      body.innerHTML = r.data.map(x => `<p>A PRP was issued to you by <b>${esc(x.issued_by_name)}</b> on <b>${fmt(x.issue_date)}</b>. Your review (closure) date is <b>${fmt(x.review_date)}</b>.</p>`).join(''); box.hidden = false;
-    } catch (e) {}
-  }
   function popup(){
     const due = rows.filter(r => r.status === 'open').map(r => ({ r, s: state(r) })).filter(x => x.s.k === 'red' || x.s.k === 'amber');
     if (!due.length) return;
@@ -5172,11 +5208,10 @@ const Prp = (() => {
   }
   function init(person){
     me = person; isAdmin = me.role === 'admin'; staff = isAdmin || me.role === 'supervisor';
-    loadMine();
     shown = false; rows = []; people = []; f.tile.hidden = !staff; f.form.hidden = true; f.nw.hidden = false; setMsg('');
     if (staff) load();
   }
-  return { init, refresh: () => { loadMine(); return me && staff ? load() : null; }, paint, state, addDays };
+  return { init, refresh: () => (me && staff ? load() : null), paint, state, addDays };
 })();
 
 /* =====================================================================
