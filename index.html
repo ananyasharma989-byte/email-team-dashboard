@@ -1005,6 +1005,7 @@
       <div id="brkStaff" hidden>
         <p class="hint">From the Agent Login Report. A break is marked when the sheet shows it red and it is more than 1 minute over the limit.</p>
         <div class="chips" id="brkDates" role="group" aria-label="Report date"></div>
+        <div class="bd-m" id="brkTeams" role="group" aria-label="Team" hidden></div>
         <div class="bd-m" id="brkTabs" role="group" aria-label="View"><button type="button" data-tab="day" class="on">This day</button><button type="button" data-tab="month">This month</button></div>
         <p class="hint" id="brkStat"></p>
         <div id="brkList"></div>
@@ -5599,14 +5600,14 @@ const Pend = (() => {
 const Breaks = (() => {
   const g = id => document.getElementById(id);
   const f = { bar: g('brkBar'), barTxt: g('brkBarTxt'), barGo: g('brkBarGo'), tile: g('tileBrk'), sub: g('tileBrkSub'), badge: g('brkBadge'),
-              mine: g('brkMine'), mineSum: g('brkMineSum'), mineList: g('brkMineList'), staff: g('brkStaff'), dates: g('brkDates'), tabs: g('brkTabs'), stat: g('brkStat'), list: g('brkList'),
+              mine: g('brkMine'), mineSum: g('brkMineSum'), mineList: g('brkMineList'), staff: g('brkStaff'), dates: g('brkDates'), teams: g('brkTeams'), tabs: g('brkTabs'), stat: g('brkStat'), list: g('brkList'),
               out: g('brkOut'), img: g('brkImg'), photo: g('brkPhoto'), text: g('brkText'), copy: g('brkCopy'), refresh: g('brkRefresh'),
               up: g('brkUp'), file: g('brkFile'), prev: g('brkPrev'), sum: g('brkSum'), warn: g('brkWarn'), save: g('brkSave'), cancel: g('brkCancel'),
               box: g('brkReasonBox'), who: g('brkReasonWho'), rt: g('brkReasonText'), rsave: g('brkReasonSave'), rcancel: g('brkReasonCancel'), msg: g('brkMsg') };
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const DAY = 86400000, GRACE = 1, COLS = 'id,emp_no,emp_id,name,login_date,not_ready_min,limit_min,over_min,roster,reason,reason_by,reason_at';
-  let me = null, staff = false, myNo = '', rows = [], sel = '', tab = 'day', parsed = null, busy = false, seq = 0, photoBlob = null, photoUrl = '', target = null, textNow = '';
+  let teamOf = new Map(), tf = '', me = null, staff = false, myNo = '', rows = [], sel = '', tab = 'day', parsed = null, busy = false, seq = 0, photoBlob = null, photoUrl = '', target = null, textNow = '';
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
@@ -5691,9 +5692,10 @@ const Breaks = (() => {
   async function load(){
     if (!me) return; const my = ++seq;
     try {
-      const r = await sb.from('break_log').select(COLS).gte('login_date', prevMonthStart()).order('login_date', { ascending: false }).limit(5000);
+      const [r, ta] = await Promise.all([sb.from('break_log').select(COLS).gte('login_date', prevMonthStart()).order('login_date', { ascending: false }).limit(5000), staff ? sb.from('associates').select('emp_id,team').limit(3000) : Promise.resolve({ data: [] })]);
       if (r.error) throw r.error;
       if (my !== seq) return;
+      if (staff && !ta.error) teamOf = new Map((ta.data || []).map(x => [digits(x.emp_id), String(x.team || '').trim()]));
       rows = (r.data || []).map(x => Object.assign({}, x, { not_ready_min: Number(x.not_ready_min), over_min: Number(x.over_min), limit_min: Number(x.limit_min) }));
       const ds = dates(); if (!sel || ds.indexOf(sel) < 0) sel = ds[0] || '';
       paintBar(); paintTile(); if (visible()) paint();
@@ -5728,7 +5730,9 @@ const Breaks = (() => {
   }
 
   /* ----- texts ----- */
-  const dayRows = d => rows.filter(r => r.login_date === d).sort((a, b) => b.over_min - a.over_min || a.name.localeCompare(b.name));
+  const inTeam = r => !tf || (teamOf.get(r.emp_no) || '') === tf;
+  const teamList = () => [...new Set(rows.map(r => teamOf.get(r.emp_no) || '').filter(Boolean))].sort();
+  const dayRows = d => rows.filter(r => r.login_date === d && inTeam(r)).sort((a, b) => b.over_min - a.over_min || a.name.localeCompare(b.name));
   const itemOf = r => { const c = counts(rows, r.emp_no, r.login_date); return { name: r.name, nr: fm(r.not_ready_min), limit: r.limit_min, over: fm(r.over_min), w: c.w, mo: c.mo, pending: !r.reason }; };
   function dayText(d){
     const l = dayRows(d);
@@ -5737,7 +5741,7 @@ const Breaks = (() => {
   }
   function monthList(d){
     const mp = d.slice(0, 7), by = new Map();
-    rows.filter(r => r.login_date.slice(0, 7) === mp && r.login_date <= d).forEach(r => { const x = by.get(r.emp_no) || { emp_no: r.emp_no, name: r.name, n: 0, pend: 0 }; x.n++; if (!r.reason) x.pend++; by.set(r.emp_no, x); });
+    rows.filter(r => r.login_date.slice(0, 7) === mp && r.login_date <= d && inTeam(r)).forEach(r => { const x = by.get(r.emp_no) || { emp_no: r.emp_no, name: r.name, n: 0, pend: 0 }; x.n++; if (!r.reason) x.pend++; by.set(r.emp_no, x); });
     return [...by.values()].map(x => Object.assign(x, { w: counts(rows, x.emp_no, d).w })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
   }
   const monthText = d => [`📊 *Break exceeded – ${MON[+d.slice(5, 7) - 1]} ${d.slice(0, 4)} (till ${shortD(d)})*`, '', ...monthList(d).map((x, i) => `${i + 1}. ${x.name} – ${times(x.n)} this month, ${times(x.w)} this week${x.pend ? `, ${x.pend} reason pending` : ''}`)].join('\n');
@@ -5757,6 +5761,8 @@ const Breaks = (() => {
     f.staff.hidden = !staff; if (!staff) return;
     const ds = dates();
     f.dates.innerHTML = ds.slice(0, 14).map(d => `<button type="button" data-d="${d}" class="${d === sel ? 'on' : ''}">${shortD(d)}</button>`).join('');
+    const tl = teamList(); if (tf && tl.indexOf(tf) < 0) tf = '';
+    f.teams.hidden = tl.length < 2; f.teams.innerHTML = ['', ...tl].map(t => `<button type="button" data-team="${esc(t)}" class="${t === tf ? 'on' : ''}">${t ? esc(t) : 'All teams'}</button>`).join('');
     f.tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     f.photo.hidden = tab !== 'day';
     if (!ds.length) { f.stat.textContent = ''; f.list.innerHTML = '<p class="note">No report yet. Upload the login report below.</p>'; f.text.hidden = f.copy.hidden = f.photo.hidden = true; return; }
@@ -5823,9 +5829,9 @@ const Breaks = (() => {
     if (!file) return; setMsg('Reading the report…', true);
     try {
       const rep = await parseFile(await file.arrayBuffer());
-      const a = await sb.from('associates').select('emp_id,name,active').limit(3000);
+      const a = await sb.from('associates').select('emp_id,name,team,active').limit(3000);
       if (a.error) throw a.error;
-      const app = new Map((a.data || []).filter(x => x.active !== false).map(x => [digits(x.emp_id), x.name]));
+      const app = new Map((a.data || []).filter(x => x.active !== false).map(x => [digits(x.emp_id), { name: x.name, team: String(x.team || '').trim() }]));
       const from = rep.dates.length ? (rep.dates[rep.dates.length - 1] > istDate(-3) ? (rep.dates.filter(d => d >= istDate(-3))[0] || rep.dates[rep.dates.length - 1]) : rep.dates[rep.dates.length - 1]) : istDate(-1);
       parsed = { rep, app, from, name: file.name };
       renderPreview(); setMsg('');
@@ -5837,13 +5843,14 @@ const Breaks = (() => {
   }
   function picked(){
     const { rep, app, from } = parsed, inRange = rep.exceeded.filter(x => x.login_date >= from);
-    return { ok: inRange.filter(x => app.has(x.emp_no)), no: inRange.filter(x => !app.has(x.emp_no)), skipped: rep.exceeded.length - inRange.length };
+    const isVoice = x => /^voice$/i.test((app.get(x.emp_no) || {}).team || '');
+    return { ok: inRange.filter(x => app.has(x.emp_no) && !isVoice(x)), voice: inRange.filter(x => app.has(x.emp_no) && isVoice(x)).length, no: inRange.filter(x => !app.has(x.emp_no)), skipped: rep.exceeded.length - inRange.length };
   }
   function renderPreview(){
     const { rep, name } = parsed, p = picked(), d0 = rep.dates[0], d1 = rep.dates[rep.dates.length - 1];
     f.sum.innerHTML = [`File: <b>${esc(name)}</b>`, `Dates in the file: <b>${d0 ? (d0 === d1 ? shortD(d0) : `${shortD(d0)} to ${shortD(d1)}`) : 'none'}</b> (${rep.people} people)`,
       `Save from date: <input type="date" id="brkFrom" value="${parsed.from}" style="padding:6px 8px;border-radius:8px;border:1.5px solid var(--line)">`,
-      `Exceeded to save: <b>${p.ok.length}</b>${p.no.length ? ` (${p.no.length} not in the app)` : ''}${p.skipped ? `, ${p.skipped} older skipped` : ''}`].map(l => `<li>${l}</li>`).join('');
+      `Exceeded to save: <b>${p.ok.length}</b>${p.no.length ? ` (${p.no.length} not in the app)` : ''}${p.voice ? `, ${p.voice} Voice team skipped` : ''}${p.skipped ? `, ${p.skipped} older skipped` : ''}`].map(l => `<li>${l}</li>`).join('');
     const w = [];
     if (p.no.length) w.push(`Not in the app, so not saved: ${p.no.map(x => `${x.name || x.emp_id} (${x.emp_id})`).join(', ')}`);
     if (parsed.from < istDate(-7)) w.push('This date is more than a week old. Those people will also be asked for a reason.');
@@ -5856,7 +5863,7 @@ const Breaks = (() => {
     const p = picked(); if (!p.ok.length) return;
     busy = true; f.save.disabled = true; f.cancel.disabled = true; setMsg('Saving…', true);
     try {
-      const out = p.ok.map(x => ({ emp_no: x.emp_no, emp_id: x.emp_id, name: parsed.app.get(x.emp_no) || x.name, login_date: x.login_date, not_ready_min: x.not_ready_min, limit_min: x.limit_min, over_min: x.over_min, roster: x.roster || null }));
+      const out = p.ok.map(x => ({ emp_no: x.emp_no, emp_id: x.emp_id, name: (parsed.app.get(x.emp_no) || {}).name || x.name, login_date: x.login_date, not_ready_min: x.not_ready_min, limit_min: x.limit_min, over_min: x.over_min, roster: x.roster || null }));
       for (let i = 0; i < out.length; i += 100) { const r = await sb.from('break_log').upsert(out.slice(i, i + 100), { onConflict: 'emp_no,login_date' }); if (r.error) throw r.error; }
       const last = out.map(x => x.login_date).sort().pop(); parsed = null; f.file.value = ''; f.prev.hidden = true;
       sel = last; tab = 'day'; setMsg(`${out.length} exceeded break${out.length === 1 ? '' : 's'} saved.`, true); await load();
@@ -5866,6 +5873,7 @@ const Breaks = (() => {
 
   /* ----- events ----- */
   f.dates.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { sel = b.dataset.d; f.out.hidden = true; paint(); } });
+  f.teams.addEventListener('click', e => { const b = e.target.closest('[data-team]'); if (b) { tf = b.dataset.team; f.out.hidden = true; paint(); } });
   f.tabs.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; f.out.hidden = true; paint(); } });
   const click = e => { const b = e.target.closest('[data-give]'); if (b) return openReason(b.dataset.give); const s = e.target.closest('[data-send]'); if (s) { const r = rows.find(x => x.id === s.dataset.send); if (r) shareText(personText(r)); } };
   f.list.addEventListener('click', click); f.mineList.addEventListener('click', click);
@@ -5887,7 +5895,7 @@ const Breaks = (() => {
   }
   function init(person){
     me = person; staff = me.role === 'admin' || me.role === 'supervisor'; myNo = digits(me.emp_id);
-    rows = []; sel = ''; tab = 'day'; parsed = null; target = null; f.bar.hidden = true; f.tile.hidden = !staff; f.box.hidden = true; f.out.hidden = true; f.prev.hidden = true; setMsg('');
+    rows = []; teamOf = new Map(); tf = ''; sel = ''; tab = 'day'; parsed = null; target = null; f.bar.hidden = true; f.tile.hidden = !staff; f.box.hidden = true; f.out.hidden = true; f.prev.hidden = true; setMsg('');
     f.up.hidden = !staff; f.staff.hidden = !staff; f.mine.hidden = true;
     load();
   }
