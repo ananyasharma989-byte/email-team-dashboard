@@ -182,6 +182,9 @@
   .share details{margin:14px 0 0}
   .share summary{font-size:14.5px;font-weight:600;color:var(--muted);cursor:pointer;padding:6px 0}
   .share .hint{margin-top:10px;min-height:0}
+  .rc-card{background:var(--card2,#F6F5FF);border-radius:18px;padding:16px;margin-top:6px}.rc-card h3{margin:0;font-size:20px}.rc-card>small{color:var(--muted,#6b6a85)}
+  .rc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.rc-s{background:#fff;border:1.5px solid var(--line,#E6E4F5);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+  .rc-s small{color:var(--muted,#6b6a85);font-weight:600}.rc-s b{font-size:28px;line-height:1.1}.rc-s span{font-size:13px;color:var(--muted,#6b6a85)}.rc-up{font-style:normal;font-weight:700;font-size:13px;color:#13875a}.rc-dn{font-style:normal;font-weight:700;font-size:13px;color:#d6453a}
   .btn-share{flex:1.4;height:50px;border-radius:14px;background:var(--saffron);color:var(--ink);font-weight:700;font-size:16px}
   .btn-share:hover{background:#FFC04D}
   .btn-copy{flex:1;height:50px;border-radius:14px;border:1.5px solid #CFC9EC;font-weight:600;font-size:16px;color:var(--ink)}
@@ -765,6 +768,10 @@
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg></span>
         <b>Break exceeded</b><small id="tileBrkSub">Report and reasons</small>
       </button>
+      <button type="button" class="htile t-plum" id="tileRec" data-t="rec">
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>
+        <b>Record card</b><small id="tileRecSub">Monthly progress</small>
+      </button>
       <button type="button" class="htile t-coral" id="shareApp">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8"/></svg></span>
         <b>Share app</b><small>Send the link on WhatsApp</small>
@@ -1028,6 +1035,23 @@
         <div class="share-btns"><button type="button" class="btn-share" id="brkReasonSave">Save reason</button><button type="button" class="btn-copy" id="brkReasonCancel">Cancel</button></div>
       </div>
       <p class="upd-msg" id="brkMsg" role="status" aria-live="polite"></p>
+    </section>
+    </div>
+
+    <div id="homeRecord" class="sub-off">
+    <button type="button" class="backbtn" id="recBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
+    <section class="card admin-card" aria-labelledby="hRec" style="margin-top:12px">
+      <h2 id="hRec">Record card</h2>
+      <div class="chips" id="recMonths" role="group" aria-label="Month"></div>
+      <div id="recMine" hidden></div>
+      <div id="recStaff" hidden>
+        <div class="bd-m" id="recTeams" role="group" aria-label="Team" hidden></div>
+        <p class="hint" id="recStat"></p>
+        <div id="recList"></div>
+        <div id="recOut" hidden style="margin-top:14px"></div>
+        <div class="share-btns" style="margin-top:12px;flex-wrap:wrap"><button type="button" class="btn-share" id="recPhoto" style="min-width:170px">Share team photo</button></div>
+      </div>
+      <p class="upd-msg" id="recMsg" role="status" aria-live="polite"></p>
     </section>
     </div>
 
@@ -1481,6 +1505,7 @@ function showHome(me){
   Msg.init(me);
   Pend.init(me);
   Breaks.init(me);
+  Record.init(me);
   TeamRoster.init(me);
   AllRoster.init(me);
   Nav.setup(me);
@@ -1500,7 +1525,7 @@ const Refresh = (() => {
     try {
       const { data } = await sb.auth.getSession();
       if (!data || !data.session) { pill.classList.remove('on'); showLogin('Your session ended. Sign in again.'); return; }
-      const jobs = [MyRoster, People, TeamRoster, AllRoster, Logins, TeamView, Attendance, Requests, Briefing, Handover, LeaveBalance, Audit, Birthday, Prp, Msg, Pend, Breaks].map(m => { try { return m.refresh && m.refresh(); } catch (e) { return null; } });
+      const jobs = [MyRoster, People, TeamRoster, AllRoster, Logins, TeamView, Attendance, Requests, Briefing, Handover, LeaveBalance, Audit, Birthday, Prp, Msg, Pend, Breaks, Record].map(m => { try { return m.refresh && m.refresh(); } catch (e) { return null; } });
       try { jobs.push(Audit.loadMine()); jobs.push(LeaveBalance.loadMine()); } catch (e) {}
       await Promise.allSettled(jobs);
       last = Date.now();
@@ -3569,7 +3594,62 @@ const CardImage = (() => {
     if (!blob) throw new Error('image');
     return blob;
   }
-  return { render, renderTeam, renderAtt, renderHO, renderScore, renderBirthday, renderBreaks, praiseFor, PRAISE };
+  /* Monthly record card: team photo, ranked by average productivity and audit (no rank numbers shown) */
+  const REC_ROWS = 14;
+  function drawRecord(ctx, dry, pg, H){
+    const rowH = 92, gap = 8, head = PAD + 318, foot = 150;
+    const endY = head + pg.rows.length * (rowH + gap) + foot + PAD;
+    if (dry) return endY;
+    const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, C.midnight); g.addColorStop(1, '#2A1B5E'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    if (LOGO.complete && LOGO.naturalWidth) { const lh = 64, lw = lh * LOGO.naturalWidth / LOGO.naturalHeight; ctx.drawImage(LOGO, PAD, PAD - 6, lw, lh); }
+    else { ctx.fillStyle = C.white; ctx.font = `800 46px ${DISPLAY}`; ctx.fillText('praxis', PAD, PAD + 44); }
+    if (pg.total > 1) { ctx.fillStyle = C.soft; ctx.font = `600 28px ${BODY}`; ctx.textAlign = 'right'; ctx.fillText(`${pg.n} / ${pg.total}`, W - PAD, PAD + 36); ctx.textAlign = 'left'; }
+    ctx.fillStyle = C.saffron; ctx.font = `800 66px ${DISPLAY}`; ctx.fillText('Monthly report', PAD, PAD + 150);
+    ctx.fillStyle = C.white; ctx.font = `600 34px ${BODY}`; ctx.fillText(pg.month, PAD, PAD + 204);
+    ctx.fillStyle = C.soft; ctx.font = `500 26px ${BODY}`; ctx.fillText(pg.sub, PAD, PAD + 244);
+    const X = { prod: PAD + IN * 0.575, au: PAD + IN * 0.735, br: PAD + IN * 0.855, lv: PAD + IN - 22 };
+    ctx.fillStyle = C.soft; ctx.font = `600 22px ${BODY}`; ctx.textAlign = 'right';
+    ctx.fillText('Productivity', X.prod, head - 18); ctx.fillText('Audit', X.au, head - 18); ctx.fillText('Breaks', X.br, head - 18); ctx.fillText('Leaves', X.lv, head - 18);
+    let y = head;
+    const delta = (v, x, yy) => {
+      if (v == null || Math.abs(v) < 0.05) return;
+      ctx.font = `700 20px ${BODY}`; ctx.fillStyle = v > 0 ? C.mint : C.coral; ctx.textAlign = 'right';
+      ctx.fillText(`${v > 0 ? '▲' : '▼'} ${fm1(Math.abs(v))}`, x, yy);
+    };
+    pg.rows.forEach((r, i) => {
+      rr(ctx, PAD, y, IN, rowH, 18); ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.04)' : C.panel; ctx.fill();
+      ctx.textAlign = 'left'; let sz = 31; ctx.font = `700 ${sz}px ${DISPLAY}`; const maxW = X.prod - PAD - 170;
+      while (ctx.measureText(r.name).width > maxW && sz > 20) { sz -= 1; ctx.font = `700 ${sz}px ${DISPLAY}`; }
+      ctx.fillStyle = C.white; ctx.fillText(r.name, PAD + 24, y + 56);
+      ctx.textAlign = 'right'; ctx.font = `800 32px ${DISPLAY}`;
+      ctx.fillStyle = r.prod == null ? C.soft : C.white; ctx.fillText(r.prod == null ? '–' : fm1(r.prod) + '%', X.prod, y + 46); delta(r.dProd, X.prod, y + 76);
+      ctx.font = `800 32px ${DISPLAY}`; ctx.fillStyle = r.au == null ? C.soft : C.white; ctx.fillText(r.au == null ? '–' : fm1(r.au), X.au, y + 46); delta(r.dAu, X.au, y + 76);
+      ctx.font = `800 32px ${DISPLAY}`; ctx.fillStyle = r.breaks ? C.coral : C.soft; ctx.fillText(r.breaks ? String(r.breaks) : '–', X.br, y + 56);
+      ctx.fillStyle = r.leaves ? C.saffron : C.soft; ctx.fillText(r.leaves ? String(r.leaves) : '–', X.lv, y + 56);
+      y += rowH + gap;
+    });
+    ctx.textAlign = 'left'; ctx.fillStyle = C.soft; ctx.font = `500 22px ${BODY}`;
+    ctx.fillText('Productivity = emails actioned ÷ target. Audit = average audit score.', PAD, y + 40);
+    ctx.fillText('▲ ▼ = change from last month. Breaks = times break exceeded. Leaves = leave requests.', PAD, y + 74);
+    return endY;
+  }
+  const fm1 = v => { const r = Math.round(Number(v) * 10) / 10; return String(r % 1 ? r.toFixed(1) : r); };
+  async function renderRecordPages(m){
+    try { await Promise.all([document.fonts.load(`800 40px "Bricolage Grotesque"`), document.fonts.load(`700 40px "Bricolage Grotesque"`), document.fonts.load(`500 28px "Instrument Sans"`), document.fonts.load(`600 28px "Instrument Sans"`), document.fonts.load(`700 28px "Instrument Sans"`)]); } catch (e) {}
+    const total = Math.max(1, Math.ceil(m.rows.length / REC_ROWS)), out = [];
+    for (let n = 1; n <= total; n++) {
+      const pg = { rows: m.rows.slice((n - 1) * REC_ROWS, n * REC_ROWS), n, total, month: m.month, sub: m.sub };
+      const H = Math.ceil(drawRecord(document.createElement('canvas').getContext('2d'), true, pg, 0));
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      drawRecord(cv.getContext('2d'), false, pg, H);
+      const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+      if (!blob) throw new Error('image');
+      out.push(blob);
+    }
+    return out;
+  }
+  return { render, renderTeam, renderAtt, renderHO, renderScore, renderBirthday, renderBreaks, renderRecordPages, praiseFor, PRAISE };
 })();
 
 /* =====================================================================
@@ -5903,6 +5983,103 @@ const Breaks = (() => {
 })();
 
 /* =====================================================================
+   RECORD CARD  (monthly: productivity, audit, breaks exceeded, leave requests)
+   ===================================================================== */
+const Record = (() => {
+  const g = id => document.getElementById(id);
+  const f = { tile: g('tileRec'), months: g('recMonths'), mine: g('recMine'), staff: g('recStaff'), teams: g('recTeams'), stat: g('recStat'), list: g('recList'), out: g('recOut'), photo: g('recPhoto'), msg: g('recMsg') };
+  const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  let me = null, staff = false, key = '', tf = '', cur = [], prev = [], seq = 0, urls = [], busy = false;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
+  const fm1 = v => { const r = Math.round(Number(v) * 10) / 10; return String(r % 1 ? r.toFixed(1) : r); };
+  const fm2 = v => String(Math.round(Number(v) * 100) / 100);
+  const label = k => `${MON[+k.slice(5, 7) - 1]} ${k.slice(0, 4)}`;
+  const prevKey = k => { const y = +k.slice(0, 4), m = +k.slice(5, 7); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
+  const lastDay = k => new Date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7), 0)).toISOString().slice(0, 10);
+  const range = k => { const t = istDate(0), l = lastDay(k); return { from: k + '-01', to: l < t ? l : t }; };
+  const keys = () => { let k = istDate(0).slice(0, 7); const o = []; for (let i = 0; i < 4; i++) { o.push(k); k = prevKey(k); } return o; };
+
+  /* pure: join this month with last month, rank by average of productivity % and audit score */
+  function build(c, p){
+    const pm = new Map((p || []).map(r => [r.associate_id, r]));
+    const val = r => { const t = Number(r.prod_target); return { prod: t > 0 ? Number(r.prod_actioned) / t * 100 : null, au: Number(r.audit_count) > 0 && r.audit_avg != null ? Number(r.audit_avg) : null }; };
+    const rows = (c || []).map(r => {
+      const v = val(r), o = pm.get(r.associate_id), pv = o ? val(o) : { prod: null, au: null };
+      const score = v.prod != null && v.au != null ? (v.prod + v.au) / 2 : v.prod != null ? v.prod : v.au;
+      return { id: r.associate_id, name: r.name, team: r.team || '', prod: v.prod, au: v.au, emails: Number(r.prod_actioned), target: Number(r.prod_target), days: Number(r.prod_days), ac: Number(r.audit_count),
+        breaks: Number(r.breaks), leaves: Number(r.leave_reqs), dProd: v.prod != null && pv.prod != null ? v.prod - pv.prod : null, dAu: v.au != null && pv.au != null ? v.au - pv.au : null, score };
+    });
+    return rows.sort((a, b) => (a.score == null) - (b.score == null) || (b.score || 0) - (a.score || 0) || a.name.localeCompare(b.name));
+  }
+  const listed = rows => rows.filter(r => r.score != null || r.breaks || r.leaves);
+
+  async function load(){
+    const my = ++seq; setMsg(''); f.list.innerHTML = '<p class="note">Loading…</p>'; f.mine.innerHTML = '';
+    const a = range(key), pk = prevKey(key), b = range(pk);
+    try {
+      const [r1, r2] = await Promise.all([sb.rpc('record_cards', { p_from: a.from, p_to: a.to }), sb.rpc('record_cards', { p_from: b.from, p_to: b.to })]);
+      if (r1.error) throw r1.error;
+      if (my !== seq) return;
+      cur = r1.data || []; prev = r2.error ? [] : (r2.data || []);
+      paint();
+    } catch (e) {
+      if (my !== seq) return;
+      f.list.innerHTML = '';
+      setMsg(/record_cards|function|schema cache|does not exist/i.test(String((e && e.message) || '')) ? 'Record card is not set up yet. Run the Step 29 SQL in Supabase first.' : "Couldn't load the record card. Check your connection and try again.");
+    }
+  }
+  const dl = (v, p) => v == null || Math.abs(v) < 0.05 ? '' : `<i class="${v > 0 ? 'rc-up' : 'rc-dn'}">${v > 0 ? '▲' : '▼'} ${fm1(Math.abs(v))} vs ${esc(p)}</i>`;
+  function paintMine(){
+    const rows = build(cur, prev), r = rows.find(x => x.id === me.id), pm = label(prevKey(key)).split(' ')[0];
+    if (!r) { f.mine.innerHTML = '<p class="note">No record for this month yet.</p>'; return; }
+    const till = range(key).to;
+    f.mine.innerHTML = `<div class="rc-card"><h3>${esc(label(key))}</h3><small>Till ${+till.slice(8, 10)} ${MON[+till.slice(5, 7) - 1].slice(0, 3)}</small>
+      <div class="rc-grid">
+        <div class="rc-s"><small>Productivity</small><b>${r.prod == null ? '–' : fm1(r.prod) + '%'}</b><span>${r.prod == null ? 'No target days yet' : `${r.emails.toLocaleString('en-IN')} of ${r.target.toLocaleString('en-IN')} emails, ${r.days} day${r.days === 1 ? '' : 's'}`}</span>${dl(r.dProd, pm)}</div>
+        <div class="rc-s"><small>Audit score</small><b>${r.au == null ? '–' : fm2(r.au)}</b><span>${r.au == null ? 'No audits yet' : `${r.ac} audit${r.ac === 1 ? '' : 's'}`}</span>${dl(r.dAu, pm)}</div>
+        <div class="rc-s"><small>Break exceeded</small><b>${r.breaks}</b><span>${r.breaks === 1 ? 'time' : 'times'} this month</span></div>
+        <div class="rc-s"><small>Leave requests</small><b>${r.leaves}</b><span>${r.leaves === 1 ? 'request' : 'requests'} this month</span></div>
+      </div></div>`;
+  }
+  const teamsOf = () => [...new Set(build(cur, prev).map(r => r.team).filter(Boolean))].sort();
+  const staffRows = () => listed(build(cur, prev)).filter(r => !tf || r.team === tf);
+  function paintStaff(){
+    const tl = teamsOf(); if (tf && tl.indexOf(tf) < 0) tf = '';
+    f.teams.hidden = tl.length < 2; f.teams.innerHTML = ['', ...tl].map(t => `<button type="button" data-team="${esc(t)}" class="${t === tf ? 'on' : ''}">${t ? esc(t) : 'All teams'}</button>`).join('');
+    const rows = staffRows();
+    f.stat.textContent = `${label(key)}: ${rows.length} associate${rows.length === 1 ? '' : 's'}, best first`;
+    f.photo.disabled = !rows.length;
+    f.list.innerHTML = rows.map(r => `<div class="prp-i"><div class="prp-h"><div><b>${esc(r.name)}</b><small>Productivity ${r.prod == null ? '–' : fm1(r.prod) + '%'}${r.dProd != null && Math.abs(r.dProd) >= 0.05 ? (r.dProd > 0 ? ' ▲' : ' ▼') + fm1(Math.abs(r.dProd)) : ''} · Audit ${r.au == null ? '–' : fm1(r.au)}${r.dAu != null && Math.abs(r.dAu) >= 0.05 ? (r.dAu > 0 ? ' ▲' : ' ▼') + fm1(Math.abs(r.dAu)) : ''}</small></div></div><span class="prp-tag d">Breaks ${r.breaks}</span><span class="prp-tag d">Leaves ${r.leaves}</span></div>`).join('') || '<p class="note">No data for this month yet.</p>';
+  }
+  function paint(){
+    f.months.innerHTML = keys().map(k => `<button type="button" data-k="${k}" class="${k === key ? 'on' : ''}">${MON[+k.slice(5, 7) - 1].slice(0, 3)} ${k.slice(2, 4)}</button>`).join('');
+    f.mine.hidden = staff; f.staff.hidden = !staff;
+    if (staff) paintStaff(); else paintMine();
+  }
+  async function sharePhoto(){
+    if (busy) return; const rows = staffRows(); if (!rows.length) return;
+    busy = true; f.photo.disabled = true; setMsg('Making the photos…', true);
+    try {
+      const blobs = await CardImage.renderRecordPages({ rows, month: label(key) + (tf ? ` · ${tf}` : ''), sub: `Compared with ${label(prevKey(key))}  ·  ${rows.length} associates` });
+      urls.forEach(u => URL.revokeObjectURL(u)); urls = blobs.map(b => URL.createObjectURL(b));
+      f.out.innerHTML = urls.map((u, i) => `<img src="${u}" alt="Monthly report page ${i + 1}" style="width:100%;border-radius:16px;margin-bottom:10px">`).join(''); f.out.hidden = false; setMsg('');
+      const files = blobs.map((b, i) => new File([b], `monthly-report-${key}-${i + 1}.png`, { type: 'image/png' }));
+      if (navigator.canShare && navigator.canShare({ files })) { try { await navigator.share({ files }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+      files.forEach((fl, i) => { const a = document.createElement('a'); a.href = urls[i]; a.download = fl.name; document.body.appendChild(a); a.click(); document.body.removeChild(a); });
+      setMsg(`${files.length} picture${files.length === 1 ? '' : 's'} saved to your phone. Open WhatsApp and attach them.`, true);
+    } catch (e) { setMsg('Could not make the photos. Try again.'); }
+    finally { busy = false; f.photo.disabled = false; }
+  }
+  f.months.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b && b.dataset.k !== key) { key = b.dataset.k; f.out.hidden = true; paint(); load(); } });
+  f.teams.addEventListener('click', e => { const b = e.target.closest('[data-team]'); if (b) { tf = b.dataset.team; f.out.hidden = true; paintStaff(); } });
+  f.photo.addEventListener('click', sharePhoto);
+  function open(){ key = key || istDate(0).slice(0, 7); f.out.hidden = true; paint(); load(); }
+  function init(person){ me = person; staff = me.role === 'admin' || me.role === 'supervisor'; key = istDate(0).slice(0, 7); tf = ''; cur = []; prev = []; f.out.hidden = true; setMsg(''); f.mine.hidden = staff; f.staff.hidden = !staff; }
+  return { init, open, refresh: () => { if (!g('homeRecord').classList.contains('sub-off')) load(); }, build };
+})();
+
+/* =====================================================================
    LEAVE BALANCE  (PL / SL / CL file and comp off file, uploaded separately)
    ===================================================================== */
 const LeaveBalance = (() => {
@@ -6186,7 +6363,7 @@ const LeaveBalance = (() => {
    ===================================================================== */
 const Home = (() => {
   const g = id => document.getElementById(id);
-  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), bal: g('homeBalance'), balBack: g('balBack'), aud: g('homeAudit'), audBack: g('auBack'), bday: g('homeBirthday'), bdayBack: g('bdBack'), prp: g('homePrp'), prpBack: g('prpBack'), msg: g('homeMsg'), msgBack: g('msgBack'), pend: g('homePend'), pendBack: g('pendBack'), brk: g('homeBreaks'), brkBack: g('brkBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
+  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), bal: g('homeBalance'), balBack: g('balBack'), aud: g('homeAudit'), audBack: g('auBack'), bday: g('homeBirthday'), bdayBack: g('bdBack'), prp: g('homePrp'), prpBack: g('prpBack'), msg: g('homeMsg'), msgBack: g('msgBack'), pend: g('homePend'), pendBack: g('pendBack'), brk: g('homeBreaks'), brkBack: g('brkBack'), rec: g('homeRecord'), recBack: g('recBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
   const QUOTES = [
     ['Small steps every day add up to big results.', ''],
     ['You have the right to do your work, not to the fruits of it. So do it well and let go.', 'Bhagavad Gita'],
@@ -6273,7 +6450,7 @@ const Home = (() => {
       f.shift.textContent = shiftText(r.data && r.data[0] && r.data[0].code);
     } catch (e) { f.shift.textContent = 'Check your roster'; }
   }
-  const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal, audit: f.aud, birthday: f.bday, prp: f.prp, msg: f.msg, pend: f.pend, brk: f.brk });
+  const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal, audit: f.aud, birthday: f.bday, prp: f.prp, msg: f.msg, pend: f.pend, brk: f.brk, rec: f.rec });
   function open(which){ f.main.classList.add('sub-off'); const all = subs(); Object.keys(all).forEach(k => all[k].classList.toggle('sub-off', k !== which)); toTop(); }
   function close(){ const all = subs(); Object.keys(all).forEach(k => all[k].classList.add('sub-off')); f.main.classList.remove('sub-off'); }
 
@@ -6289,6 +6466,7 @@ const Home = (() => {
     else if (t === 'msg') { open('msg'); Msg.open(); }
     else if (t === 'pend') { open('pend'); Pend.paint(); }
     else if (t === 'brk') { open('brk'); Breaks.open(); }
+    else if (t === 'rec') { open('rec'); Record.open(); }
     else if (t === 'shift') { Nav.go('roster'); Nav.pick('roster', 'myRoster'); }
     else if (t === 'leave') { Nav.go('roster'); Nav.pick('roster', 'myReq'); }
   });
@@ -6301,6 +6479,7 @@ const Home = (() => {
   f.msgBack.addEventListener('click', close);
   f.pendBack.addEventListener('click', close);
   f.brkBack.addEventListener('click', close);
+  f.recBack.addEventListener('click', close);
 
   function init(me){
     close(); paintQuote(); loadShift(me);
