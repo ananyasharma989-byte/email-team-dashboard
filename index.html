@@ -5595,7 +5595,8 @@ const Pend = (() => {
     const s = +m[1] * 60 + +m[2]; let e = +m[3] * 60 + +m[4]; if (e <= s) e += 1440;
     return { ms: utc(date) + (e + GRACE) * 60000, endMins: e };
   }
-  const dates = () => [istDate(-1), istDate(0)];
+  let launch = '2026-12-04';                                        // go-live day: nothing before it is ever "pending"
+  const dates = () => [istDate(-1), istDate(0)].filter(d => d >= launch);
   function build(roster, entries, people){
     const posted = new Set((entries || []).map(x => x.associate_id + '|' + x.entry_date)), now = nowIst(), out = [];
     (roster || []).forEach(r => {
@@ -5608,6 +5609,7 @@ const Pend = (() => {
   }
   async function load(){
     if (!me) return; const my = ++seq, ds = dates();
+    if (!ds.length) { myPending = null; pending = []; paintBar(); if (staff) { paintTile(); if (visible()) paint(); } return; }
     try {
       if (posts) {
         const [r, e] = await Promise.all([
@@ -5671,7 +5673,7 @@ const Pend = (() => {
     clearInterval(timer); timer = setInterval(() => { if (!document.hidden) load(); }, 180000);
     load();
   }
-  return { init, paint, refresh: load, dueAt, build };
+  return { init, paint, refresh: load, dueAt, build, setLaunch: d => { launch = d; } };
 })();
 
 /* =====================================================================
