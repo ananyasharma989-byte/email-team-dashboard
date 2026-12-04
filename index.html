@@ -5679,7 +5679,7 @@ const Pend = (() => {
           sb.from('associates').select('id,name,does_productivity,active').eq('active', true),
           sb.from('roster_days').select('associate_id,roster_date,code').in('roster_date', ds).limit(5000),
           sb.from('productivity_entries').select('associate_id,entry_date').in('entry_date', ds).limit(5000),
-          sb.from('attendance_marks').select('associate_id,att_date,status').in('att_date', ds).eq('status', 'awaited').limit(5000)
+          sb.from('attendance_marks').select('associate_id,att_date,status').in('att_date', ds).limit(5000)
         ]);
         if (a.error || r.error || e.error) throw (a.error || r.error || e.error);
         if (my !== seq) return;
@@ -5748,7 +5748,7 @@ const Pend = (() => {
         sb.from('associates').select('id,name,does_productivity,active').eq('active', true),
         sb.from('roster_days').select('associate_id,roster_date,code').eq('roster_date', d).limit(5000),
         sb.from('productivity_entries').select('associate_id,entry_date,emails_actioned,email_target').eq('entry_date', d).limit(5000),
-        sb.from('attendance_marks').select('associate_id,att_date,status').eq('att_date', d).eq('status', 'awaited').limit(5000)
+        sb.from('attendance_marks').select('associate_id,att_date,status').eq('att_date', d).limit(5000)
       ]);
       if (a.error || r.error || e.error) throw (a.error || r.error || e.error);
       if (my !== ssSeq) return;
@@ -7008,7 +7008,7 @@ const Install = (function(){
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-04.2';
+const BUILD = '2026-12-04.3';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
