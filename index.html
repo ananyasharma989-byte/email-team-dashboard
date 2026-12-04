@@ -712,6 +712,7 @@
 
 
     <section class="prodbar" id="prodDue" hidden aria-label="Productivity pending"><b>Productivity pending</b><p id="prodDueTxt"></p><button type="button" id="prodDueGo">Share it now</button></section>
+    <section class="prodbar" id="brkBar" hidden aria-label="Break exceeded"><b>Break exceeded</b><p id="brkBarTxt"></p><button type="button" id="brkBarGo">Give the reason</button></section>
 
     <div class="hgrid" id="homeTiles">
       <button type="button" class="htile t-orchid" id="tileUpdate" data-t="update">
@@ -758,6 +759,11 @@
         <span class="tbadge" id="pendBadge" hidden>0</span>
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/></svg></span>
         <b>Productivity pending</b><small id="tilePendSub">Who has not shared</small>
+      </button>
+      <button type="button" class="htile t-coral" id="tileBrk" data-t="brk" hidden>
+        <span class="tbadge" id="brkBadge" hidden>0</span>
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg></span>
+        <b>Break exceeded</b><small id="tileBrkSub">Report and reasons</small>
       </button>
       <button type="button" class="htile t-coral" id="shareApp">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8"/></svg></span>
@@ -985,6 +991,42 @@
       <p class="hint" id="pendHint">Shown 30 minutes after a shift ends.</p>
       <div id="pendList"></div>
       <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="pendShare">Share on WhatsApp</button><button type="button" class="btn-copy" id="pendCopy">Copy list</button><button type="button" class="btn-copy" id="pendRefresh">Refresh</button></div>
+    </section>
+    </div>
+
+    <div id="homeBreaks" class="sub-off">
+    <button type="button" class="backbtn" id="brkBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
+    <section class="card admin-card" aria-labelledby="hBrk" style="margin-top:12px">
+      <h2 id="hBrk">Break exceeded</h2>
+      <div id="brkMine" hidden>
+        <p class="hint" id="brkMineSum"></p>
+        <div id="brkMineList"></div>
+      </div>
+      <div id="brkStaff" hidden>
+        <p class="hint">From the Agent Login Report. A break is marked when the sheet shows it red and it is more than 1 minute over the limit.</p>
+        <div class="chips" id="brkDates" role="group" aria-label="Report date"></div>
+        <div class="bd-m" id="brkTabs" role="group" aria-label="View"><button type="button" data-tab="day" class="on">This day</button><button type="button" data-tab="month">This month</button></div>
+        <p class="hint" id="brkStat"></p>
+        <div id="brkList"></div>
+        <div id="brkOut" hidden style="margin-top:14px"><img id="brkImg" alt="Break exceeded list" style="width:100%;border-radius:16px"></div>
+        <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="brkPhoto">Share photo</button><button type="button" class="btn-copy" id="brkText">Share text</button><button type="button" class="btn-copy" id="brkCopy">Copy text</button><button type="button" class="btn-copy" id="brkRefresh">Refresh</button></div>
+        <details id="brkUp" hidden style="margin-top:14px">
+          <summary>Upload login report</summary>
+          <p class="hint" style="margin-top:8px">Choose the Agent Login Report (.xlsx). Only people who are in the app are used. Reasons already given are kept.</p>
+          <label class="filebtn">Choose report<input type="file" id="brkFile" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+          <div id="brkPrev" hidden>
+            <ul class="sum" id="brkSum"></ul>
+            <details class="warn" id="brkWarn" hidden></details>
+            <div class="share-btns" style="margin-top:14px"><button type="button" class="btn-share" id="brkSave">Save report</button><button type="button" class="btn-copy" id="brkCancel">Cancel</button></div>
+          </div>
+        </details>
+      </div>
+      <div class="prp-f" id="brkReasonBox" hidden>
+        <b id="brkReasonWho"></b>
+        <textarea id="brkReasonText" maxlength="300" placeholder="Reason for the exceeded break" aria-label="Reason"></textarea>
+        <div class="share-btns"><button type="button" class="btn-share" id="brkReasonSave">Save reason</button><button type="button" class="btn-copy" id="brkReasonCancel">Cancel</button></div>
+      </div>
+      <p class="upd-msg" id="brkMsg" role="status" aria-live="polite"></p>
     </section>
     </div>
 
@@ -1437,6 +1479,7 @@ function showHome(me){
   Prp.init(me);
   Msg.init(me);
   Pend.init(me);
+  Breaks.init(me);
   TeamRoster.init(me);
   AllRoster.init(me);
   Nav.setup(me);
@@ -1456,7 +1499,7 @@ const Refresh = (() => {
     try {
       const { data } = await sb.auth.getSession();
       if (!data || !data.session) { pill.classList.remove('on'); showLogin('Your session ended. Sign in again.'); return; }
-      const jobs = [MyRoster, People, TeamRoster, AllRoster, Logins, TeamView, Attendance, Requests, Briefing, Handover, LeaveBalance, Audit, Birthday, Prp, Msg, Pend].map(m => { try { return m.refresh && m.refresh(); } catch (e) { return null; } });
+      const jobs = [MyRoster, People, TeamRoster, AllRoster, Logins, TeamView, Attendance, Requests, Briefing, Handover, LeaveBalance, Audit, Birthday, Prp, Msg, Pend, Breaks].map(m => { try { return m.refresh && m.refresh(); } catch (e) { return null; } });
       try { jobs.push(Audit.loadMine()); jobs.push(LeaveBalance.loadMine()); } catch (e) {}
       await Promise.allSettled(jobs);
       last = Date.now();
@@ -3488,7 +3531,44 @@ const CardImage = (() => {
     if (!blob) throw new Error('image');
     return blob;
   }
-  return { render, renderTeam, renderAtt, renderHO, renderScore, renderBirthday, praiseFor, PRAISE };
+  /* Break exceeded list: one card per person with minutes over and week / month counts */
+  function drawBreaks(ctx, dry, m, H){
+    const items = m.items, rowH = 128, gap = 16, head = PAD + 250;
+    const endY = head + items.length * (rowH + gap) + 150 + PAD;
+    if (dry) return endY;
+    const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, C.midnight); g.addColorStop(1, '#2A1B5E'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    if (LOGO.complete && LOGO.naturalWidth) { const lh = 64, lw = lh * LOGO.naturalWidth / LOGO.naturalHeight; ctx.drawImage(LOGO, PAD, PAD - 6, lw, lh); }
+    else { ctx.fillStyle = C.white; ctx.font = `800 46px ${DISPLAY}`; ctx.fillText('praxis', PAD, PAD + 44); }
+    ctx.fillStyle = C.coral; ctx.font = `800 70px ${DISPLAY}`; ctx.fillText('Break exceeded', PAD, PAD + 150);
+    ctx.fillStyle = C.soft; ctx.font = `500 32px ${BODY}`; ctx.fillText(`${m.dateLabel}  ·  ${items.length} associate${items.length === 1 ? '' : 's'}`, PAD, PAD + 200);
+    let y = head;
+    items.forEach(it => {
+      rr(ctx, PAD, y, IN, rowH, 24); ctx.fillStyle = C.panel; ctx.fill(); ctx.strokeStyle = it.pending ? 'rgba(255,122,107,.65)' : C.line; ctx.lineWidth = 2; ctx.stroke();
+      ctx.textAlign = 'left'; let sz = 38; ctx.font = `700 ${sz}px ${DISPLAY}`; while (ctx.measureText(it.name).width > IN - 250 && sz > 24) { sz -= 2; ctx.font = `700 ${sz}px ${DISPLAY}`; }
+      ctx.fillStyle = C.white; ctx.fillText(it.name, PAD + 30, y + 52);
+      ctx.fillStyle = C.soft; ctx.font = `500 26px ${BODY}`; ctx.fillText(`Break ${it.nr} min (limit ${it.limit})  ·  This week ${it.w}  ·  This month ${it.mo}`, PAD + 30, y + 98);
+      const pill = `+${it.over} min`; ctx.font = `800 34px ${DISPLAY}`; const pw = ctx.measureText(pill).width + 44;
+      rr(ctx, PAD + IN - pw - 24, y + 36, pw, 56, 28); ctx.fillStyle = C.coral; ctx.fill();
+      ctx.fillStyle = C.midnight; ctx.textAlign = 'center'; ctx.fillText(pill, PAD + IN - pw / 2 - 24, y + 76); ctx.textAlign = 'left';
+      y += rowH + gap;
+    });
+    rr(ctx, PAD, y + 10, IN, 100, 30); ctx.fillStyle = C.saffron; ctx.fill();
+    ctx.fillStyle = C.midnight; ctx.font = `600 29px ${BODY}`; ctx.textAlign = 'center';
+    ctx.fillText('Please share the reason in this group and in the app.', W / 2, y + 70);
+    return endY;
+  }
+  async function renderBreaks(m){
+    try { await Promise.all([document.fonts.load(`800 40px "Bricolage Grotesque"`), document.fonts.load(`700 40px "Bricolage Grotesque"`), document.fonts.load(`500 28px "Instrument Sans"`), document.fonts.load(`600 28px "Instrument Sans"`)]); } catch (e) {}
+    const scratch = document.createElement('canvas').getContext('2d');
+    const H = Math.max(Math.ceil(drawBreaks(scratch, true, m, 0)), 700);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    drawBreaks(cv.getContext('2d'), false, m, H);
+    const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+    if (!blob) throw new Error('image');
+    return blob;
+  }
+  return { render, renderTeam, renderAtt, renderHO, renderScore, renderBirthday, renderBreaks, praiseFor, PRAISE };
 })();
 
 /* =====================================================================
@@ -4099,6 +4179,7 @@ const Requests = (() => {
     if (busy) return;
     const sub = subject(), t = today(), from = f.from.value, to = kind === 'leave' ? (f.to.value || from) : from;
     f.thanks.hidden = true; setMsg('');
+    { const bk = Breaks.blockText(sub.id); if (bk) return setMsg(bk); }
     if (!from) return setMsg('Choose a date.');
     if (to < from) return setMsg("The last day can't be before the first day.");
     if (from < t) return setMsg('Choose a date from today onwards.');
@@ -5513,6 +5594,307 @@ const Pend = (() => {
 })();
 
 /* =====================================================================
+   BREAK EXCEEDED  (daily Agent Login Report: who went over, reasons, week and month counts)
+   ===================================================================== */
+const Breaks = (() => {
+  const g = id => document.getElementById(id);
+  const f = { bar: g('brkBar'), barTxt: g('brkBarTxt'), barGo: g('brkBarGo'), tile: g('tileBrk'), sub: g('tileBrkSub'), badge: g('brkBadge'),
+              mine: g('brkMine'), mineSum: g('brkMineSum'), mineList: g('brkMineList'), staff: g('brkStaff'), dates: g('brkDates'), tabs: g('brkTabs'), stat: g('brkStat'), list: g('brkList'),
+              out: g('brkOut'), img: g('brkImg'), photo: g('brkPhoto'), text: g('brkText'), copy: g('brkCopy'), refresh: g('brkRefresh'),
+              up: g('brkUp'), file: g('brkFile'), prev: g('brkPrev'), sum: g('brkSum'), warn: g('brkWarn'), save: g('brkSave'), cancel: g('brkCancel'),
+              box: g('brkReasonBox'), who: g('brkReasonWho'), rt: g('brkReasonText'), rsave: g('brkReasonSave'), rcancel: g('brkReasonCancel'), msg: g('brkMsg') };
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const DAY = 86400000, GRACE = 1, COLS = 'id,emp_no,emp_id,name,login_date,not_ready_min,limit_min,over_min,roster,reason,reason_by,reason_at';
+  let me = null, staff = false, myNo = '', rows = [], sel = '', tab = 'day', parsed = null, busy = false, seq = 0, photoBlob = null, photoUrl = '', target = null, textNow = '';
+
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
+  const digits = s => String(s == null ? '' : s).replace(/\D/g, '');
+  const toMs = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+  const addDays = (s, n) => new Date(toMs(s) + n * DAY).toISOString().slice(0, 10);
+  const mondayOf = s => addDays(s, -((new Date(toMs(s)).getUTCDay() + 6) % 7));
+  const longD = s => `${WD[new Date(toMs(s)).getUTCDay()]}, ${+s.slice(8, 10)} ${MON[+s.slice(5, 7) - 1]}`;
+  const shortD = s => `${+s.slice(8, 10)} ${MON[+s.slice(5, 7) - 1]}`;
+  const fm = v => { const r = Math.round(Number(v) * 10) / 10; return String(r % 1 ? r.toFixed(1) : r); };
+  const times = n => `${n} time${n === 1 ? '' : 's'}`;
+  const prevMonthStart = () => { const [y, m] = istDate(0).split('-').map(Number); const d = new Date(Date.UTC(y, m - 2, 1)); return d.toISOString().slice(0, 10); };
+
+  /* ----- pure: week and month counts for one person up to a date ----- */
+  function counts(all, emp, date){
+    const ws = mondayOf(date), mp = date.slice(0, 7);
+    let w = 0, mo = 0;
+    all.forEach(r => { if (r.emp_no !== emp || r.login_date > date) return; if (r.login_date.slice(0, 7) === mp) mo++; if (r.login_date >= ws) w++; });
+    return { w, mo };
+  }
+
+  /* ----- pure: read the Agent Login Report grid ----- */
+  const norm = x => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().toLowerCase();
+  const serialDate = n => new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * DAY).toISOString().slice(0, 10);
+  function dateOf(v){
+    if (v instanceof Date && !isNaN(v)) return v.toISOString().slice(0, 10);
+    if (typeof v === 'number' && v > 20000 && v < 80000) return serialDate(v);
+    const s = String(v == null ? '' : v).trim(); let x;
+    if ((x = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))) return `${x[1]}-${String(x[2]).padStart(2, '0')}-${String(x[3]).padStart(2, '0')}`;
+    if ((x = /^(\d{1,2})[-\/. ](\d{1,2})[-\/. ](\d{4})/.exec(s))) return `${x[3]}-${String(x[2]).padStart(2, '0')}-${String(x[1]).padStart(2, '0')}`;
+    return null;
+  }
+  function clock(v){                                   // returns minutes, or null
+    if (typeof v === 'number') return v * 1440;
+    const m = /(\d+):(\d{1,2})(?::(\d{1,2}))?/.exec(String(v == null ? '' : v)); return m ? +m[1] * 60 + +m[2] + (+m[3] || 0) / 60 : null;
+  }
+  const flagOf = v => (v === false || v === 0 || /^false$/i.test(String(v == null ? '' : v).trim())) ? false : (v === true || v === 1 || /^true$/i.test(String(v == null ? '' : v).trim())) ? true : null;
+  function limitFor(nr, gh, flagFalse){
+    if (flagFalse && nr <= 75) return 60;               // the sheet marked it red below 75, so the limit was 60
+    return gh != null && gh >= 10.5 ? 75 : 60;          // 11 and 12 hour shifts get 75
+  }
+  function readGrid(grid){
+    let hi = -1, c = null;
+    for (let i = 0; i < Math.min(grid.length, 12); i++) {
+      const h = (grid[i] || []).map(norm);
+      const di = h.findIndex(x => x === 'login_date' || x === 'login date'), ei = h.findIndex(x => /^emp\.? ?id$/.test(x)), ni = h.findIndex(x => /not ready/.test(x));
+      if (di >= 0 && ei >= 0 && ni >= 0) { hi = i; c = { date: di, emp: ei, nr: ni, name: h.findIndex(x => /^ass\.? ?name|associate name|^name$/.test(x)), gen: h.findIndex(x => /^genesys login/.test(x)), roster: h.findIndex(x => x === 'roster'), flag: h.findIndex(x => x === 'break time'), lob: h.findIndex(x => x === 'lob') }; break; }
+    }
+    if (hi < 0) return null;
+    const best = new Map(); let read = 0;
+    grid.slice(hi + 1).forEach(r => {
+      if (!r) return;
+      const date = dateOf(r[c.date]), emp = String(r[c.emp] == null ? '' : r[c.emp]).trim(), nr = clock(r[c.nr]);
+      if (!date || !emp || nr == null) return; read++;
+      const key = digits(emp) + '|' + date, old = best.get(key);
+      if (old && old.nr >= nr) return;
+      const gm = c.gen >= 0 ? clock(r[c.gen]) : null, ro = c.roster >= 0 ? r[c.roster] : null;
+      best.set(key, { date, emp, emp_no: digits(emp), name: c.name >= 0 ? String(r[c.name] == null ? '' : r[c.name]).replace(/\s+/g, ' ').trim() : '', nr, gh: gm == null ? null : gm / 60,
+        flag: c.flag >= 0 ? flagOf(r[c.flag]) : null, roster: ro == null ? '' : typeof ro === 'number' ? `${String(Math.floor(ro * 24)).padStart(2, '0')}:${String(Math.round(ro * 1440) % 60).padStart(2, '0')}` : String(ro).trim() });
+    });
+    const out = { read, people: new Set(), dates: [], exceeded: [] }, ds = new Set();
+    best.forEach(x => {
+      out.people.add(x.emp_no); ds.add(x.date);
+      const hasFlag = c.flag >= 0, flagFalse = x.flag === false;
+      if (hasFlag && !flagFalse) return;
+      const limit = limitFor(x.nr, x.gh, flagFalse), over = x.nr - limit;
+      if (over > GRACE) out.exceeded.push({ emp_no: x.emp_no, emp_id: x.emp.slice(0, 20), name: x.name, login_date: x.date, not_ready_min: Math.round(x.nr * 100) / 100, limit_min: limit, over_min: Math.round(over * 100) / 100, roster: x.roster.slice(0, 40) });
+    });
+    out.dates = [...ds].sort(); out.people = out.people.size;
+    return out;
+  }
+  async function parseFile(buf){
+    const book = await Xlsx.open(buf);
+    const names = book.names.slice().sort((a, b) => (/overall/i.test(b) ? 1 : 0) - (/overall/i.test(a) ? 1 : 0));
+    for (const nm of names) { const gr = await book.sheet(nm); if (!gr) continue; const r = readGrid(gr); if (r) return r; }
+    throw new Error('no-header');
+  }
+
+  /* ----- data ----- */
+  const mine = () => rows.filter(r => r.emp_no === myNo && myNo);
+  const pendingMine = () => mine().filter(r => !r.reason).sort((a, b) => a.login_date.localeCompare(b.login_date));
+  async function load(){
+    if (!me) return; const my = ++seq;
+    try {
+      const r = await sb.from('break_log').select(COLS).gte('login_date', prevMonthStart()).order('login_date', { ascending: false }).limit(5000);
+      if (r.error) throw r.error;
+      if (my !== seq) return;
+      rows = (r.data || []).map(x => Object.assign({}, x, { not_ready_min: Number(x.not_ready_min), over_min: Number(x.over_min), limit_min: Number(x.limit_min) }));
+      const ds = dates(); if (!sel || ds.indexOf(sel) < 0) sel = ds[0] || '';
+      paintBar(); paintTile(); if (visible()) paint();
+    } catch (e) {
+      if (my !== seq) return;
+      if (staff && /break_log|relation|schema cache|does not exist/i.test(String((e && e.message) || ''))) f.sub.textContent = 'Run the Step 28 SQL first';
+    }
+  }
+  const dates = () => [...new Set(rows.map(r => r.login_date))].sort().reverse();
+  const visible = () => !!g('homeBreaks') && !g('homeBreaks').classList.contains('sub-off');
+
+  /* ----- home bar and tile ----- */
+  function paintBar(){
+    const p = pendingMine();
+    if (!p.length) { f.bar.hidden = true; return; }
+    const r = p[p.length - 1], c = counts(rows, myNo, r.login_date);
+    f.barTxt.textContent = `${p.length > 1 ? `You have ${p.length} exceeded breaks waiting for a reason. Latest: ` : ''}Your break was ${fm(r.not_ready_min)} min on ${longD(r.login_date)} (limit ${r.limit_min}, over by ${fm(r.over_min)} min). This week ${times(c.w)}, this month ${times(c.mo)}. Please give the reason. Requests stay locked until you do.`;
+    f.bar.hidden = false;
+  }
+  function paintTile(){
+    const m = mine(), pm = pendingMine();
+    f.tile.hidden = !(staff || m.length);
+    if (staff) {
+      const pend = rows.filter(r => !r.reason).length;
+      f.badge.hidden = !pend; f.badge.textContent = String(pend); f.tile.classList.toggle('has-due', pend > 0);
+      f.sub.textContent = !rows.length ? 'Upload the login report' : pend ? `${pend} waiting for a reason` : 'All reasons received';
+    } else {
+      f.badge.hidden = !pm.length; f.badge.textContent = String(pm.length); f.tile.classList.toggle('has-due', pm.length > 0);
+      const c = counts(rows, myNo, istDate(0));
+      f.sub.textContent = pm.length ? 'Reason needed' : `${c.w} this week, ${c.mo} this month`;
+    }
+  }
+
+  /* ----- texts ----- */
+  const dayRows = d => rows.filter(r => r.login_date === d).sort((a, b) => b.over_min - a.over_min || a.name.localeCompare(b.name));
+  const itemOf = r => { const c = counts(rows, r.emp_no, r.login_date); return { name: r.name, nr: fm(r.not_ready_min), limit: r.limit_min, over: fm(r.over_min), w: c.w, mo: c.mo, pending: !r.reason }; };
+  function dayText(d){
+    const l = dayRows(d);
+    return [`⏱️ *Break exceeded – ${longD(d)}*`, '', ...l.map((r, i) => { const it = itemOf(r); return `${i + 1}. ${r.name} – ${it.nr} min (limit ${it.limit}), over by ${it.over} min. This week ${it.w}, this month ${it.mo}. ${r.reason ? '✅ Reason received' : '⏳ Reason pending'}`; }),
+      '', 'Please share the reason here and in the app (Home > Break exceeded). Requests open only after the reason is given.'].join('\n');
+  }
+  function monthList(d){
+    const mp = d.slice(0, 7), by = new Map();
+    rows.filter(r => r.login_date.slice(0, 7) === mp && r.login_date <= d).forEach(r => { const x = by.get(r.emp_no) || { emp_no: r.emp_no, name: r.name, n: 0, pend: 0 }; x.n++; if (!r.reason) x.pend++; by.set(r.emp_no, x); });
+    return [...by.values()].map(x => Object.assign(x, { w: counts(rows, x.emp_no, d).w })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+  }
+  const monthText = d => [`📊 *Break exceeded – ${MON[+d.slice(5, 7) - 1]} ${d.slice(0, 4)} (till ${shortD(d)})*`, '', ...monthList(d).map((x, i) => `${i + 1}. ${x.name} – ${times(x.n)} this month, ${times(x.w)} this week${x.pend ? `, ${x.pend} reason pending` : ''}`)].join('\n');
+  const personText = r => { const c = counts(rows, r.emp_no, r.login_date); return `Hi ${String(r.name).split(' ')[0]}, your break exceeded on ${longD(r.login_date)}: ${fm(r.not_ready_min)} min (limit ${r.limit_min}, over by ${fm(r.over_min)} min). This week ${times(c.w)}, this month ${times(c.mo)}. Please give the reason in the app (Home > Break exceeded). Requests open only after that.`; };
+
+  /* ----- screens ----- */
+  function reasonLine(r){ return r.reason ? `<p class="hint" style="margin:6px 0 0"><b>Reason:</b> ${esc(r.reason)}${staff && r.reason_by && r.reason_by !== r.name ? ` <i>(${esc(r.reason_by)})</i>` : ''}</p>` : ''; }
+  function paintMine(){
+    const m = mine().filter(r => r.login_date.slice(0, 7) === istDate(0).slice(0, 7) || !r.reason).sort((a, b) => b.login_date.localeCompare(a.login_date));
+    f.mine.hidden = !mine().length;
+    if (!mine().length) return;
+    const c = counts(rows, myNo, istDate(0));
+    f.mineSum.innerHTML = `<b>Your exceeded breaks:</b> this week ${times(c.w)}, this month ${times(c.mo)}.`;
+    f.mineList.innerHTML = m.map(r => { const cc = counts(rows, r.emp_no, r.login_date); return `<div class="prp-i ${r.reason ? 'done' : 'red'}"><div class="prp-h"><div><b>${longD(r.login_date)}</b><small>Break ${fm(r.not_ready_min)} min (limit ${r.limit_min}), over by ${fm(r.over_min)} min</small></div></div><span class="prp-tag">Week ${cc.w}</span><span class="prp-tag">Month ${cc.mo}</span>${r.reason ? reasonLine(r) : `<div style="margin-top:10px"><button type="button" class="btn-share" data-give="${esc(r.id)}" style="padding:10px 18px">Give the reason</button></div>`}</div>`; }).join('');
+  }
+  function paintStaff(){
+    f.staff.hidden = !staff; if (!staff) return;
+    const ds = dates();
+    f.dates.innerHTML = ds.slice(0, 14).map(d => `<button type="button" data-d="${d}" class="${d === sel ? 'on' : ''}">${shortD(d)}</button>`).join('');
+    f.tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    f.photo.hidden = tab !== 'day';
+    if (!ds.length) { f.stat.textContent = ''; f.list.innerHTML = '<p class="note">No report yet. Upload the login report below.</p>'; f.text.hidden = f.copy.hidden = f.photo.hidden = true; return; }
+    f.text.hidden = f.copy.hidden = false;
+    if (tab === 'day') {
+      const l = dayRows(sel), pend = l.filter(r => !r.reason).length;
+      f.stat.textContent = `${longD(sel)}: ${l.length} exceeded, ${pend} waiting for a reason`;
+      f.list.innerHTML = l.map(r => { const c = counts(rows, r.emp_no, r.login_date); return `<div class="prp-i ${r.reason ? 'done' : 'red'}"><div class="prp-h"><div><b>${esc(r.name)}</b><small>Break ${fm(r.not_ready_min)} min (limit ${r.limit_min}), over by ${fm(r.over_min)} min</small></div></div><span class="prp-tag d">Week ${c.w}</span><span class="prp-tag d">Month ${c.mo}</span>${r.reason ? '' : '<span class="prp-tag">Reason pending</span>'}${reasonLine(r)}<div class="share-btns" style="margin-top:10px">${r.reason ? '' : `<button type="button" class="btn-copy" data-give="${esc(r.id)}">Add reason</button>`}<button type="button" class="btn-copy" data-send="${esc(r.id)}">Send to ${esc(String(r.name).split(' ')[0])}</button></div></div>`; }).join('') || '<p class="note">Nobody exceeded the break on this day.</p>';
+    } else {
+      const l = monthList(sel);
+      f.stat.textContent = `${MON[+sel.slice(5, 7) - 1]} ${sel.slice(0, 4)}, till ${shortD(sel)}: ${l.length} associate${l.length === 1 ? '' : 's'}`;
+      f.list.innerHTML = l.map(x => `<div class="prp-i ${x.pend ? 'red' : ''}"><div class="prp-h"><div><b>${esc(x.name)}</b><small>${times(x.n)} this month, ${times(x.w)} this week</small></div></div>${x.pend ? `<span class="prp-tag">${x.pend} reason pending</span>` : ''}</div>`).join('') || '<p class="note">No exceeded breaks this month.</p>';
+    }
+    textNow = tab === 'day' ? dayText(sel) : monthText(sel);
+  }
+  function paint(){ paintMine(); paintStaff(); }
+  function open(){ setMsg(''); f.box.hidden = true; target = null; paint(); load(); }
+
+  /* ----- share ----- */
+  async function shareText(t){
+    if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  }
+  async function copyText(t){
+    try { await navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} document.body.removeChild(ta); }
+    f.copy.textContent = 'Copied'; setTimeout(() => { f.copy.textContent = 'Copy text'; }, 1600);
+  }
+  async function sharePhoto(){
+    const l = dayRows(sel); if (!l.length) return;
+    setMsg('Making the photo…', true);
+    try {
+      photoBlob = await CardImage.renderBreaks({ dateLabel: longD(sel), items: l.map(itemOf) });
+      if (photoUrl) URL.revokeObjectURL(photoUrl);
+      photoUrl = URL.createObjectURL(photoBlob); f.img.src = photoUrl; f.out.hidden = false; setMsg('');
+      const file = new File([photoBlob], `break-exceeded-${sel}.png`, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+      const a = document.createElement('a'); a.href = photoUrl; a.download = file.name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setMsg('Photo saved to your phone. Open WhatsApp and attach it, then share the text too.', true);
+    } catch (e) { setMsg('Could not make the photo. Try again.'); }
+  }
+
+  /* ----- reasons ----- */
+  function openReason(id){
+    const r = rows.find(x => x.id === id); if (!r) return;
+    target = r; f.who.textContent = `${r.name}, ${longD(r.login_date)} (over by ${fm(r.over_min)} min)`; f.rt.value = ''; f.box.hidden = false;
+    f.box.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => f.rt.focus(), 250);
+  }
+  async function saveReason(){
+    if (busy || !target) return;
+    const t = f.rt.value.replace(/\s+/g, ' ').trim();
+    if (t.length < 3) { setMsg('Please write the reason.'); return; }
+    busy = true; f.rsave.disabled = true; setMsg('Saving…', true);
+    try {
+      if (target.emp_no === myNo && myNo) { const r = await sb.rpc('submit_break_reason', { p_id: target.id, p_reason: t.slice(0, 300) }); if (r.error) throw r.error; }
+      else { const r = await sb.from('break_log').update({ reason: t.slice(0, 300), reason_by: me.name, reason_at: new Date().toISOString() }).eq('id', target.id); if (r.error) throw r.error; }
+      f.box.hidden = true; target = null; setMsg('Reason saved. Thank you.', true); await load();
+    } catch (e) { setMsg(/not allowed|already given/i.test(String((e && e.message) || '')) ? 'This reason is already given or not allowed.' : errorText(e)); }
+    finally { busy = false; f.rsave.disabled = false; }
+  }
+
+  /* ----- upload (staff) ----- */
+  async function onFile(){
+    const file = f.file.files && f.file.files[0]; f.prev.hidden = true; parsed = null; setMsg('');
+    if (!file) return; setMsg('Reading the report…', true);
+    try {
+      const rep = await parseFile(await file.arrayBuffer());
+      const a = await sb.from('associates').select('emp_id,name,active').limit(3000);
+      if (a.error) throw a.error;
+      const app = new Map((a.data || []).filter(x => x.active !== false).map(x => [digits(x.emp_id), x.name]));
+      const from = rep.dates.length ? (rep.dates[rep.dates.length - 1] > istDate(-3) ? (rep.dates.filter(d => d >= istDate(-3))[0] || rep.dates[rep.dates.length - 1]) : rep.dates[rep.dates.length - 1]) : istDate(-1);
+      parsed = { rep, app, from, name: file.name };
+      renderPreview(); setMsg('');
+    } catch (e) {
+      const m = e && e.message;
+      setMsg(m === 'not-excel' ? 'This is not an Excel file. Choose the .xlsx report.' : m === 'no-header' ? 'Could not find the columns. The sheet needs Login_Date, Emp ID and Not Ready Time.' : errorText(e));
+      f.file.value = '';
+    }
+  }
+  function picked(){
+    const { rep, app, from } = parsed, inRange = rep.exceeded.filter(x => x.login_date >= from);
+    return { ok: inRange.filter(x => app.has(x.emp_no)), no: inRange.filter(x => !app.has(x.emp_no)), skipped: rep.exceeded.length - inRange.length };
+  }
+  function renderPreview(){
+    const { rep, name } = parsed, p = picked(), d0 = rep.dates[0], d1 = rep.dates[rep.dates.length - 1];
+    f.sum.innerHTML = [`File: <b>${esc(name)}</b>`, `Dates in the file: <b>${d0 ? (d0 === d1 ? shortD(d0) : `${shortD(d0)} to ${shortD(d1)}`) : 'none'}</b> (${rep.people} people)`,
+      `Save from date: <input type="date" id="brkFrom" value="${parsed.from}" style="padding:6px 8px;border-radius:8px;border:1.5px solid var(--line)">`,
+      `Exceeded to save: <b>${p.ok.length}</b>${p.no.length ? ` (${p.no.length} not in the app)` : ''}${p.skipped ? `, ${p.skipped} older skipped` : ''}`].map(l => `<li>${l}</li>`).join('');
+    const w = [];
+    if (p.no.length) w.push(`Not in the app, so not saved: ${p.no.map(x => `${x.name || x.emp_id} (${x.emp_id})`).join(', ')}`);
+    if (parsed.from < istDate(-7)) w.push('This date is more than a week old. Those people will also be asked for a reason.');
+    f.warn.hidden = !w.length; f.warn.innerHTML = w.length ? `<summary>${w.length} thing${w.length === 1 ? '' : 's'} to check</summary><ul>${w.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+    f.prev.hidden = false; f.save.disabled = !p.ok.length;
+    const fi = g('brkFrom'); if (fi) fi.addEventListener('change', () => { if (fi.value) { parsed.from = fi.value; renderPreview(); } });
+  }
+  async function saveReport(){
+    if (busy || !parsed) return;
+    const p = picked(); if (!p.ok.length) return;
+    busy = true; f.save.disabled = true; f.cancel.disabled = true; setMsg('Saving…', true);
+    try {
+      const out = p.ok.map(x => ({ emp_no: x.emp_no, emp_id: x.emp_id, name: parsed.app.get(x.emp_no) || x.name, login_date: x.login_date, not_ready_min: x.not_ready_min, limit_min: x.limit_min, over_min: x.over_min, roster: x.roster || null }));
+      for (let i = 0; i < out.length; i += 100) { const r = await sb.from('break_log').upsert(out.slice(i, i + 100), { onConflict: 'emp_no,login_date' }); if (r.error) throw r.error; }
+      const last = out.map(x => x.login_date).sort().pop(); parsed = null; f.file.value = ''; f.prev.hidden = true;
+      sel = last; tab = 'day'; setMsg(`${out.length} exceeded break${out.length === 1 ? '' : 's'} saved.`, true); await load();
+    } catch (e) { setMsg(/break_log|relation|schema cache/i.test(String((e && e.message) || '')) ? 'Run the Step 28 SQL in Supabase first.' : e && e.code === '42501' ? "You don't have permission to add the report." : errorText(e)); }
+    finally { busy = false; f.save.disabled = false; f.cancel.disabled = false; }
+  }
+
+  /* ----- events ----- */
+  f.dates.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { sel = b.dataset.d; f.out.hidden = true; paint(); } });
+  f.tabs.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; f.out.hidden = true; paint(); } });
+  const click = e => { const b = e.target.closest('[data-give]'); if (b) return openReason(b.dataset.give); const s = e.target.closest('[data-send]'); if (s) { const r = rows.find(x => x.id === s.dataset.send); if (r) shareText(personText(r)); } };
+  f.list.addEventListener('click', click); f.mineList.addEventListener('click', click);
+  f.photo.addEventListener('click', sharePhoto);
+  f.text.addEventListener('click', () => textNow && shareText(textNow));
+  f.copy.addEventListener('click', () => textNow && copyText(textNow));
+  f.refresh.addEventListener('click', load);
+  f.rsave.addEventListener('click', saveReason); f.rcancel.addEventListener('click', () => { f.box.hidden = true; target = null; });
+  f.file.addEventListener('change', onFile); f.save.addEventListener('click', saveReport);
+  f.cancel.addEventListener('click', () => { parsed = null; f.file.value = ''; f.prev.hidden = true; setMsg(''); });
+  f.barGo.addEventListener('click', () => { const t = g('tileBrk'); if (t) t.click(); const p = pendingMine(); if (p.length) setTimeout(() => openReason(p[p.length - 1].id), 80); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && me) load(); });
+
+  /* a person with a reason still waiting cannot send leave, week off or comp off requests */
+  function blockText(personId){
+    if (!me || personId !== me.id) return '';
+    const n = pendingMine().length;
+    return n ? `Please give the reason for your exceeded break first (Home > Break exceeded). Requests open after that.` : '';
+  }
+  function init(person){
+    me = person; staff = me.role === 'admin' || me.role === 'supervisor'; myNo = digits(me.emp_id);
+    rows = []; sel = ''; tab = 'day'; parsed = null; target = null; f.bar.hidden = true; f.tile.hidden = !staff; f.box.hidden = true; f.out.hidden = true; f.prev.hidden = true; setMsg('');
+    f.up.hidden = !staff; f.staff.hidden = !staff; f.mine.hidden = true;
+    load();
+  }
+  return { init, open, paint, refresh: load, blockText, parseFile, readGrid, counts, limitFor };
+})();
+
+/* =====================================================================
    LEAVE BALANCE  (PL / SL / CL file and comp off file, uploaded separately)
    ===================================================================== */
 const LeaveBalance = (() => {
@@ -5796,7 +6178,7 @@ const LeaveBalance = (() => {
    ===================================================================== */
 const Home = (() => {
   const g = id => document.getElementById(id);
-  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), bal: g('homeBalance'), balBack: g('balBack'), aud: g('homeAudit'), audBack: g('auBack'), bday: g('homeBirthday'), bdayBack: g('bdBack'), prp: g('homePrp'), prpBack: g('prpBack'), msg: g('homeMsg'), msgBack: g('msgBack'), pend: g('homePend'), pendBack: g('pendBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
+  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), bal: g('homeBalance'), balBack: g('balBack'), aud: g('homeAudit'), audBack: g('auBack'), bday: g('homeBirthday'), bdayBack: g('bdBack'), prp: g('homePrp'), prpBack: g('prpBack'), msg: g('homeMsg'), msgBack: g('msgBack'), pend: g('homePend'), pendBack: g('pendBack'), brk: g('homeBreaks'), brkBack: g('brkBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
   const QUOTES = [
     ['Small steps every day add up to big results.', ''],
     ['You have the right to do your work, not to the fruits of it. So do it well and let go.', 'Bhagavad Gita'],
@@ -5883,7 +6265,7 @@ const Home = (() => {
       f.shift.textContent = shiftText(r.data && r.data[0] && r.data[0].code);
     } catch (e) { f.shift.textContent = 'Check your roster'; }
   }
-  const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal, audit: f.aud, birthday: f.bday, prp: f.prp, msg: f.msg, pend: f.pend });
+  const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal, audit: f.aud, birthday: f.bday, prp: f.prp, msg: f.msg, pend: f.pend, brk: f.brk });
   function open(which){ f.main.classList.add('sub-off'); const all = subs(); Object.keys(all).forEach(k => all[k].classList.toggle('sub-off', k !== which)); toTop(); }
   function close(){ const all = subs(); Object.keys(all).forEach(k => all[k].classList.add('sub-off')); f.main.classList.remove('sub-off'); }
 
@@ -5898,6 +6280,7 @@ const Home = (() => {
     else if (t === 'prp') { open('prp'); Prp.paint(); }
     else if (t === 'msg') { open('msg'); Msg.open(); }
     else if (t === 'pend') { open('pend'); Pend.paint(); }
+    else if (t === 'brk') { open('brk'); Breaks.open(); }
     else if (t === 'shift') { Nav.go('roster'); Nav.pick('roster', 'myRoster'); }
     else if (t === 'leave') { Nav.go('roster'); Nav.pick('roster', 'myReq'); }
   });
@@ -5909,6 +6292,7 @@ const Home = (() => {
   f.prpBack.addEventListener('click', close);
   f.msgBack.addEventListener('click', close);
   f.pendBack.addEventListener('click', close);
+  f.brkBack.addEventListener('click', close);
 
   function init(me){
     close(); paintQuote(); loadShift(me);
