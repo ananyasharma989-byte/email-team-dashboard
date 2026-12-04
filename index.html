@@ -262,6 +262,17 @@
   .admin-card .chip b{font-size:14px}
   .admin-card .chip small{font-size:12.5px}
   @media (max-width:350px){.admin-card .chip{padding:9px 6px}.admin-card .chip b{font-size:12.5px}}
+  /* very small phones (320px) */
+  @media (max-width:340px){
+    .topbar .brand{font-size:15px;gap:8px}.topbar .brand svg{width:26px;height:26px}
+    .topbar .acts{gap:4px}.topbar .linkbtn{white-space:nowrap;font-size:13.5px;padding:8px 2px}
+    .seg button{padding:9px 10px;font-size:14px}
+    .chip{padding:9px 8px}.chip b{font-size:13.5px}.chip small{font-size:12px}
+    .tr-chips .chip{min-width:72px}
+    .tile{padding:10px 9px 8px}.tile b{font-size:26px}.tile span{font-size:13px;line-height:1.25}
+    .card{padding-left:14px;padding-right:14px}
+    #tabbar .tab{font-size:11.5px;padding-left:2px;padding-right:2px}
+  }
   .pp-tools{display:flex;gap:8px;margin-top:12px}
   .pp-tools input{flex:1;min-width:0;height:46px;border-radius:12px;border:1.5px solid #D9D5EE;background:#FBFAFF;padding:0 14px;font:inherit;font-size:16px;color:var(--ink)}
   .pp-tools input:focus{border-color:var(--orchid);outline:none;box-shadow:0 0 0 3px rgba(108,77,246,.18)}
@@ -486,6 +497,10 @@
   .fm-r{margin-top:10px;padding:10px 12px;border-radius:12px;background:#EAF7EF;border:1px solid #BFE5CD;font-size:14.5px;line-height:1.4;white-space:pre-wrap}
   .fm-r small{display:block;color:var(--muted);margin-bottom:4px}
   .fm-ta{width:100%;min-height:76px;margin-top:10px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);font-size:16px;font-family:inherit;background:#fff}
+  .au-pick{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:11px 12px;margin-top:6px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:15.5px}
+  .au-pick small{color:var(--muted)}
+  .au-who[hidden]{display:none}
+  .au-who{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;border-radius:12px;background:#ECE8FF}
   .prp-f{display:grid;gap:10px;margin-top:10px}
   .prp-f input,.prp-f select,.prp-f textarea{width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);font-size:16px;background:#fff;font-family:inherit}
   .prp-f textarea{min-height:84px;resize:vertical}
@@ -977,6 +992,11 @@
     <button type="button" class="backbtn" id="auBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
     <section class="card admin-card" aria-labelledby="hMyAudit" style="margin-top:12px">
       <h2 id="hMyAudit">My audit score</h2>
+      <div id="auFind" hidden>
+        <input id="auSearch" type="search" maxlength="40" placeholder="Check someone else: type a name" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Check another person's audits" style="width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);font-size:16px;margin-top:6px">
+        <div id="auPick"></div>
+        <div class="au-who" id="auWho" hidden><span>Showing <b id="auWhoName"></b></span><button type="button" class="linkbtn" id="auMe">Back to my score</button></div>
+      </div>
       <div class="chips" id="auMonths" role="group" aria-label="Month"></div>
       <div class="tiles au-tiles" id="auTiles"></div>
       <p class="note" id="auNote"></p>
@@ -4609,13 +4629,13 @@ const Handover = (() => {
    ===================================================================== */
 const Audit = (() => {
   const g = id => document.getElementById(id);
-  const f = { tileSub: g('tileAuditSub'), months: g('auMonths'), tiles: g('auTiles'), note: g('auNote'), list: g('auList'),
+  const f = { tileSub: g('tileAuditSub'), find: g('auFind'), lookup: g('auSearch'), pick: g('auPick'), who: g('auWho'), whoName: g('auWhoName'), meBtn: g('auMe'), title: g('hMyAudit'), months: g('auMonths'), tiles: g('auTiles'), note: g('auNote'), list: g('auList'),
               sec: g('adminAudit'), aMonths: g('aaMonths'), stat: g('aaStat'), up: g('aaUpload'), file: g('aaFile'), prev: g('aaPrev'), sum: g('aaSum'), warn: g('aaWarn'),
               save: g('aaSave'), cancel: g('aaCancel'), fbHead: g('aaFbHead'), fb: g('aaFeedback'), team: g('aaTeam'), search: g('aaSearch'), count: g('aaCount'), msg: g('aaMsg'), refresh: g('aaRefresh') };
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const GREEN = 95, AMBER = 80;                       // 95 and above green, 80 to 95 amber, below 80 red
   const RAGMAP = { 'excellent': 'grn', 'needs improvement': 'amb', 'action required': 'red' };
-  let me = null, isAdmin = false, staff = false, myNo = '', monthMine = '', monthStaff = '', rows = [], pending = [], q = '', parsed = null, busy = false, seqM = 0, seqS = 0;
+  let me = null, isAdmin = false, staff = false, viewing = null, people = null, myNo = '', monthMine = '', monthStaff = '', rows = [], pending = [], q = '', parsed = null, busy = false, seqM = 0, seqS = 0;
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
@@ -4649,12 +4669,13 @@ const Audit = (() => {
   async function loadMine(){
     if (!me) return;
     const mine = ++seqM, ym = monthMine || (monthMine = monthsBack()[0]), [from, to] = range(ym);
-    const nm = String(me.name || '').trim().replace(/[%_\\]/g, ' ');
+    const who = viewing || me, no = viewing ? digits(viewing.emp_id) : myNo, other = !!viewing, first = String(who.name || '').split(' ')[0];
+    const nm = String(who.name || '').trim().replace(/[%_\\]/g, ' ');
     chips(f.months, ym, m => { monthMine = m; loadMine(); });
     f.tiles.innerHTML = ''; f.list.innerHTML = ''; f.note.textContent = 'Loading…';
     try {
       const [a, t, d] = await Promise.all([
-        sb.from('audits').select('audit_key,audit_date,auditor_name,associate_name,score,rag,fatal,fatal_type,improvements').eq('emp_no', myNo).gte('audit_date', from).lte('audit_date', to).order('audit_date', { ascending: false }).limit(200),
+        sb.from('audits').select('audit_key,audit_date,auditor_name,associate_name,score,rag,fatal,fatal_type,improvements').eq('emp_no', no).gte('audit_date', from).lte('audit_date', to).order('audit_date', { ascending: false }).limit(200),
         sb.rpc('audit_team_stats', { p_from: from, p_to: to }),
         nm ? sb.from('audits').select('audit_key,audit_date,auditor_name,associate_name,score,rag,fatal,fatal_type,improvements,feedback_status').ilike('auditor_name', nm).gte('audit_date', from).lte('audit_date', to).order('audit_date', { ascending: false }).limit(500) : Promise.resolve({ data: [] })
       ]);
@@ -4664,26 +4685,50 @@ const Audit = (() => {
       const avg = avgOf(l), fatals = l.filter(x => x.fatal).length, both = l.length && did.length;
       let h = '', lst = '';
       if (l.length || !did.length) {
-        h += `<div class="tile ${l.length ? avgBand(avg) : ''}"><b>${l.length ? pct(avg) : '-'}</b><span>My average</span></div>` +
-          `<div class="tile"><b>${l.length}</b><span>My audits</span></div>` +
+        h += `<div class="tile ${l.length ? avgBand(avg) : ''}"><b>${l.length ? pct(avg) : '-'}</b><span>${other ? 'Average' : 'My average'}</span></div>` +
+          `<div class="tile"><b>${l.length}</b><span>${other ? 'Audits' : 'My audits'}</span></div>` +
           `<div class="tile ${ts && ts.audits ? avgBand(Number(ts.avg_score)) : ''}"><b>${ts && ts.audits ? pct(ts.avg_score) : '-'}</b><span>Team average</span></div>` +
           `<div class="tile"><b>${ts ? ts.audits : '-'}</b><span>Team audits</span></div>`;
-        lst += (both ? '<h3 class="au-h">My score</h3>' : '') + l.map(x => card(x, false)).join('');
+        lst += (both ? `<h3 class="au-h">${other ? 'Score' : 'My score'}</h3>` : '') + l.map(x => card(x, false)).join('');
       }
       if (did.length) {
         const pend = did.filter(x => x.feedback_status === 'Pending').length, dfat = did.filter(x => x.fatal).length;
-        lst += `<h3 class="au-h">Audits I did (${did.length})</h3><p class="note" style="margin-top:6px">Average score of the audits you did: <b>${pct(avgOf(did))}</b>. ${dfat ? dfat + ' with fatal error. ' : ''}${pend ? 'Feedback pending for ' + pend + '.' : 'No feedback pending.'}</p>` + did.map(x => card(x, true)).join('');
+        lst += `<h3 class="au-h">Audits ${other ? esc(first) + ' did' : 'I did'} (${did.length})</h3><p class="note" style="margin-top:6px">Average score of the audits ${other ? 'done' : 'you did'}: <b>${pct(avgOf(did))}</b>. ${dfat ? dfat + ' with fatal error. ' : ''}${pend ? 'Feedback pending for ' + pend + '.' : 'No feedback pending.'}</p>` + did.map(x => card(x, true)).join('');
       }
       f.tiles.innerHTML = h;
-      f.note.textContent = l.length ? (fatals ? `You had ${fatals} fatal error${fatals === 1 ? '' : 's'} this month.` : '') : (did.length ? '' : 'No audits for you in this month yet. The audit sheet is updated every week.');
+      f.note.textContent = l.length ? (fatals ? `${other ? 'They' : 'You'} had ${fatals} fatal error${fatals === 1 ? '' : 's'} this month.` : '') : (did.length ? '' : (other ? 'No audits for this person in this month yet.' : 'No audits for you in this month yet. The audit sheet is updated every week.'));
       f.note.style.color = fatals ? '#B4372A' : '';
       f.list.innerHTML = lst;
-      if (ym === monthsBack()[0]) f.tileSub.textContent = l.length ? `${pct(avg)} this month | ${l.length} audit${l.length === 1 ? '' : 's'}` + (did.length ? ` | ${did.length} done` : '') : (did.length ? `${did.length} audits done this month` : 'Scores and areas to improve');
+      if (!other && ym === monthsBack()[0]) f.tileSub.textContent = l.length ? `${pct(avg)} this month | ${l.length} audit${l.length === 1 ? '' : 's'}` + (did.length ? ` | ${did.length} done` : '') : (did.length ? `${did.length} audits done this month` : 'Scores and areas to improve');
     } catch (e) {
       if (mine !== seqM) return;
       f.note.textContent = /audits|relation|schema cache|does not exist|function/i.test(String((e && e.message) || '')) ? 'Audit scores are not set up yet.' : errorText(e);
     }
   }
+
+  /* ----- staff: look at anyone's audits from the Home tile ----- */
+  async function loadPeople(){
+    if (people) return;
+    try { const r = await sb.from('associates').select('id,emp_id,name,team,active').eq('active', true).order('name', { ascending: true }); people = r.error ? [] : (r.data || []); } catch (e) { people = []; }
+  }
+  function paintPick(){
+    const t = f.lookup.value.trim().toLowerCase();
+    if (t.length < 2) { f.pick.innerHTML = ''; return; }
+    const list = (people || []).filter(p => (p.name + ' ' + p.emp_id).toLowerCase().includes(t)).slice(0, 8);
+    f.pick.innerHTML = list.length ? list.map(p => `<button type="button" class="au-pick" data-id="${esc(p.id)}"><span>${esc(p.name)}</span><small>${esc(p.emp_id)}</small></button>`).join('') : '<p class="note">Nobody matches.</p>';
+  }
+  function setView(p){
+    viewing = p || null;
+    f.who.hidden = !viewing; f.whoName.textContent = viewing ? viewing.name : '';
+    f.title.textContent = viewing ? 'Audit score' : 'My audit score';
+    f.lookup.value = ''; f.pick.innerHTML = '';
+    loadMine();
+  }
+  function resetView(){ if (viewing || f.lookup.value) { viewing = null; f.who.hidden = true; f.title.textContent = 'My audit score'; f.lookup.value = ''; f.pick.innerHTML = ''; } }
+  f.lookup.addEventListener('focus', loadPeople);
+  f.lookup.addEventListener('input', async () => { await loadPeople(); paintPick(); });
+  f.pick.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; const p = (people || []).find(x => x.id === b.dataset.id); if (p) setView(p); });
+  f.meBtn.addEventListener('click', () => setView(null));
 
   /* ----- staff: team, feedback, upload ----- */
   const slabel = id => id;
@@ -4898,11 +4943,12 @@ const Audit = (() => {
   function init(person){
     me = person; isAdmin = me.role === 'admin'; staff = isAdmin || me.role === 'supervisor'; myNo = digits(me.emp_id);
     monthMine = monthStaff = monthsBack()[0]; rows = []; pending = []; q = ''; f.search.value = ''; parsed = null; setMsg('');
+    viewing = null; people = null; resetView(); f.find.hidden = !staff;
     f.sec.hidden = !staff; f.up.hidden = !isAdmin; g('aaScoreOut').hidden = true; scoreBlob = null; scoreText = '';
     loadMine();
     if (staff) loadStaff();
   }
-  return { init, refresh: () => (me && staff ? loadStaff() : null), loadMine, parseFile, band, avgBand, bullets };
+  return { init, refresh: () => (me && staff ? loadStaff() : null), loadMine, resetView, parseFile, band, avgBand, bullets };
 })();
 
 /* =====================================================================
@@ -5847,7 +5893,7 @@ const Home = (() => {
     if (t === 'update') open('update');
     else if (t === 'brief') { open('brief'); Briefing.refresh(); }
     else if (t === 'balance') { open('balance'); LeaveBalance.loadMine(); }
-    else if (t === 'audit') { open('audit'); Audit.loadMine(); }
+    else if (t === 'audit') { open('audit'); Audit.resetView(); Audit.loadMine(); }
     else if (t === 'birthday') { open('birthday'); Birthday.paint(); }
     else if (t === 'prp') { open('prp'); Prp.paint(); }
     else if (t === 'msg') { open('msg'); Msg.open(); }
