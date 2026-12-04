@@ -3819,7 +3819,7 @@ const TeamView = (() => {
   const num = v => Number(v) || 0;
 
   /* Pure: people + that day's roster, entries and audits  ->  the groups */
-  function compute(people, roster, entries, audits){
+  function compute(people, roster, entries, audits, opts){
     const rmap = new Map(roster.map(r => [r.associate_id, r.code]));
     const emap = new Map(entries.map(e => [e.associate_id, e]));
     const asum = new Map();
@@ -3828,6 +3828,11 @@ const TeamView = (() => {
     people.forEach(p => {
       const code = rmap.get(p.id), onShift = Shift.kind(code) === 'shift', e = emap.get(p.id);
       if (!onShift && !e) return;                              // not working and did not post: not part of today's picture
+      if (!e && opts) {                                        // nobody should be listed as "not posted" if they are not yet due, or were marked not reported
+        if (opts.away && opts.away.has(p.id)) return;          // attendance says they did not come / were followed up
+        const due = Pend.dueAt(opts.date, code);               // shift end + 30 min; a night shift is not due until the next morning
+        if (due && opts.now < due.ms) return;
+      }
       m.expected++;
       if (!e) { m.notPosted.push({ name: p.name, shift: onShift ? Shift.label(code) : '' }); return; }
       const targetPerson = !p.does_audit && !p.does_crm;
@@ -3916,16 +3921,17 @@ const TeamView = (() => {
     const mine = ++seq;
     setMsg(''); f.tiles.innerHTML = ''; f.lists.innerHTML = '<p class="note">Loading…</p>'; f.share.hidden = true; f.img.hidden = true; f.photo.disabled = true;
     try {
-      const [a, r, e, au] = await Promise.all([
+      const [a, r, e, au, at] = await Promise.all([
         sb.from('associates').select('id,name,does_audit,does_crm,does_productivity,active'),
         sb.from('roster_days').select('associate_id,code').eq('roster_date', date),
         sb.from('productivity_entries').select('*').eq('entry_date', date),
-        sb.from('audit_dates').select('associate_id,audits_count').eq('entry_date', date)
+        sb.from('audit_dates').select('associate_id,audits_count').eq('entry_date', date),
+        sb.from('attendance_marks').select('associate_id').eq('att_date', date).limit(5000)
       ]);
       [a, r, e, au].forEach(x => { if (x.error) throw x.error; });
       if (mine !== seq) return;
       const people = (a.data || []).filter(p => p.active && p.does_productivity !== false);
-      model = compute(people, r.data || [], e.data || [], au.data || []);
+      model = compute(people, r.data || [], e.data || [], au.data || [], { date, now: Date.now() + 19800000, away: new Set((at.error ? [] : (at.data || [])).map(x => x.associate_id)) });
       paint();
       if (model.expected) paintImage(mine);
     } catch (err) {
@@ -7176,7 +7182,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-04.5';
+const BUILD = '2026-12-05.1';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
