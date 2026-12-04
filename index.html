@@ -480,6 +480,12 @@
   .prp-pop > div{background:#fff;border-radius:20px;padding:20px;max-width:420px;width:100%;max-height:80vh;overflow:auto}
   .prp-pop h3{margin:0 0 8px;font-size:19px}.prp-pop li{margin:6px 0;font-size:15.5px}
   .prp-pop .prp-b button{flex:1}
+  .prodbar{margin:14px 0;padding:14px 16px;border-radius:16px;background:#FFF1EF;border:1.5px solid #FF7A6B}
+  .prodbar b{font-size:16px;color:#A3281A}.prodbar p{margin:6px 0 10px;font-size:15px;line-height:1.45}
+  .prodbar button{padding:10px 16px;border-radius:12px;border:0;background:#D6402F;color:#fff;font-weight:700;font-size:15px}
+  .fm-r{margin-top:10px;padding:10px 12px;border-radius:12px;background:#EAF7EF;border:1px solid #BFE5CD;font-size:14.5px;line-height:1.4;white-space:pre-wrap}
+  .fm-r small{display:block;color:var(--muted);margin-bottom:4px}
+  .fm-ta{width:100%;min-height:76px;margin-top:10px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);font-size:16px;font-family:inherit;background:#fff}
   .prp-f{display:grid;gap:10px;margin-top:10px}
   .prp-f input,.prp-f select,.prp-f textarea{width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);font-size:16px;background:#fff;font-family:inherit}
   .prp-f textarea{min-height:84px;resize:vertical}
@@ -690,6 +696,8 @@
     </section>
 
 
+    <section class="prodbar" id="prodDue" hidden aria-label="Productivity pending"><b>Productivity pending</b><p id="prodDueTxt"></p><button type="button" id="prodDueGo">Share it now</button></section>
+
     <div class="hgrid" id="homeTiles">
       <button type="button" class="htile t-orchid" id="tileUpdate" data-t="update">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>
@@ -725,6 +733,16 @@
         <span class="tbadge" id="prpBadge" hidden>0</span>
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.500-3.300 8-8 9-4.700-1-8-4.500-8-9V6z"/><path d="M9 12l2.200 2.200L15.500 10"/></svg></span>
         <b>PRP tracker</b><small id="tilePrpSub">Reset plans</small>
+      </button>
+      <button type="button" class="htile t-sky" id="tileMsg" data-t="msg">
+        <span class="tbadge" id="msgBadge" hidden>0</span>
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.500h8M8 12.500h5"/></svg></span>
+        <b>Feedback and queries</b><small id="tileMsgSub">Share feedback or ask a query</small>
+      </button>
+      <button type="button" class="htile t-coral" id="tilePend" data-t="pend" hidden>
+        <span class="tbadge" id="pendBadge" hidden>0</span>
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/></svg></span>
+        <b>Productivity pending</b><small id="tilePendSub">Who has not shared</small>
       </button>
       <button type="button" class="htile t-coral" id="shareApp">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8"/></svg></span>
@@ -919,6 +937,39 @@
       <p class="upd-msg" id="prpMsg" role="status" aria-live="polite"></p>
       <div id="prpList"></div>
       <details id="prpClosedBox" style="margin-top:16px" hidden><summary style="font-weight:700;cursor:pointer">Closed PRPs</summary><div id="prpClosed"></div></details>
+    </section>
+    </div>
+
+    <div id="homeMsg" class="sub-off">
+    <button type="button" class="backbtn" id="msgBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
+    <section class="card admin-card" aria-labelledby="hMsg" style="margin-top:12px">
+      <h2 id="hMsg">Feedback and queries</h2>
+      <div class="bd-m" id="msgTabs" role="group" aria-label="Section"><button type="button" data-p="new" class="on">New</button><button type="button" data-p="mine">My messages</button><button type="button" data-p="inbox" hidden>Inbox</button></div>
+      <div id="msgNew">
+        <div class="prp-f">
+          <div class="bd-m" id="msgKind" role="group" aria-label="Type"><button type="button" data-k="feedback" class="on">Feedback</button><button type="button" data-k="query">Query</button></div>
+          <label class="hint" for="msgTo">Send to</label>
+          <select id="msgTo"></select>
+          <textarea id="msgText" maxlength="1000" placeholder="Write your message" aria-label="Message" style="min-height:120px"></textarea>
+          <button type="button" class="btn-share" id="msgSend" style="padding:12px 22px">Send</button>
+        </div>
+      </div>
+      <div id="msgMine" hidden></div>
+      <div id="msgInbox" hidden>
+        <div class="bd-m" id="msgFilter" role="group" aria-label="Filter"><button type="button" data-f="open" class="on">Open</button><button type="button" data-f="answered">Answered</button><button type="button" data-f="all">All</button></div>
+        <div id="msgInList"></div>
+      </div>
+      <p class="upd-msg" id="msgMsg" role="status" aria-live="polite"></p>
+    </section>
+    </div>
+
+    <div id="homePend" class="sub-off">
+    <button type="button" class="backbtn" id="pendBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
+    <section class="card admin-card" aria-labelledby="hPend" style="margin-top:12px">
+      <h2 id="hPend">Productivity pending</h2>
+      <p class="hint" id="pendHint">Shown 30 minutes after a shift ends.</p>
+      <div id="pendList"></div>
+      <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="pendShare">Share on WhatsApp</button><button type="button" class="btn-copy" id="pendCopy">Copy list</button><button type="button" class="btn-copy" id="pendRefresh">Refresh</button></div>
     </section>
     </div>
 
@@ -1364,6 +1415,8 @@ function showHome(me){
   Audit.init(me);
   Birthday.init(me);
   Prp.init(me);
+  Msg.init(me);
+  Pend.init(me);
   TeamRoster.init(me);
   AllRoster.init(me);
   Nav.setup(me);
@@ -1383,7 +1436,7 @@ const Refresh = (() => {
     try {
       const { data } = await sb.auth.getSession();
       if (!data || !data.session) { pill.classList.remove('on'); showLogin('Your session ended. Sign in again.'); return; }
-      const jobs = [MyRoster, People, TeamRoster, AllRoster, Logins, TeamView, Attendance, Requests, Briefing, Handover, LeaveBalance, Audit, Birthday, Prp].map(m => { try { return m.refresh && m.refresh(); } catch (e) { return null; } });
+      const jobs = [MyRoster, People, TeamRoster, AllRoster, Logins, TeamView, Attendance, Requests, Briefing, Handover, LeaveBalance, Audit, Birthday, Prp, Msg, Pend].map(m => { try { return m.refresh && m.refresh(); } catch (e) { return null; } });
       try { jobs.push(Audit.loadMine()); jobs.push(LeaveBalance.loadMine()); } catch (e) {}
       await Promise.allSettled(jobs);
       last = Date.now();
@@ -2004,7 +2057,8 @@ const People = (() => {
   async function load(keepMsg){
     f.list.innerHTML = ''; f.count.textContent = 'Loading…';
     try {
-      const a = await sb.from('associates').select('id,emp_id,name,team,lob,role,active,does_audit,does_crm,does_productivity,productivity_locked,default_target,auth_user_id,app_access').order('name', { ascending: true });
+      let a = await sb.from('associates').select('id,emp_id,name,team,lob,role,active,does_audit,does_crm,does_productivity,productivity_locked,default_target,auth_user_id,app_access,can_see_balance').order('name', { ascending: true });
+      if (a.error) { a = await sb.from('associates').select('id,emp_id,name,team,lob,role,active,does_audit,does_crm,does_productivity,productivity_locked,default_target,auth_user_id,app_access').order('name', { ascending: true }); }
       if (a.error) throw a.error;
       all = a.data || [];
       const from = istDate(-1), to = istDate(7);
@@ -2099,6 +2153,8 @@ const People = (() => {
           <option value="supervisor"${sel('supervisor', p.role)}>Supervisor</option>
           <option value="admin"${sel('admin', p.role)}>Admin</option>
         </select></label>
+      ${me.emp_id === OWNER_ID && p.role !== 'associate' ? `<label class="pp-l">Leave balance list
+        <select class="pp-in" data-f="balance"><option value="no"${sel('no', p.can_see_balance ? 'yes' : 'no')}>Cannot see</option><option value="yes"${sel('yes', p.can_see_balance ? 'yes' : 'no')}>Can see everyone's balance</option></select></label>` : ''}
       ${why ? `<p class="pp-n">${esc(why)}</p>` : ''}
       <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" data-act="save">Save changes</button><button type="button" class="btn-copy" data-act="close">Close</button></div>
       <div class="pp-sep"></div>
@@ -2136,6 +2192,8 @@ const People = (() => {
       if (p.role === 'admin' && roleEl.value !== 'admin' && adminCount() <= 1) { pm(el, 'This is the last admin. Make someone else an admin first.'); return; }
       patch.role = roleEl.value;
     }
+    const balEl = el.querySelector('[data-f=balance]');
+    if (balEl && me.emp_id === OWNER_ID) patch.can_see_balance = balEl.value === 'yes';
     busy = true; pm(el, 'Saving…', true);
     try {
       const r = await sb.from('associates').update(patch).eq('id', p.id);
@@ -5207,6 +5265,208 @@ const Prp = (() => {
 })();
 
 /* =====================================================================
+   FEEDBACK AND QUERIES  (goes to the admin or supervisor the person picks; the owner sees all)
+   ===================================================================== */
+const Msg = (() => {
+  const g = id => document.getElementById(id);
+  const f = { tile: g('tileMsg'), sub: g('tileMsgSub'), badge: g('msgBadge'), tabs: g('msgTabs'), pNew: g('msgNew'), pMine: g('msgMine'), pIn: g('msgInbox'), kind: g('msgKind'), to: g('msgTo'), text: g('msgText'), send: g('msgSend'), msg: g('msgMsg'), filter: g('msgFilter'), inList: g('msgInList') };
+  const OWNER = 'PRAXIS1923';
+  let me = null, staff = false, master = false, kind = 'feedback', panel = 'new', flt = 'open', mine = [], inbox = [], people = [], busy = false, seq = 0;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
+  const when = iso => { if (!iso) return ''; try { return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }); } catch (e) { return ''; } };
+  const seenKey = () => 'fm_seen_' + (me ? me.id : '');
+  const seen = () => { try { return JSON.parse(localStorage.getItem(seenKey()) || '[]'); } catch (e) { return []; } };
+  const markSeen = () => { try { localStorage.setItem(seenKey(), JSON.stringify(mine.filter(r => r.reply).map(r => r.id))); } catch (e) {} };
+  const unseen = () => { const s = seen(); return mine.filter(r => r.reply && !s.includes(r.id)).length; };
+  const openIn = () => inbox.filter(r => r.status === 'open').length;
+
+  function paintTile(){
+    const n = unseen() + (staff ? openIn() : 0);
+    f.badge.hidden = !n; f.badge.textContent = String(n);
+    f.sub.textContent = n ? (staff && openIn() ? `${openIn()} waiting for your reply` : 'You have a reply') : 'Share feedback or ask a query';
+  }
+  async function load(){
+    if (!me) return; const my = ++seq;
+    try {
+      const a = await sb.from('feedback_msgs').select('*').eq('from_id', me.id).order('created_at', { ascending: false }).limit(300);
+      if (a.error) throw a.error;
+      let b = { data: [] };
+      if (staff) {
+        let q = sb.from('feedback_msgs').select('*').order('created_at', { ascending: false }).limit(1000);
+        if (!master) q = q.eq('to_id', me.id);
+        b = await q; if (b.error) throw b.error;
+      }
+      if (my !== seq) return;
+      mine = a.data || []; inbox = b.data || [];
+      paintTile(); if (visible()) paint();
+    } catch (e) {
+      if (my !== seq) return; mine = []; inbox = [];
+      f.sub.textContent = /feedback_msgs|relation|schema cache|does not exist/i.test(String((e && e.message) || '')) ? 'Run the Step 27 SQL first' : 'Share feedback or ask a query';
+    }
+  }
+  const visible = () => !!g('homeMsg') && !g('homeMsg').classList.contains('sub-off');
+  async function loadPeople(){
+    if (people.length) return;
+    try { const r = await sb.rpc('feedback_recipients'); if (!r.error && Array.isArray(r.data)) people = r.data; } catch (e) {}
+    f.to.innerHTML = people.length ? people.map(x => `<option value="${esc(x.id)}">${esc(x.name)} (${esc(x.role === 'admin' ? 'Admin' : 'Supervisor')})</option>`).join('') : '<option value="">No one to send to yet</option>';
+  }
+  function card(r, inboxView){
+    const open = r.status === 'open';
+    const head = `<div class="prp-h"><div><b>${inboxView ? esc(r.from_name) : 'To ' + esc(r.to_name)}</b><small>${esc(when(r.created_at))}${inboxView && master && r.to_id !== me.id ? ' · to ' + esc(r.to_name) : ''}</small></div></div>`;
+    const tags = `<span class="prp-tag ${r.kind === 'query' ? 'd' : 'p'}">${r.kind === 'query' ? 'Query' : 'Feedback'}</span><span class="prp-tag">${open ? 'Waiting' : 'Answered'}</span>`;
+    const reply = r.reply ? `<div class="fm-r"><small>Reply from ${esc(r.replied_by_name || r.to_name)}${r.replied_at ? ' · ' + esc(when(r.replied_at)) : ''}</small>${esc(r.reply)}</div>` : '';
+    const form = inboxView && open ? `<textarea class="fm-ta" data-reply="${esc(r.id)}" maxlength="1000" placeholder="Write your reply"></textarea><div class="prp-b"><button type="button" class="go" data-send="${esc(r.id)}">Send reply</button></div>` : '';
+    return `<div class="prp-i ${open && inboxView ? 'amber' : ''}">${head}${tags}<div class="prp-note">${esc(r.body)}</div>${reply}${form}</div>`;
+  }
+  function paint(){
+    f.tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.p === panel));
+    f.pNew.hidden = panel !== 'new'; f.pMine.hidden = panel !== 'mine'; f.pIn.hidden = panel !== 'inbox';
+    if (panel === 'mine') { f.pMine.innerHTML = mine.length ? mine.map(r => card(r, false)).join('') : '<p class="note">You have not sent anything yet.</p>'; }
+    if (panel === 'inbox') {
+      f.filter.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.f === flt));
+      const list = inbox.filter(r => flt === 'all' || r.status === flt);
+      f.inList.innerHTML = list.length ? list.map(r => card(r, true)).join('') : '<p class="note">Nothing here.</p>';
+    }
+  }
+  function open(){ panel = 'new'; setMsg(''); loadPeople(); load(); paint(); }
+  async function sendNew(){
+    if (busy) return; const text = f.text.value.trim(), to = people.find(x => x.id === f.to.value);
+    if (!to) { setMsg('Choose who to send it to.'); return; }
+    if (!text) { setMsg('Write your message first.'); return; }
+    busy = true; f.send.disabled = true;
+    try {
+      const r = await sb.from('feedback_msgs').insert({ from_id: me.id, from_name: me.name, from_emp: me.emp_id, to_id: to.id, to_name: to.name, kind, body: text.slice(0, 1000), status: 'open' });
+      if (r.error) throw r.error;
+      f.text.value = ''; setMsg(`Sent to ${to.name}.`, true); await load();
+    } catch (e) { setMsg(/feedback_msgs|relation|schema cache/i.test(String((e && e.message) || '')) ? 'Run the Step 27 SQL in Supabase first.' : errorText(e)); }
+    finally { busy = false; f.send.disabled = false; }
+  }
+  async function sendReply(btn){
+    if (busy) return; const id = btn.dataset.send, ta = f.inList.querySelector(`[data-reply="${CSS.escape(id)}"]`), text = ta ? ta.value.trim() : '';
+    if (!text) { setMsg('Write your reply first.'); return; }
+    busy = true; btn.disabled = true;
+    try {
+      const r = await sb.from('feedback_msgs').update({ reply: text.slice(0, 1000), status: 'answered', replied_by_name: me.name, replied_at: new Date().toISOString() }).eq('id', id);
+      if (r.error) throw r.error;
+      setMsg('Reply sent.', true); await load();
+    } catch (e) { btn.disabled = false; setMsg(errorText(e)); }
+    finally { busy = false; }
+  }
+  f.tabs.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; panel = b.dataset.p; setMsg(''); if (panel === 'mine') { markSeen(); paintTile(); } paint(); });
+  f.kind.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; kind = b.dataset.k; f.kind.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
+  f.filter.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { flt = b.dataset.f; paint(); } });
+  f.send.addEventListener('click', sendNew);
+  f.inList.addEventListener('click', e => { const b = e.target.closest('[data-send]'); if (b) sendReply(b); });
+  function init(person){
+    me = person; staff = me.role === 'admin' || me.role === 'supervisor'; master = me.emp_id === OWNER;
+    mine = []; inbox = []; people = []; panel = 'new'; flt = 'open'; kind = 'feedback'; f.text.value = ''; setMsg('');
+    f.tabs.querySelector('[data-p=inbox]').hidden = !staff; f.kind.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.k === 'feedback'));
+    load();
+  }
+  return { init, open, paint, refresh: load };
+})();
+
+/* =====================================================================
+   PRODUCTIVITY PENDING  (30 minutes after a shift ends and nothing shared)
+   Night shifts belong to the date the shift started.
+   ===================================================================== */
+const Pend = (() => {
+  const g = id => document.getElementById(id);
+  const f = { bar: g('prodDue'), txt: g('prodDueTxt'), go: g('prodDueGo'), tile: g('tilePend'), sub: g('tilePendSub'), badge: g('pendBadge'), list: g('pendList'), share: g('pendShare'), copy: g('pendCopy'), refresh: g('pendRefresh'), hint: g('pendHint') };
+  const GRACE = 30, RE = /^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/;
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  let me = null, staff = false, posts = false, pending = [], myPending = null, timer = 0, seq = 0, stamp = '';
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const utc = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  const nowIst = () => Date.now() + 19800000;                       // "IST clock" in ms, compared with utc(date)
+  const fmtD = iso => { const [, m, d] = iso.split('-').map(Number); return `${d} ${MON[m - 1]}`; };
+  const t12 = mins => { const h = Math.floor(mins / 60) % 24, m = mins % 60; return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h >= 12 ? 'PM' : 'AM'}`; };
+  function dueAt(date, code){
+    const m = RE.exec(code || ''); if (!m) return null;
+    const s = +m[1] * 60 + +m[2]; let e = +m[3] * 60 + +m[4]; if (e <= s) e += 1440;
+    return { ms: utc(date) + (e + GRACE) * 60000, endMins: e };
+  }
+  const dates = () => [istDate(-1), istDate(0)];
+  function build(roster, entries, people){
+    const posted = new Set((entries || []).map(x => x.associate_id + '|' + x.entry_date)), now = nowIst(), out = [];
+    (roster || []).forEach(r => {
+      const d = dueAt(r.roster_date, r.code); if (!d || now < d.ms) return;
+      if (posted.has(r.associate_id + '|' + r.roster_date)) return;
+      const p = people.get(r.associate_id); if (!p) return;
+      out.push({ id: r.associate_id, name: p.name, date: r.roster_date, code: r.code, due: d.ms });
+    });
+    return out.sort((a, b) => a.due - b.due || a.name.localeCompare(b.name));
+  }
+  async function load(){
+    if (!me) return; const my = ++seq, ds = dates();
+    try {
+      if (posts) {
+        const [r, e] = await Promise.all([
+          sb.from('roster_days').select('associate_id,roster_date,code').eq('associate_id', me.id).in('roster_date', ds),
+          sb.from('productivity_entries').select('associate_id,entry_date').eq('associate_id', me.id).in('entry_date', ds)
+        ]);
+        if (!r.error && !e.error && my === seq) { const l = build(r.data, e.data, new Map([[me.id, { name: me.name }]])); myPending = l[0] || null; paintBar(); }
+      } else { myPending = null; paintBar(); }
+      if (staff) {
+        const [a, r, e] = await Promise.all([
+          sb.from('associates').select('id,name,does_productivity,active').eq('active', true),
+          sb.from('roster_days').select('associate_id,roster_date,code').in('roster_date', ds).limit(5000),
+          sb.from('productivity_entries').select('associate_id,entry_date').in('entry_date', ds).limit(5000)
+        ]);
+        if (a.error || r.error || e.error) throw (a.error || r.error || e.error);
+        if (my !== seq) return;
+        const people = new Map((a.data || []).filter(x => x.does_productivity !== false).map(x => [x.id, x]));
+        pending = build(r.data, e.data, people); stamp = `${fmtD(istDate(0))}, ${t12(Math.floor(nowIst() / 60000) % 1440)}`;
+        paintTile(); if (visible()) paint();
+      }
+    } catch (err) { /* keep what is on screen */ }
+  }
+  const visible = () => !!g('homePend') && !g('homePend').classList.contains('sub-off');
+  function paintBar(){
+    if (!myPending) { f.bar.hidden = true; return; }
+    const d = myPending.date === istDate(0) ? 'today' : myPending.date === istDate(-1) ? 'yesterday' : fmtD(myPending.date);
+    f.txt.textContent = `Your productivity for ${d} (${fmtD(myPending.date)}) has not been shared yet. Please share it now.`; f.bar.hidden = false;
+  }
+  function paintTile(){
+    f.tile.hidden = !staff;
+    f.badge.hidden = !pending.length; f.badge.textContent = String(pending.length);
+    f.tile.classList.toggle('has-due', pending.length > 0);
+    f.sub.textContent = pending.length ? `${pending.length} not shared` : 'Everyone has shared';
+  }
+  const line = x => { const m = RE.exec(x.code); const s = +m[1] * 60 + +m[2]; let e = +m[3] * 60 + +m[4]; return `${x.name} (${t12(s)} to ${t12(e)}, ${fmtD(x.date)})`; };
+  const textOf = () => pending.length ? [`⏰ *Productivity pending* (${stamp})`, '', ...pending.map(x => `• ${line(x)}`), '', 'Please share your productivity now.'].join('\n') : 'Everyone has shared their productivity.';
+  function paint(){
+    f.hint.textContent = `Shown 30 minutes after a shift ends. Updated ${stamp || 'just now'}.`;
+    f.list.innerHTML = pending.length ? pending.map(x => `<div class="prp-i red"><div class="prp-h"><div><b>${esc(x.name)}</b><small>${esc(line(x).replace(x.name + ' ', ''))}</small></div></div></div>`).join('') : '<p class="note">Everyone whose shift has ended has shared.</p>';
+    f.share.hidden = f.copy.hidden = !pending.length;
+  }
+  async function shareText(){
+    const t = textOf();
+    if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  }
+  async function copyText(){
+    const t = textOf();
+    try { await navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} document.body.removeChild(ta); }
+    f.copy.textContent = 'Copied'; setTimeout(() => { f.copy.textContent = 'Copy list'; }, 1600);
+  }
+  f.share.addEventListener('click', shareText); f.copy.addEventListener('click', copyText); f.refresh.addEventListener('click', load);
+  f.go.addEventListener('click', () => {
+    const t = g('tileUpdate'); if (t) t.click();
+    if (myPending) setTimeout(() => { const c = document.querySelector(`#dateChips [data-d="${myPending.date}"]`); if (c) c.click(); }, 50);
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && me) load(); });
+  function init(person){
+    me = person; staff = me.role === 'admin' || me.role === 'supervisor'; posts = me.does_productivity !== false;
+    pending = []; myPending = null; f.bar.hidden = true; f.tile.hidden = !staff;
+    clearInterval(timer); timer = setInterval(() => { if (!document.hidden) load(); }, 180000);
+    load();
+  }
+  return { init, paint, refresh: load, dueAt, build };
+})();
+
+/* =====================================================================
    LEAVE BALANCE  (PL / SL / CL file and comp off file, uploaded separately)
    ===================================================================== */
 const LeaveBalance = (() => {
@@ -5217,7 +5477,7 @@ const LeaveBalance = (() => {
   const KINDS = { leave: { title: 'Leave file (PL, SL, CL)', pick: 'Choose leave file', save: 'Save leave balances' },
                   comp:  { title: 'Comp off file', pick: 'Choose comp off file', save: 'Save comp off balances' } };
   const LIST_MAX = 60;
-  let me = null, isAdmin = false, staff = false, rows = [], parsed = { leave: null, comp: null }, busy = false, q = '', seqL = 0, shown = false;
+  let me = null, isAdmin = false, staff = false, rows = [], parsed = { leave: null, comp: null }, busy = false, q = '', seqL = 0, initSeq = 0, shown = false;
   const KEY = 'balance_visible';
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -5467,13 +5727,18 @@ const LeaveBalance = (() => {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && me && !isAdmin) loadSetting(); });
   f.refresh.addEventListener('click', load);
 
-  function init(person){
-    me = person; isAdmin = me.role === 'admin'; staff = isAdmin || me.role === 'supervisor';
-    f.sec.hidden = !staff; f.up.hidden = !isAdmin;
+  async function init(person){
+    me = person; isAdmin = me.role === 'admin'; staff = false; const my = ++initSeq;
+    f.sec.hidden = true; f.up.hidden = true;
     parsed = { leave: null, comp: null }; rows = []; q = ''; f.search.value = ''; setMsg('');
-    if (isAdmin) buildUpload();
-    shown = false; f.swWrap.hidden = !isAdmin; paintTile(); paintSwitch();
+    shown = false; f.swWrap.hidden = true; paintTile(); paintSwitch();
     loadSetting();
+    /* the full list is only for people the owner has chosen (Admin, People) */
+    let ok = me.emp_id === 'PRAXIS1923';
+    try { const r = await sb.from('associates').select('can_see_balance').eq('id', me.id).maybeSingle(); if (!r.error && r.data && r.data.can_see_balance === true) ok = true; } catch (e) {}
+    if (my !== initSeq) return;
+    staff = ok; f.sec.hidden = !staff; f.up.hidden = !(isAdmin && staff); f.swWrap.hidden = !(isAdmin && staff);
+    if (isAdmin && staff) buildUpload();
     if (staff) load();
   }
   function refresh(){ if (me && staff) load(); }
@@ -5485,7 +5750,7 @@ const LeaveBalance = (() => {
    ===================================================================== */
 const Home = (() => {
   const g = id => document.getElementById(id);
-  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), bal: g('homeBalance'), balBack: g('balBack'), aud: g('homeAudit'), audBack: g('auBack'), bday: g('homeBirthday'), bdayBack: g('bdBack'), prp: g('homePrp'), prpBack: g('prpBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
+  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), bal: g('homeBalance'), balBack: g('balBack'), aud: g('homeAudit'), audBack: g('auBack'), bday: g('homeBirthday'), bdayBack: g('bdBack'), prp: g('homePrp'), prpBack: g('prpBack'), msg: g('homeMsg'), msgBack: g('msgBack'), pend: g('homePend'), pendBack: g('pendBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
   const QUOTES = [
     ['Small steps every day add up to big results.', ''],
     ['You have the right to do your work, not to the fruits of it. So do it well and let go.', 'Bhagavad Gita'],
@@ -5572,7 +5837,7 @@ const Home = (() => {
       f.shift.textContent = shiftText(r.data && r.data[0] && r.data[0].code);
     } catch (e) { f.shift.textContent = 'Check your roster'; }
   }
-  const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal, audit: f.aud, birthday: f.bday, prp: f.prp });
+  const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal, audit: f.aud, birthday: f.bday, prp: f.prp, msg: f.msg, pend: f.pend });
   function open(which){ f.main.classList.add('sub-off'); const all = subs(); Object.keys(all).forEach(k => all[k].classList.toggle('sub-off', k !== which)); toTop(); }
   function close(){ const all = subs(); Object.keys(all).forEach(k => all[k].classList.add('sub-off')); f.main.classList.remove('sub-off'); }
 
@@ -5585,6 +5850,8 @@ const Home = (() => {
     else if (t === 'audit') { open('audit'); Audit.loadMine(); }
     else if (t === 'birthday') { open('birthday'); Birthday.paint(); }
     else if (t === 'prp') { open('prp'); Prp.paint(); }
+    else if (t === 'msg') { open('msg'); Msg.open(); }
+    else if (t === 'pend') { open('pend'); Pend.paint(); }
     else if (t === 'shift') { Nav.go('roster'); Nav.pick('roster', 'myRoster'); }
     else if (t === 'leave') { Nav.go('roster'); Nav.pick('roster', 'myReq'); }
   });
@@ -5594,6 +5861,8 @@ const Home = (() => {
   f.audBack.addEventListener('click', close);
   f.bdayBack.addEventListener('click', close);
   f.prpBack.addEventListener('click', close);
+  f.msgBack.addEventListener('click', close);
+  f.pendBack.addEventListener('click', close);
 
   function init(me){
     close(); paintQuote(); loadShift(me);
