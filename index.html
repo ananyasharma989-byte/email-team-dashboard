@@ -1111,6 +1111,8 @@
       <div class="shift-legend" aria-label="Shift colours by start time"><span class="b-morning">Morning 5-11 AM</span><span class="b-day">Day 11 AM-3 PM</span><span class="b-evening">Evening 3-8 PM</span><span class="b-night">Night 8 PM on</span></div>
       <div class="ar-wrap" id="arWrap"><table class="ar-t" id="arTable"></table></div>
       <p class="note" id="arNote" role="status" aria-live="polite"></p>
+      <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="arPhoto">Share Email team roster photo</button></div>
+      <p class="hint" id="arPhotoMsg" style="margin-top:8px"></p>
     </section>
     <section class="card admin-card" id="myReq" aria-labelledby="hReq" hidden>
       <h2 id="hReq">Requests</h2>
@@ -2598,7 +2600,7 @@ const TeamRoster = (() => {
 const AllRoster = (() => {
   const g = id => document.getElementById(id);
   const f = { sec: g('allRoster'), week: g('arWeek'), prev: g('arPrev'), next: g('arNext'), today: g('arToday'), q: g('arSearch'),
-              chips: g('arChips'), lobs: g('arLobs'), table: g('arTable'), note: g('arNote'), refresh: g('arRefresh') };
+              chips: g('arChips'), lobs: g('arLobs'), table: g('arTable'), note: g('arNote'), refresh: g('arRefresh'), photo: g('arPhoto'), pmsg: g('arPhotoMsg') };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let me = null, start = '', team = 'All', lob = 'All', people = [], days = {}, seq = 0, timer = 0, loaded = false;
   const visible = () => !!me && !f.sec.hidden && !f.sec.classList.contains('sub-off') && f.sec.offsetParent !== null;
@@ -2672,6 +2674,25 @@ const AllRoster = (() => {
     } catch (e) { if (my === seq) f.note.textContent = "Couldn't load the roster. Check your connection and try again."; }
   }
 
+  /* Email team = team Email, or "email" written in the LOB */
+  const emailRows = all => pick(all, 'All', 'All', '').filter(p => p.team === 'Email' || /email/i.test(p.lob || ''));
+  async function sharePhoto(){
+    const rows = emailRows(people); f.pmsg.textContent = '';
+    if (!rows.length) { f.pmsg.textContent = 'No Email team people found.'; return; }
+    if (!Object.keys(days).length) { f.pmsg.textContent = 'No roster has been uploaded for this week yet.'; return; }
+    f.pmsg.textContent = 'Making the photo…';
+    try {
+      const dates = Array.from({ length: 7 }, (_, i) => addDays(start, i)), today = istDate(0);
+      const blobs = await CardImage.renderRoster({ title: 'Email team roster', week: `${fmtDay(dates[0], { day: 'numeric', month: 'short' })} to ${fmtDay(dates[6], { day: 'numeric', month: 'short' })}`, count: rows.length,
+        dates: dates.map(d => ({ wd: fmtDay(d, { weekday: 'short' }), day: fmtDay(d, { day: 'numeric', month: 'short' }), today: d === today })),
+        rows: rows.map(p => ({ name: p.name, cells: dates.map(d => days[p.id + '|' + d] || null) })) });
+      const files = blobs.map((bl, i) => new File([bl], `email-roster-${start}-${i + 1}.png`, { type: 'image/png' }));
+      if (navigator.canShare && navigator.canShare({ files })) { try { await navigator.share({ files }); f.pmsg.textContent = ''; return; } catch (e) { if (e && e.name === 'AbortError') { f.pmsg.textContent = ''; return; } } }
+      files.forEach(fl => { const url = URL.createObjectURL(fl), a = document.createElement('a'); a.href = url; a.download = fl.name; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(url), 4000); });
+      f.pmsg.textContent = `Saved ${files.length} photo${files.length === 1 ? '' : 's'} to your phone. Open WhatsApp and attach them.`;
+    } catch (e) { f.pmsg.textContent = 'Could not make the photo. Try again.'; }
+  }
+  f.photo.addEventListener('click', sharePhoto);
   function go(n){ start = addDays(start, n * 7); load(); }
   f.prev.addEventListener('click', () => go(-1));
   f.next.addEventListener('click', () => go(1));
@@ -2690,7 +2711,7 @@ const AllRoster = (() => {
     load();
     timer = setInterval(() => { if (!document.hidden && visible()) load(); }, 60000);
   }
-  return { init, refresh: () => load(), pick, short };
+  return { init, refresh: () => load(), pick, short, emailRows };
 })();
 
 
@@ -3655,6 +3676,79 @@ const CardImage = (() => {
     if (!blob) throw new Error('image');
     return blob;
   }
+
+  /* Weekly roster photo (Email team): one row per person, 7 days, colour by shift, times written in two lines with AM / PM */
+  const RW = 1400, RPAD = 40, RNAME = 320, RROW = 84, RPER = 20;
+  const RSTYLE = { morning: ['#D9EEFF', '#0B5CA8'], day: ['#E1F5D2', '#2F6B12'], evening: ['#F8DCF4', '#8A1F7E'], night: ['#2B2563', '#F1EEFF'],
+                   wo: ['#E4E4EA', '#4E4E5C'], leave: ['#FFD9D3', '#A82F21'], compoff: ['#C7F0E0', '#0B6B4B'], holiday: ['#FFF1BF', '#7A5200'], absent: ['#FFC2BA', '#8E1E12'] };
+  const rtime = (h, m) => `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h >= 12 && h < 24 ? 'PM' : 'AM'}`;
+  function rcell(code){
+    const mm = /^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/.exec(code || '');
+    if (mm) {
+      const h = +mm[1] + +mm[2] / 60, band = h >= 20 || h < 5 ? 'night' : h < 11 ? 'morning' : h < 15 ? 'day' : 'evening';
+      return { st: RSTYLE[band], l1: rtime(+mm[1], +mm[2]), l2: rtime(+mm[3], +mm[4]) };
+    }
+    const c = String(code || '').toUpperCase();
+    const k = { WO: ['wo', 'WEEK OFF'], LEAVE: ['leave', 'LEAVE'], COMPOFF: ['compoff', 'COMP OFF'], HOLIDAY: ['holiday', 'HOLIDAY'], ABS: ['absent', 'ABSENT'] }[c];
+    if (k) return { st: RSTYLE[k[0]], one: k[1] };
+    return code ? { st: ['#EEEEF3', '#55536F'], one: String(code).slice(0, 9) } : null;
+  }
+  function drawRoster(ctx, dry, m, H){
+    const head = 250, colW = (RW - RPAD * 2 - RNAME) / 7, legendH = 190;
+    const endY = head + 70 + m.rows.length * RROW + legendH;
+    if (dry) return endY;
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, RW, H);
+    ctx.fillStyle = C.midnight; ctx.fillRect(0, 0, RW, 190);
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    if (LOGO.complete && LOGO.naturalWidth) { const lh = 56, lw = lh * LOGO.naturalWidth / LOGO.naturalHeight; ctx.drawImage(LOGO, RPAD, 28, lw, lh); }
+    ctx.fillStyle = C.saffron; ctx.font = `800 60px ${DISPLAY}`; ctx.fillText(m.title, RPAD, 150);
+    ctx.fillStyle = C.white; ctx.font = `600 34px ${BODY}`; ctx.textAlign = 'right'; ctx.fillText(m.week, RW - RPAD, 150);
+    if (m.total > 1) { ctx.font = `600 26px ${BODY}`; ctx.fillStyle = C.soft; ctx.fillText(`Page ${m.n} of ${m.total}`, RW - RPAD, 70); }
+    ctx.textAlign = 'center';
+    m.dates.forEach((d, i) => {
+      const x = RPAD + RNAME + i * colW + colW / 2;
+      if (d.today) { ctx.fillStyle = '#FFF1BF'; ctx.fillRect(RPAD + RNAME + i * colW + 3, head - 8, colW - 6, 76); }
+      ctx.fillStyle = '#12102E'; ctx.font = `800 28px ${DISPLAY}`; ctx.fillText(d.wd, x, head + 24);
+      ctx.fillStyle = '#5B5878'; ctx.font = `600 22px ${BODY}`; ctx.fillText(d.day, x, head + 54);
+    });
+    ctx.textAlign = 'left'; ctx.fillStyle = '#5B5878'; ctx.font = `600 24px ${BODY}`; ctx.fillText(`${m.count} associates`, RPAD, head + 40);
+    let y = head + 76;
+    m.rows.forEach((r, i) => {
+      if (i % 2 === 0) { ctx.fillStyle = '#F6F5FB'; ctx.fillRect(RPAD - 10, y - 2, RW - RPAD * 2 + 20, RROW - 2); }
+      ctx.textAlign = 'left'; let sz = 28; ctx.font = `700 ${sz}px ${DISPLAY}`; while (ctx.measureText(r.name).width > RNAME - 22 && sz > 17) { sz -= 1; ctx.font = `700 ${sz}px ${DISPLAY}`; }
+      ctx.fillStyle = '#1B1840'; ctx.fillText(r.name, RPAD, y + RROW / 2 + 8);
+      r.cells.forEach((code, j) => {
+        const c = rcell(code), x = RPAD + RNAME + j * colW + 4, w = colW - 8, h = RROW - 10;
+        if (!c) { ctx.fillStyle = '#B7B2D3'; ctx.textAlign = 'center'; ctx.font = `600 26px ${BODY}`; ctx.fillText('-', x + w / 2, y + RROW / 2 + 8); return; }
+        rr(ctx, x, y + 1, w, h, 12); ctx.fillStyle = c.st[0]; ctx.fill(); ctx.fillStyle = c.st[1]; ctx.textAlign = 'center';
+        if (c.one) { ctx.font = `800 ${c.one.length > 7 ? 21 : 24}px ${DISPLAY}`; ctx.fillText(c.one, x + w / 2, y + 1 + h / 2 + 8); }
+        else { ctx.font = `800 28px ${DISPLAY}`; ctx.fillText(c.l1, x + w / 2, y + 1 + h / 2 - 3); ctx.font = `700 26px ${DISPLAY}`; ctx.fillText(c.l2, x + w / 2, y + 1 + h / 2 + 28); }
+      });
+      y += RROW;
+    });
+    // legend
+    y += 24; ctx.textAlign = 'left'; ctx.fillStyle = '#5B5878'; ctx.font = `600 22px ${BODY}`; ctx.fillText('Each box: start time on top, end time below. Colour shows the shift by start time.', RPAD, y + 4);
+    const items = [['morning', 'Morning  5-11 AM'], ['day', 'Day  11 AM-3 PM'], ['evening', 'Evening  3-8 PM'], ['night', 'Night  8 PM onwards'], ['wo', 'Week off'], ['leave', 'Leave'], ['compoff', 'Comp off'], ['holiday', 'Holiday']];
+    items.forEach((it, i) => {
+      const col = i % 4, row = Math.floor(i / 4), x = RPAD + col * 330, yy = y + 28 + row * 54;
+      rr(ctx, x, yy, 44, 36, 9); ctx.fillStyle = RSTYLE[it[0]][0]; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = '#1B1840'; ctx.font = `600 24px ${BODY}`; ctx.fillText(it[1], x + 56, yy + 27);
+    });
+    return endY;
+  }
+  async function renderRoster(m){
+    try { await Promise.all([document.fonts.load(`800 40px "Bricolage Grotesque"`), document.fonts.load(`700 40px "Bricolage Grotesque"`), document.fonts.load(`600 28px "Instrument Sans"`), LOGO.decode ? LOGO.decode() : 0]); } catch (e) {}
+    const pages = Math.max(1, Math.ceil(m.rows.length / RPER)), out = [];
+    for (let i = 0; i < pages; i++) {
+      const pg = Object.assign({}, m, { rows: m.rows.slice(i * RPER, (i + 1) * RPER), n: i + 1, total: pages });
+      const scratch = document.createElement('canvas').getContext('2d');
+      const H = Math.ceil(drawRoster(scratch, true, pg, 0));
+      const cv = document.createElement('canvas'); cv.width = RW; cv.height = H;
+      drawRoster(cv.getContext('2d'), false, pg, H);
+      const blob = await new Promise(res => cv.toBlob(res, 'image/png')); if (!blob) throw new Error('image'); out.push(blob);
+    }
+    return out;
+  }
   /* Monthly record card: team photo, ranked by average productivity and audit (no rank numbers shown) */
   const REC_ROWS = 14;
   function drawRecord(ctx, dry, pg, H){
@@ -3711,7 +3805,7 @@ const CardImage = (() => {
     }
     return out;
   }
-  return { render, renderTeam, renderAtt, renderHO, renderScore, renderBirthday, renderBreaks, renderList, renderRecordPages, praiseFor, PRAISE };
+  return { render, renderTeam, renderAtt, renderHO, renderScore, renderBirthday, renderBreaks, renderList, renderRoster, renderRecordPages, praiseFor, PRAISE };
 })();
 
 /* =====================================================================
@@ -7082,7 +7176,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-04.4';
+const BUILD = '2026-12-04.5';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
