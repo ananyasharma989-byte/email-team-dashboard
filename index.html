@@ -848,6 +848,7 @@
 
         <p class="upd-msg" id="updMsg" role="alert" aria-live="polite"></p>
         <button class="primary" id="saveBtn" type="submit">Save update</button>
+        <button type="button" class="linkbtn" id="delBtn" hidden style="display:block;margin:12px auto 0;color:#B4372A;font-weight:700">Delete this entry</button>
       </form>
 
       <section class="share" id="shareCard" hidden aria-labelledby="hShare">
@@ -856,12 +857,12 @@
         <div class="share-btns">
           <button type="button" class="btn-share" id="photoBtn">Share photo</button>
         </div>
-        <div class="share-btns">
+        <div class="share-btns" hidden>
           <button type="button" class="btn-copy" id="shareBtn">Share text</button>
           <button type="button" class="btn-copy" id="copyBtn">Copy text</button>
         </div>
         <p class="hint" id="shareMsg" role="status" aria-live="polite"></p>
-        <details>
+        <details hidden>
           <summary>Text version</summary>
           <pre id="shareText"></pre>
         </details>
@@ -6767,6 +6768,7 @@ const Entry = (() => {
     reservation: g('inReservation'), rates: g('inRates'), leads: g('inLeads'), sr: g('inSr'), l1: g('inL1'),
     auditRows: g('auditRows'), addAudit: g('addAuditRow'), auditTotal: g('auditTotal'),
     meter: g('meter'), fill: g('meterFill'), meterText: g('meterText'),
+    del: g('delBtn'),
     share: g('shareCard'), shareImg: g('shareImg'), photoBtn: g('photoBtn'), shareMsg: g('shareMsg'), shareText: g('shareText'), shareBtn: g('shareBtn'), copyBtn: g('copyBtn')
   };
   let me = null, realMe = null, staffUser = false, people = [], date = '', lastTarget = null, seq = 0, saving = false, extended = false, yesterdayOk = false;
@@ -6777,6 +6779,13 @@ const Entry = (() => {
   const setVal = (el, v) => { el.value = (v === null || v === undefined) ? '' : String(v); };
   const showTarget = () => !(me.does_audit || me.does_crm);
 
+  /* a real reason: a short sentence, not dots, a repeated letter or a single word */
+  function goodReason(t){
+    t = String(t || '').trim();
+    const letters = (t.match(/[A-Za-z\u0900-\u097F]/g) || []);
+    const words = t.split(/\s+/).filter(w => /[A-Za-z\u0900-\u097F]{2,}/.test(w));
+    return t.length >= 12 && letters.length >= 8 && words.length >= 2 && new Set(letters.map(c => c.toLowerCase())).size >= 4;
+  }
   const REASON_GAP = 7;   // a reason is needed when actioned is more than this far below the target
   /* Audit and CRM people have a target only on days they also do normal emails */
   const appliesTarget = () => showTarget() || toInt(f.actioned.value) > 0;
@@ -6865,6 +6874,7 @@ const Entry = (() => {
     f.hint.textContent = entry
       ? `Saved for ${fmtDay(date, {weekday:'long', day:'numeric', month:'long'})}. Change anything and save again.`
       : 'Nothing saved for this date yet.';
+    armed = false; f.del.textContent = 'Delete this entry'; f.del.hidden = !(staffUser && entry);
     recalc();
     renderShare(entry, audits ? audits.map(a => ({date: a.audited_date, count: a.audits_count})) : []);
   }
@@ -6944,6 +6954,20 @@ const Entry = (() => {
     } catch (e) { /* the target just starts empty */ }
   }
 
+  let armed = false, armTimer = 0;
+  async function delEntry(){
+    if (!staffUser || !me) return;
+    if (!armed) { armed = true; f.del.textContent = 'Tap again to delete'; clearTimeout(armTimer); armTimer = setTimeout(() => { armed = false; f.del.textContent = 'Delete this entry'; }, 4000); return; }
+    armed = false; clearTimeout(armTimer); f.del.disabled = true; setMsg('');
+    try {
+      const r = await sb.from('productivity_entries').delete().eq('associate_id', me.id).eq('entry_date', date);
+      if (r.error) throw r.error;
+      await select(date); setMsg('Deleted.', true);
+    } catch (e) { setMsg("Couldn't delete. Try again."); }
+    finally { f.del.disabled = false; }
+  }
+  f.del.addEventListener('click', delEntry);
+
   function select(d){
     date = d; markChip();
     return load();
@@ -6956,6 +6980,10 @@ const Entry = (() => {
     if (needReason() && f.reason.value.trim() === '') {
       f.fReason.hidden = false; f.reason.focus();
       out.error = 'Write why the target was not met.'; return out;
+    }
+    if (f.reason.value.trim() !== '' && behind() && !goodReason(f.reason.value)) {
+      f.fReason.hidden = false; f.reason.focus();
+      out.error = 'Write a proper reason in a sentence. Dots or one word will not work.'; return out;
     }
     const p = {
       associate_id: me.id, entry_date: date, entered_by: (realMe || me).id,
@@ -6986,7 +7014,7 @@ const Entry = (() => {
 
   function saveErrorText(e){
     if (e && (e.code === '42501' || /row-level security/i.test(e.message || ''))) {
-      return 'You can save only for today and the last two days.';
+      return 'You can save only for today, or for yesterday after a night shift.';
     }
     const t = errorText(e);
     return t.startsWith('Something went wrong') ? "Couldn't save. Try again in a moment." : t;
@@ -7019,6 +7047,7 @@ const Entry = (() => {
       if (c.payload.email_target !== null) lastTarget = c.payload.email_target - (c.payload.extended_shift ? EXTENDED_SHIFT_BONUS : 0);
       setMsg('Saved.', true);
       f.hint.textContent = `Saved for ${fmtDay(date, {weekday:'long', day:'numeric', month:'long'})}. Change anything and save again.`;
+      f.del.hidden = !staffUser;
       renderShare(c.payload, c.audits);
       f.share.scrollIntoView({behavior: 'smooth', block: 'nearest'});
     } catch (e) {
@@ -7090,7 +7119,7 @@ const Entry = (() => {
     await select(date && me !== realMe ? date : istDate(0));
   }
   function idle(){
-    me = null; f.form.hidden = true; f.chips.innerHTML = ''; f.share.hidden = true; f.extNote.hidden = true;
+    me = null; f.del.hidden = true; f.form.hidden = true; f.chips.innerHTML = ''; f.share.hidden = true; f.extNote.hidden = true;
     f.hint.textContent = 'Choose an associate above to fill in their update.';
   }
   function paintNote(){
@@ -7221,7 +7250,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-05.2';
+const BUILD = '2026-12-05.3';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
