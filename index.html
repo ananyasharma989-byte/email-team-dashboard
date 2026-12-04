@@ -5888,7 +5888,7 @@ const Pend = (() => {
   function paintStatus(){
     if (!ssData) return; const s0 = statusOf();
     f.sum.textContent = s0.rows.length ? `Shared ${s0.posted.length} of ${s0.expected}` + (s0.teamPct != null ? `  ·  Team ${p1(s0.teamPct)}%` : '') + (s0.away.length ? `  ·  ${s0.away.length} not reported` : '') : 'Nobody is on this shift.';
-    const item = (r, i) => `<div class="prp-i ${r.posted ? '' : 'red'}"><div class="prp-h"><div><b>${esc(r.name)}</b><small>${r.posted ? `${r.actioned} of ${r.target || '?'}${pct(r) != null ? ' (' + p1(pct(r)) + '%)' : ''}` : r.away ? 'Not reported (attendance)' : 'Not shared yet'}</small></div>${r.posted || r.away ? '' : `<button type="button" class="linkbtn" data-ent="${r.id}|${ssDate}">Enter</button>`}</div></div>`;
+    const item = (r, i) => `<div class="prp-i ${r.posted ? '' : 'red'}"><div class="prp-h"><div><b>${esc(r.name)}</b><small>${r.posted ? `${r.actioned} of ${r.target || '?'}${pct(r) != null ? ' (' + p1(pct(r)) + '%)' : ''}` : r.away ? 'Not reported (attendance)' : 'Not shared yet'}</small></div>${r.away ? '' : staff ? `<button type="button" class="linkbtn" data-ent="${r.id}|${ssDate}">${r.posted ? 'Edit' : 'Enter'}</button>` : ''}</div></div>`;
     f.sl.innerHTML = [...s0.ranked.map((r, i) => item(r, i)), ...s0.unranked.map(item), ...s0.miss.map(item), ...s0.away.map(item)].join('');
     f.st.hidden = f.sp.hidden = f.sc.hidden = !s0.rows.length;
   }
@@ -6751,7 +6751,7 @@ const Home = (() => {
 
   function init(me){
     close(); paintQuote(); loadShift(me);
-    g('tileUpdate').hidden = me.does_productivity === false && !(me.role === 'admin' || me.role === 'supervisor');
+    g('tileUpdate').hidden = me.role === 'admin' ? false : me.does_productivity === false || me.role === 'supervisor';
   }
   return { init, close, quoteFor, shiftText, QUOTES };
 })();
@@ -7250,7 +7250,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-05.3';
+const BUILD = '2026-12-05.4';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
