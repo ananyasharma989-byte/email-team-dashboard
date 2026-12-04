@@ -795,6 +795,10 @@
     <button type="button" class="backbtn" id="updBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
     <section class="update" id="updateSection" aria-labelledby="updTitle">
       <h2 id="updTitle">Daily productivity update</h2>
+      <div class="card" id="obBox" hidden style="margin-top:12px">
+        <label class="f"><span>Enter on behalf of</span><select id="obSel" style="width:100%;height:52px;border-radius:12px;border:1.5px solid #D9D5EE;background:#FBFAFF;padding:0 12px;font:inherit;font-size:17px;font-weight:600;color:var(--ink)"></select></label>
+        <p class="hint" id="obNote" style="margin-top:8px"></p>
+      </div>
       <div class="chips" id="dateChips" role="group" aria-label="Shift date"></div>
       <p class="hint" id="updHint"></p>
       <p class="ext-note" id="extNote" hidden>Extended shift: 20 emails are added to your target.</p>
@@ -1507,9 +1511,9 @@ function showHome(me){
   toTop();
   { const staffUser = me.role === 'admin' || me.role === 'supervisor'; const sa = document.getElementById('shareApp'), sm = document.getElementById('shareAppMsg'); if (sa) sa.hidden = !staffUser; if (sm) sm.hidden = !staffUser; }
   Guard.on(me);
-  const posts = me.does_productivity !== false;
-  document.getElementById('updateSection').hidden = !posts;
-  if (posts) Entry.init(me);
+  const posts = me.does_productivity !== false, staffEntry = me.role === 'admin' || me.role === 'supervisor';
+  document.getElementById('updateSection').hidden = !(posts || staffEntry);
+  if (posts || staffEntry) Entry.init(me);
   MyRoster.init(me);
   RosterAdmin.init(me);
   Logins.init(me);
@@ -5815,7 +5819,7 @@ const Pend = (() => {
   const textOf = () => pending.length ? [`⏰ *Productivity pending* (${stamp})`, '', ...pending.map(x => `• ${line(x)}`), '', 'Please share your productivity now.'].join('\n') : 'Everyone has shared their productivity.';
   function paint(){
     f.hint.textContent = `Shown 30 minutes after a shift ends. Updated ${stamp || 'just now'}.`;
-    f.list.innerHTML = pending.length ? pending.map(x => `<div class="prp-i red"><div class="prp-h"><div><b>${esc(x.name)}</b><small>${esc(line(x).replace(x.name + ' ', ''))}</small></div></div></div>`).join('') : '<p class="note">Everyone whose shift has ended has shared.</p>';
+    f.list.innerHTML = pending.length ? pending.map(x => `<div class="prp-i red"><div class="prp-h"><div><b>${esc(x.name)}</b><small>${esc(line(x).replace(x.name + ' ', ''))}</small></div><button type="button" class="linkbtn" data-ent="${x.id}|${x.date}">Enter</button></div></div>`).join('') : '<p class="note">Everyone whose shift has ended has shared.</p>';
     f.share.hidden = f.copy.hidden = f.photo.hidden = !pending.length;
     buildStatusChips(); loadStatus();
   }
@@ -5883,7 +5887,7 @@ const Pend = (() => {
   function paintStatus(){
     if (!ssData) return; const s0 = statusOf();
     f.sum.textContent = s0.rows.length ? `Shared ${s0.posted.length} of ${s0.expected}` + (s0.teamPct != null ? `  ·  Team ${p1(s0.teamPct)}%` : '') + (s0.away.length ? `  ·  ${s0.away.length} not reported` : '') : 'Nobody is on this shift.';
-    const item = (r, i) => `<div class="prp-i ${r.posted ? '' : 'red'}"><div class="prp-h"><div><b>${esc(r.name)}</b><small>${r.posted ? `${r.actioned} of ${r.target || '?'}${pct(r) != null ? ' (' + p1(pct(r)) + '%)' : ''}` : r.away ? 'Not reported (attendance)' : 'Not shared yet'}</small></div></div></div>`;
+    const item = (r, i) => `<div class="prp-i ${r.posted ? '' : 'red'}"><div class="prp-h"><div><b>${esc(r.name)}</b><small>${r.posted ? `${r.actioned} of ${r.target || '?'}${pct(r) != null ? ' (' + p1(pct(r)) + '%)' : ''}` : r.away ? 'Not reported (attendance)' : 'Not shared yet'}</small></div>${r.posted || r.away ? '' : `<button type="button" class="linkbtn" data-ent="${r.id}|${ssDate}">Enter</button>`}</div></div>`;
     f.sl.innerHTML = [...s0.ranked.map((r, i) => item(r, i)), ...s0.unranked.map(item), ...s0.miss.map(item), ...s0.away.map(item)].join('');
     f.st.hidden = f.sp.hidden = f.sc.hidden = !s0.rows.length;
   }
@@ -5908,6 +5912,8 @@ const Pend = (() => {
       await sendPhoto(blob, `productivity-status-${ssDate}.png`, f.sm);
     } catch (e) { f.sm.textContent = 'Could not make the photo. Try again.'; }
   }
+  const enterFor = e => { const b = e.target.closest('[data-ent]'); if (!b) return; const [id, d] = b.dataset.ent.split('|'); const t = g('tileUpdate'); if (t) t.click(); Entry.actFor(id, d); };
+  f.list.addEventListener('click', enterFor); f.sl.addEventListener('click', enterFor);
   f.photo.addEventListener('click', pendPhoto); f.st.addEventListener('click', ssShareText); f.sp.addEventListener('click', ssPhoto); f.sc.addEventListener('click', ssCopy);
   async function shareText(){
     const t = textOf();
@@ -6744,7 +6750,7 @@ const Home = (() => {
 
   function init(me){
     close(); paintQuote(); loadShift(me);
-    g('tileUpdate').hidden = me.does_productivity === false;
+    g('tileUpdate').hidden = me.does_productivity === false && !(me.role === 'admin' || me.role === 'supervisor');
   }
   return { init, close, quoteFor, shiftText, QUOTES };
 })();
@@ -6763,7 +6769,8 @@ const Entry = (() => {
     meter: g('meter'), fill: g('meterFill'), meterText: g('meterText'),
     share: g('shareCard'), shareImg: g('shareImg'), photoBtn: g('photoBtn'), shareMsg: g('shareMsg'), shareText: g('shareText'), shareBtn: g('shareBtn'), copyBtn: g('copyBtn')
   };
-  let me = null, date = '', lastTarget = null, seq = 0, saving = false, extended = false, yesterdayOk = false;
+  let me = null, realMe = null, staffUser = false, people = [], date = '', lastTarget = null, seq = 0, saving = false, extended = false, yesterdayOk = false;
+  const ob = { box: g('obBox'), sel: g('obSel'), note: g('obNote') };
   const overnight = code => { const m = /^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/.exec(code || ''); return !!m && (+m[3] * 60 + +m[4]) <= (+m[1] * 60 + +m[2]); };   // night shift: ends at or before it starts
 
   const toInt = v => { v = String(v == null ? '' : v).trim(); return v === '' ? 0 : parseInt(v, 10); };
@@ -6786,7 +6793,7 @@ const Entry = (() => {
   /* ----- date chips ----- */
   function buildChips(){
     f.chips.innerHTML = '';
-    (me && me.role === 'admin' ? [0, -1, -2] : yesterdayOk ? [0, -1] : [0]).forEach(off => {
+    (realMe && (realMe.role === 'admin' || (staffUser && me !== realMe)) ? [0, -1, -2] : yesterdayOk ? [0, -1] : [0]).forEach(off => {
       const d = istDate(off);
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'chip'; b.dataset.d = d;
@@ -6951,7 +6958,7 @@ const Entry = (() => {
       out.error = 'Write why the target was not met.'; return out;
     }
     const p = {
-      associate_id: me.id, entry_date: date, entered_by: me.id,
+      associate_id: me.id, entry_date: date, entered_by: (realMe || me).id,
       emails_actioned: toInt(f.actioned.value),
       reservation: toInt(f.reservation.value),
       rates_availability: toInt(f.rates.value),
@@ -7067,8 +7074,9 @@ const Entry = (() => {
   f.copyBtn.addEventListener('click', copyNow);
 
   /* ----- public ----- */
-  async function init(person){
-    me = person;
+  /* sets the form up for whoever "me" is (the person themselves, or an associate a supervisor / admin is filling in for) */
+  async function setup(){
+    f.form.hidden = false; f.chips.hidden = false;
     f.fTarget.hidden = false;
     f.fTarget.firstElementChild.textContent = showTarget() ? 'Email target' : 'Email target (for normal emails)';
     f.fReason.firstElementChild.textContent = showTarget() ? 'Why was the target not met?' : 'Why was the target not met? (optional)';
@@ -7076,12 +7084,43 @@ const Entry = (() => {
     f.secAudit.hidden = !me.does_audit;
     f.share.hidden = true;
     yesterdayOk = false;
-    if (me.role !== 'admin') { try { const rr = await sb.from('roster_days').select('code').eq('associate_id', me.id).eq('roster_date', istDate(-1)).maybeSingle(); yesterdayOk = !rr.error && overnight(rr.data && rr.data.code); } catch (e) {} }
+    if (me.role !== 'admin' && me === realMe) { try { const rr = await sb.from('roster_days').select('code').eq('associate_id', me.id).eq('roster_date', istDate(-1)).maybeSingle(); yesterdayOk = !rr.error && overnight(rr.data && rr.data.code); } catch (e) {} }
     buildChips();
     await fetchLastTarget();
-    await select(istDate(0));
+    await select(date && me !== realMe ? date : istDate(0));
   }
-  return { init };
+  function idle(){
+    me = null; f.form.hidden = true; f.chips.innerHTML = ''; f.share.hidden = true; f.extNote.hidden = true;
+    f.hint.textContent = 'Choose an associate above to fill in their update.';
+  }
+  function paintNote(){
+    ob.note.textContent = me && me !== realMe ? `You are filling in for ${me.name}. It is saved under ${me.name} and marked as entered by you.` : '';
+  }
+  async function loadPeople(){
+    try {
+      const r = await sb.from('associates').select('id,emp_id,name,team,lob,role,active,does_audit,does_crm,does_productivity,default_target').eq('active', true).order('name', {ascending: true}).limit(1000);
+      people = (r.data || []).filter(x => x.does_productivity !== false && x.id !== realMe.id);
+    } catch (e) { people = []; }
+    const mine = realMe.does_productivity !== false;
+    ob.sel.innerHTML = (mine ? `<option value="">Myself (${realMe.name})</option>` : '<option value="">Choose an associate…</option>') + people.map(x => `<option value="${x.id}">${String(x.name).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))}</option>`).join('');
+    ob.box.hidden = false;
+  }
+  async function actFor(id, d){
+    if (!staffUser) return;
+    if (d) date = d;
+    if (!people.length) await loadPeople();
+    const p = people.find(x => x.id === id);
+    if (!p) { ob.sel.value = ''; if (realMe.does_productivity === false) idle(); else { me = realMe; await setup(); } paintNote(); return; }
+    ob.sel.value = id; me = p; paintNote(); await setup();
+  }
+  ob.sel.addEventListener('change', () => { actFor(ob.sel.value, date || istDate(0)); });
+  async function init(person){
+    realMe = person; staffUser = person.role === 'admin' || person.role === 'supervisor'; people = []; date = ''; ob.box.hidden = true; ob.note.textContent = '';
+    if (staffUser) await loadPeople();
+    if (person.does_productivity === false) { if (staffUser) { idle(); return; } }
+    me = person; await setup();
+  }
+  return { init, actFor };
 })();
 
 /* =====================================================================
@@ -7182,7 +7221,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-05.1';
+const BUILD = '2026-12-05.2';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
