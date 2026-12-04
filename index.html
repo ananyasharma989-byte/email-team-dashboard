@@ -997,7 +997,18 @@
       <h2 id="hPend">Productivity pending</h2>
       <p class="hint" id="pendHint">Shown 30 minutes after a shift ends.</p>
       <div id="pendList"></div>
-      <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="pendShare">Share on WhatsApp</button><button type="button" class="btn-copy" id="pendCopy">Copy list</button><button type="button" class="btn-copy" id="pendRefresh">Refresh</button></div>
+      <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="pendShare">Share on WhatsApp</button><button type="button" class="btn-share" id="pendPhoto">Share photo</button><button type="button" class="btn-copy" id="pendCopy">Copy list</button><button type="button" class="btn-copy" id="pendRefresh">Refresh</button></div>
+      <p class="hint" id="pendMsg" style="margin-top:8px"></p>
+    </section>
+    <section class="card admin-card" aria-labelledby="hShift" style="margin-top:12px">
+      <h2 id="hShift">Shift status</h2>
+      <p class="hint">Who shared, who did not, and the top performers. Pick a day and a shift.</p>
+      <div class="chips" id="ssDates" role="group" aria-label="Date"></div>
+      <div class="chips" id="ssShifts" role="group" aria-label="Shift" style="margin-top:8px"></div>
+      <div id="ssSum" class="note" style="margin-top:10px"></div>
+      <div id="ssList"></div>
+      <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="ssText">Share on WhatsApp</button><button type="button" class="btn-share" id="ssPhoto">Share photo</button><button type="button" class="btn-copy" id="ssCopy">Copy text</button></div>
+      <p class="hint" id="ssMsg" style="margin-top:8px"></p>
     </section>
     </div>
 
@@ -3594,6 +3605,47 @@ const CardImage = (() => {
     if (!blob) throw new Error('image');
     return blob;
   }
+
+  /* Generic list photo: title, summary line, optional sections of rows (name, small text, value pill) */
+  function drawList(ctx, dry, m, H){
+    const rowH = 92, gap = 10, secH = 66, head = PAD + 250, foot = m.foot ? 150 : 40;
+    let endY = head + foot + PAD;
+    (m.sections || []).forEach(sec => { endY += secH + sec.rows.length * (rowH + gap) + 14; });
+    if (dry) return endY;
+    const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, C.midnight); g.addColorStop(1, '#2A1B5E'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    if (LOGO.complete && LOGO.naturalWidth) { const lh = 64, lw = lh * LOGO.naturalWidth / LOGO.naturalHeight; ctx.drawImage(LOGO, PAD, PAD - 6, lw, lh); }
+    else { ctx.fillStyle = C.white; ctx.font = `800 46px ${DISPLAY}`; ctx.fillText('praxis', PAD, PAD + 44); }
+    ctx.fillStyle = m.color || C.saffron; ctx.font = `800 66px ${DISPLAY}`; ctx.fillText(m.title, PAD, PAD + 150);
+    ctx.fillStyle = C.soft; ctx.font = `500 30px ${BODY}`; ctx.fillText(m.sub || '', PAD, PAD + 200);
+    let y = head;
+    (m.sections || []).forEach(sec => {
+      ctx.fillStyle = sec.color || C.white; ctx.font = `800 36px ${DISPLAY}`; ctx.textAlign = 'left'; ctx.fillText(sec.heading, PAD, y + 40); y += secH;
+      sec.rows.forEach(r => {
+        rr(ctx, PAD, y, IN, rowH, 20); ctx.fillStyle = C.panel; ctx.fill(); ctx.strokeStyle = r.warn ? 'rgba(255,122,107,.6)' : C.line; ctx.lineWidth = 2; ctx.stroke();
+        ctx.textAlign = 'right'; ctx.font = `800 32px ${DISPLAY}`; const rw = r.right ? ctx.measureText(r.right).width : 0;
+        ctx.textAlign = 'left'; let sz = 32; ctx.font = `700 ${sz}px ${DISPLAY}`; const maxW = IN - 60 - rw - 20;
+        while (ctx.measureText(r.name).width > maxW && sz > 20) { sz -= 1; ctx.font = `700 ${sz}px ${DISPLAY}`; }
+        ctx.fillStyle = C.white; ctx.fillText(r.name, PAD + 26, r.small ? y + 40 : y + 58);
+        if (r.small) { ctx.fillStyle = C.soft; ctx.font = `500 24px ${BODY}`; ctx.fillText(r.small, PAD + 26, y + 74); }
+        if (r.right) { ctx.textAlign = 'right'; ctx.font = `800 32px ${DISPLAY}`; ctx.fillStyle = r.rightColor || C.white; ctx.fillText(r.right, PAD + IN - 26, y + 58); ctx.textAlign = 'left'; }
+        y += rowH + gap;
+      });
+      y += 14;
+    });
+    if (m.foot) { rr(ctx, PAD, y + 6, IN, 96, 30); ctx.fillStyle = C.saffron; ctx.fill(); ctx.fillStyle = C.midnight; ctx.font = `600 29px ${BODY}`; ctx.textAlign = 'center'; ctx.fillText(m.foot, W / 2, y + 66); ctx.textAlign = 'left'; }
+    return endY;
+  }
+  async function renderList(m){
+    try { await Promise.all([document.fonts.load(`800 40px "Bricolage Grotesque"`), document.fonts.load(`700 40px "Bricolage Grotesque"`), document.fonts.load(`500 28px "Instrument Sans"`), document.fonts.load(`600 28px "Instrument Sans"`), LOGO.decode ? LOGO.decode() : 0]); } catch (e) {}
+    const scratch = document.createElement('canvas').getContext('2d');
+    const H = Math.max(Math.ceil(drawList(scratch, true, m, 0)), 700);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    drawList(cv.getContext('2d'), false, m, H);
+    const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+    if (!blob) throw new Error('image');
+    return blob;
+  }
   /* Monthly record card: team photo, ranked by average productivity and audit (no rank numbers shown) */
   const REC_ROWS = 14;
   function drawRecord(ctx, dry, pg, H){
@@ -3650,7 +3702,7 @@ const CardImage = (() => {
     }
     return out;
   }
-  return { render, renderTeam, renderAtt, renderHO, renderScore, renderBirthday, renderBreaks, renderRecordPages, praiseFor, PRAISE };
+  return { render, renderTeam, renderAtt, renderHO, renderScore, renderBirthday, renderBreaks, renderList, renderRecordPages, praiseFor, PRAISE };
 })();
 
 /* =====================================================================
@@ -5582,7 +5634,8 @@ const Msg = (() => {
    ===================================================================== */
 const Pend = (() => {
   const g = id => document.getElementById(id);
-  const f = { bar: g('prodDue'), txt: g('prodDueTxt'), go: g('prodDueGo'), tile: g('tilePend'), sub: g('tilePendSub'), badge: g('pendBadge'), list: g('pendList'), share: g('pendShare'), copy: g('pendCopy'), refresh: g('pendRefresh'), hint: g('pendHint') };
+  const f = { bar: g('prodDue'), txt: g('prodDueTxt'), go: g('prodDueGo'), tile: g('tilePend'), sub: g('tilePendSub'), badge: g('pendBadge'), list: g('pendList'), share: g('pendShare'), copy: g('pendCopy'), refresh: g('pendRefresh'), hint: g('pendHint'), photo: g('pendPhoto'), msg: g('pendMsg'),
+              sd: g('ssDates'), ss: g('ssShifts'), sum: g('ssSum'), sl: g('ssList'), st: g('ssText'), sp: g('ssPhoto'), sc: g('ssCopy'), sm: g('ssMsg') };
   const GRACE = 30, RE = /^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/;
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   let me = null, staff = false, posts = false, pending = [], myPending = null, timer = 0, seq = 0, stamp = '';
@@ -5654,8 +5707,99 @@ const Pend = (() => {
   function paint(){
     f.hint.textContent = `Shown 30 minutes after a shift ends. Updated ${stamp || 'just now'}.`;
     f.list.innerHTML = pending.length ? pending.map(x => `<div class="prp-i red"><div class="prp-h"><div><b>${esc(x.name)}</b><small>${esc(line(x).replace(x.name + ' ', ''))}</small></div></div></div>`).join('') : '<p class="note">Everyone whose shift has ended has shared.</p>';
-    f.share.hidden = f.copy.hidden = !pending.length;
+    f.share.hidden = f.copy.hidden = f.photo.hidden = !pending.length;
+    buildStatusChips(); loadStatus();
   }
+  /* ----- photo / WhatsApp helpers ----- */
+  async function sendPhoto(blob, name, msgEl){
+    const file = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); msgEl.textContent = ''; return; } catch (e) { if (e && e.name === 'AbortError') { msgEl.textContent = ''; return; } } }
+    const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(url), 4000);
+    msgEl.textContent = 'Photo saved to your phone. Open WhatsApp and attach it.';
+  }
+  async function pendPhoto(){
+    if (!pending.length) return; f.msg.textContent = 'Making the photo…';
+    try {
+      const blob = await CardImage.renderList({ title: 'Productivity pending', color: '#FF7A6B', sub: `${stamp}  ·  ${pending.length} not shared`, foot: 'Please share your productivity now.',
+        sections: [{ heading: 'Not shared yet', color: '#FF7A6B', rows: pending.map(x => { const m = RE.exec(x.code); const s0 = +m[1] * 60 + +m[2]; let e0 = +m[3] * 60 + +m[4]; return { name: x.name, small: `${t12(s0)} to ${t12(e0)}, ${fmtD(x.date)}`, right: 'Pending', rightColor: '#FF7A6B', warn: true }; }) }] });
+      await sendPhoto(blob, `productivity-pending-${istDate(0)}.png`, f.msg);
+    } catch (e) { f.msg.textContent = 'Could not make the photo. Try again.'; }
+  }
+  /* ----- shift status: who shared, who did not, top performers ----- */
+  let ssDate = '', ssShift = 'all', ssData = null, ssSeq = 0;
+  const shiftLabel = code => { const m = RE.exec(code); const s0 = +m[1] * 60 + +m[2]; const e0 = +m[3] * 60 + +m[4]; return `${t12(s0)} to ${t12(e0)}`; };
+  const pct = r => (r.target > 0 ? r.actioned / r.target * 100 : null);
+  const p1 = v => { const r = Math.round(v * 10) / 10; return String(r % 1 ? r.toFixed(1) : r); };
+  function buildStatusChips(){
+    if (!staff) return;
+    const ds = [istDate(0), istDate(-1)]; if (!ssDate) ssDate = ds[0];
+    f.sd.innerHTML = ''; ds.forEach((d, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (d === ssDate ? ' on' : ''); b.dataset.d = d; b.innerHTML = `<b>${i ? 'Yesterday' : 'Today'}</b><small>${fmtD(d)}</small>`; b.addEventListener('click', () => { ssDate = d; ssShift = 'all'; buildStatusChips(); loadStatus(); }); f.sd.appendChild(b); });
+  }
+  function buildShiftChips(){
+    f.ss.innerHTML = ''; if (!ssData) return;
+    const codes = [...new Set(ssData.rows.map(r => r.code))].sort();
+    const mk = (key, label) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (ssShift === key ? ' on' : ''); b.dataset.s = key; b.innerHTML = `<b>${esc(label)}</b>`; b.addEventListener('click', () => { ssShift = key; buildShiftChips(); paintStatus(); }); f.ss.appendChild(b); };
+    mk('all', 'All shifts'); codes.forEach(c => mk(c, shiftLabel(c)));
+  }
+  async function loadStatus(){
+    if (!staff || !ssDate) return; const my = ++ssSeq, d = ssDate;
+    try {
+      const [a, r, e, at] = await Promise.all([
+        sb.from('associates').select('id,name,does_productivity,active').eq('active', true),
+        sb.from('roster_days').select('associate_id,roster_date,code').eq('roster_date', d).limit(5000),
+        sb.from('productivity_entries').select('associate_id,entry_date,emails_actioned,email_target').eq('entry_date', d).limit(5000),
+        sb.from('attendance_marks').select('associate_id,att_date,status').eq('att_date', d).eq('status', 'awaited').limit(5000)
+      ]);
+      if (a.error || r.error || e.error) throw (a.error || r.error || e.error);
+      if (my !== ssSeq) return;
+      const people = new Map((a.data || []).filter(x => x.does_productivity !== false).map(x => [x.id, x]));
+      const ent = new Map((e.data || []).map(x => [x.associate_id, x])), away = new Set((at.error ? [] : (at.data || [])).map(x => x.associate_id));
+      const rows = [];
+      (r.data || []).forEach(x => { if (!RE.test(x.code || '')) return; const p = people.get(x.associate_id); if (!p) return; const en = ent.get(x.associate_id);
+        rows.push({ id: x.associate_id, name: p.name, code: x.code, posted: !!en, actioned: en ? Number(en.emails_actioned) || 0 : 0, target: en ? Number(en.email_target) || 0 : 0, away: !en && away.has(x.associate_id) }); });
+      ssData = { date: d, rows }; if (ssShift !== 'all' && !rows.some(x => x.code === ssShift)) ssShift = 'all';
+      buildShiftChips(); paintStatus();
+    } catch (err) { f.sum.textContent = 'Could not load. Tap Refresh.'; }
+  }
+  function statusOf(){
+    const rows = (ssData ? ssData.rows : []).filter(r => ssShift === 'all' || r.code === ssShift);
+    const posted = rows.filter(r => r.posted), away = rows.filter(r => r.away), miss = rows.filter(r => !r.posted && !r.away);
+    const ranked = posted.filter(r => pct(r) != null).sort((x, y) => pct(y) - pct(x) || y.actioned - x.actioned);
+    const unranked = posted.filter(r => pct(r) == null);
+    const A = posted.reduce((s0, r) => s0 + r.actioned, 0), T = posted.reduce((s0, r) => s0 + (r.target > 0 ? r.target : 0), 0), Ar = ranked.reduce((s0, r) => s0 + r.actioned, 0);
+    const teamPct = T > 0 ? Ar / T * 100 : null;
+    return { rows, posted, away, miss, ranked, unranked, A, T, teamPct, expected: rows.length - away.length };
+  }
+  const label = () => `${fmtD(ssDate)}${ssShift === 'all' ? ', all shifts' : ', ' + shiftLabel(ssShift)}`;
+  function paintStatus(){
+    if (!ssData) return; const s0 = statusOf();
+    f.sum.textContent = s0.rows.length ? `Shared ${s0.posted.length} of ${s0.expected}` + (s0.teamPct != null ? `  ·  Team ${p1(s0.teamPct)}%` : '') + (s0.away.length ? `  ·  ${s0.away.length} not reported` : '') : 'Nobody is on this shift.';
+    const item = (r, i) => `<div class="prp-i ${r.posted ? '' : 'red'}"><div class="prp-h"><div><b>${esc(r.name)}</b><small>${r.posted ? `${r.actioned} of ${r.target || '?'}${pct(r) != null ? ' (' + p1(pct(r)) + '%)' : ''}` : r.away ? 'Not reported (attendance)' : 'Not shared yet'}</small></div></div></div>`;
+    f.sl.innerHTML = [...s0.ranked.map((r, i) => item(r, i)), ...s0.unranked.map(item), ...s0.miss.map(item), ...s0.away.map(item)].join('');
+    f.st.hidden = f.sp.hidden = f.sc.hidden = !s0.rows.length;
+  }
+  function statusText(){
+    const s0 = statusOf(), L = [`📊 *Productivity status* (${label()})`, `Shared ${s0.posted.length} of ${s0.expected}` + (s0.teamPct != null ? `  |  Team ${p1(s0.teamPct)}%` : '')];
+    if (s0.ranked.length) { L.push('', '🏆 *Top performers*'); s0.ranked.slice(0, 3).forEach((r, i) => L.push(`${i + 1}. ${r.name} - ${p1(pct(r))}% (${r.actioned}/${r.target})`)); L.push('', '✅ *Shared*'); s0.ranked.forEach(r => L.push(`• ${r.name} - ${r.actioned}/${r.target} (${p1(pct(r))}%)`)); }
+    s0.unranked.forEach(r => L.push(`• ${r.name} - ${r.actioned}`));
+    if (s0.miss.length) { L.push('', '❌ *Not shared yet*'); s0.miss.forEach(r => L.push(`• ${r.name}`)); }
+    return L.join('\n');
+  }
+  async function ssShareText(){ const t = statusText(); if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e && e.name === 'AbortError') return; } } window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener'); }
+  async function ssCopy(){ const t = statusText(); try { await navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} document.body.removeChild(ta); } f.sc.textContent = 'Copied'; setTimeout(() => { f.sc.textContent = 'Copy text'; }, 1600); }
+  async function ssPhoto(){
+    const s0 = statusOf(); if (!s0.rows.length) return; f.sm.textContent = 'Making the photo…';
+    try {
+      const secs = [];
+      if (s0.ranked.length) { secs.push({ heading: 'Top performers', color: '#FFB321', rows: s0.ranked.slice(0, 3).map(r => ({ name: r.name, small: `${r.actioned} of ${r.target}`, right: p1(pct(r)) + '%', rightColor: '#3DDC97' })) });
+        secs.push({ heading: 'Shared', color: '#3DDC97', rows: s0.ranked.map(r => ({ name: r.name, small: `${r.actioned} of ${r.target}`, right: p1(pct(r)) + '%' })) }); }
+      if (s0.unranked.length) secs.push({ heading: s0.ranked.length ? 'Shared (no target)' : 'Shared', color: '#3DDC97', rows: s0.unranked.map(r => ({ name: r.name, small: `${r.actioned} emails`, right: '' })) });
+      if (s0.miss.length) secs.push({ heading: 'Not shared yet', color: '#FF7A6B', rows: s0.miss.map(r => ({ name: r.name, small: shiftLabel(r.code), right: 'Pending', rightColor: '#FF7A6B', warn: true })) });
+      const blob = await CardImage.renderList({ title: 'Productivity status', sub: `${label()}  ·  Shared ${s0.posted.length} of ${s0.expected}` + (s0.teamPct != null ? `  ·  Team ${p1(s0.teamPct)}%` : ''), sections: secs });
+      await sendPhoto(blob, `productivity-status-${ssDate}.png`, f.sm);
+    } catch (e) { f.sm.textContent = 'Could not make the photo. Try again.'; }
+  }
+  f.photo.addEventListener('click', pendPhoto); f.st.addEventListener('click', ssShareText); f.sp.addEventListener('click', ssPhoto); f.sc.addEventListener('click', ssCopy);
   async function shareText(){
     const t = textOf();
     if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
@@ -5666,7 +5810,7 @@ const Pend = (() => {
     try { await navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} document.body.removeChild(ta); }
     f.copy.textContent = 'Copied'; setTimeout(() => { f.copy.textContent = 'Copy list'; }, 1600);
   }
-  f.share.addEventListener('click', shareText); f.copy.addEventListener('click', copyText); f.refresh.addEventListener('click', load);
+  f.share.addEventListener('click', shareText); f.copy.addEventListener('click', copyText); f.refresh.addEventListener('click', () => { load(); loadStatus(); });
   f.go.addEventListener('click', () => {
     const t = g('tileUpdate'); if (t) t.click();
     if (myPending) setTimeout(() => { const c = document.querySelector(`#dateChips [data-d="${myPending.date}"]`); if (c) c.click(); }, 50);
@@ -5678,7 +5822,7 @@ const Pend = (() => {
     clearInterval(timer); timer = setInterval(() => { if (!document.hidden) load(); }, 180000);
     load();
   }
-  return { init, paint, refresh: load, dueAt, build, setLaunch: d => { launch = d; } };
+  return { init, paint, refresh: load, dueAt, build, statusText, loadStatus, setLaunch: d => { launch = d; } };
 })();
 
 /* =====================================================================
@@ -6858,6 +7002,39 @@ const Install = (function(){
   }
   paint();
   return { paint };
+})();
+
+/* =====================================================================
+   AUTO UPDATE  (new version is picked up without signing out; the login stays)
+   Bump BUILD on every release. The app compares it with the file on the server.
+   ===================================================================== */
+const BUILD = '2026-12-04.2';
+const Updater = (() => {
+  let bar = null, busy = false;
+  const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
+  function showBar(){
+    if (bar) return; bar = document.createElement('div'); bar.setAttribute('role', 'status');
+    bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:14px;z-index:9999;background:#12102E;color:#fff;border-radius:16px;padding:12px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 8px 28px rgba(0,0,0,.35);font:600 14px system-ui,sans-serif';
+    bar.innerHTML = '<span>A new version is ready.</span><button type="button" style="background:#FFB321;color:#12102E;border:0;border-radius:12px;padding:9px 16px;font:700 14px system-ui,sans-serif">Update</button>';
+    bar.querySelector('button').addEventListener('click', () => location.reload()); document.body.appendChild(bar);
+  }
+  function apply(latest){
+    if (!latest || latest === BUILD) return false;
+    let tried = ''; try { tried = sessionStorage.getItem('upd_try') || ''; } catch (e) {}
+    if (!editing() && tried !== latest) { try { sessionStorage.setItem('upd_try', latest); } catch (e) {} location.reload(); return true; }
+    showBar(); return true;
+  }
+  async function check(){
+    if (busy || location.protocol === 'file:' || !navigator.onLine) return; busy = true;
+    try {
+      const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
+      if (r.ok) { const m = /const BUILD = '([^']+)'/.exec(await r.text()); apply(m && m[1]); }
+    } catch (e) {} finally { busy = false; }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  window.addEventListener('online', check);
+  setTimeout(check, 8000); setInterval(() => { if (!document.hidden) check(); }, 600000);
+  return { check, apply };
 })();
 
 /* =====================================================================
