@@ -1180,6 +1180,15 @@
         </div>
       </div>
       <p class="upd-msg" id="attMsg" role="status" aria-live="polite"></p>
+      <div id="ruBox" style="margin-top:24px;padding-top:18px;border-top:1.5px solid var(--line)">
+        <div class="tv-head"><h3 style="margin:0;font-size:18px">Not reported: roster update list</h3><button type="button" class="linkbtn" id="ruRefresh">Refresh</button></div>
+        <p class="hint" style="margin-top:6px">Everyone marked not reported on a day, so supervisors can update the roster. Share it in the supervisor group.</p>
+        <div class="chips" id="ruDays" role="group" aria-label="Day" style="margin-top:10px"></div>
+        <div id="ruSum" class="note" style="margin-top:10px"></div>
+        <div id="ruList"></div>
+        <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="ruPhoto">Share photo</button><button type="button" class="btn-copy" id="ruText">Share text</button><button type="button" class="btn-copy" id="ruCopy">Copy text</button></div>
+        <p class="hint" id="ruMsg" style="margin-top:8px"></p>
+      </div>
     </section>
     <section class="card admin-card" id="hoView" aria-labelledby="hHo" hidden>
       <div class="tv-head"><h2 id="hHo">Shift handover</h2><button type="button" class="linkbtn" id="hoRefresh">Refresh</button></div>
@@ -7005,10 +7014,75 @@ const Install = (function(){
 })();
 
 /* =====================================================================
+   NOT REPORTED LIST FOR ROSTER UPDATE  (everyone marked not reported on a day, to share with supervisors)
+   ===================================================================== */
+const RosterFix = (() => {
+  const g = id => document.getElementById(id);
+  const f = { box: g('ruBox'), days: g('ruDays'), sum: g('ruSum'), list: g('ruList'), photo: g('ruPhoto'), text: g('ruText'), copy: g('ruCopy'), msg: g('ruMsg'), refresh: g('ruRefresh'), view: g('attView') };
+  const RE = /^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/, ORDER = ['Email', 'CDM', 'GTR', 'Marsha'];
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const fmtD = iso => { const [, m, d] = iso.split('-').map(Number); return `${d} ${MON[m - 1]}`; };
+  const shift = code => { const m = RE.exec(code || ''); if (!m) return code || 'No shift'; const h = x => `${+x % 12 || 12}${+x >= 12 && +x < 24 ? 'PM' : 'AM'}`; return `${h(m[1])}-${h(m[3])}`; };
+  let date = '', rows = [], seq = 0;
+  function chips(){
+    if (!date) date = istDate(-1);
+    f.days.innerHTML = '';
+    [[-1, 'Yesterday'], [0, 'Today'], [-2, 'Day before']].forEach(([o, n]) => {
+      const d = istDate(o), b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (d === date ? ' on' : ''); b.dataset.d = d; b.innerHTML = `<b>${n}</b><small>${fmtD(d)}</small>`;
+      b.addEventListener('click', () => { date = d; chips(); load(); }); f.days.appendChild(b);
+    });
+  }
+  async function load(){
+    const my = ++seq, d = date; f.sum.textContent = 'Loading…';
+    try {
+      const [m, a, r] = await Promise.all([
+        sb.from('attendance_marks').select('associate_id,slot,status,note').eq('att_date', d).limit(2000),
+        sb.from('associates').select('id,name,team,active').limit(2000),
+        sb.from('roster_days').select('associate_id,code').eq('roster_date', d).limit(5000)
+      ]);
+      if (m.error || a.error || r.error) throw (m.error || a.error || r.error);
+      if (my !== seq) return;
+      const who = new Map((a.data || []).map(x => [x.id, x])), code = new Map((r.data || []).map(x => [x.associate_id, x.code])), seen = new Set(), out = [];
+      (m.data || []).forEach(x => { const p = who.get(x.associate_id); if (!p || seen.has(x.associate_id)) return; seen.add(x.associate_id);
+        out.push({ id: x.associate_id, name: p.name, team: p.team || '', code: code.get(x.associate_id) || '', status: x.status, note: x.note || '' }); });
+      const ti = t => { const i = ORDER.indexOf(t); return i < 0 ? 99 : i; };
+      out.sort((x, y) => ti(x.team) - ti(y.team) || x.code.localeCompare(y.code) || x.name.localeCompare(y.name));
+      rows = out; paint();
+    } catch (e) { f.sum.textContent = 'Could not load. Tap Refresh.'; }
+  }
+  const detail = r => `${r.team ? r.team + ', ' : ''}${shift(r.code)}${r.note ? ' - ' + r.note : ''}`;
+  function paint(){
+    f.sum.textContent = rows.length ? `${rows.length} not reported on ${fmtD(date)}` : `Nobody was marked not reported on ${fmtD(date)}.`;
+    f.list.innerHTML = rows.map(r => `<div class="prp-i red"><div class="prp-h"><div><b>${esc(r.name)}</b><small>${esc(detail(r))}</small></div></div></div>`).join('');
+    f.photo.hidden = f.text.hidden = f.copy.hidden = !rows.length;
+  }
+  function textOf(){
+    return [`📋 *Not reported – roster update (${fmtD(date)})*`, 'Please update the roster for these associates:', '', ...rows.map((r, i) => `${i + 1}. ${r.name} (${detail(r)})`), '', `Total: ${rows.length}`].join('\n');
+  }
+  async function shareText(){ const t = textOf(); if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e && e.name === 'AbortError') return; } } window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener'); }
+  async function copyText(){ const t = textOf(); try { await navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} document.body.removeChild(ta); } f.copy.textContent = 'Copied'; setTimeout(() => { f.copy.textContent = 'Copy text'; }, 1600); }
+  async function sharePhoto(){
+    if (!rows.length) return; f.msg.textContent = 'Making the photo…';
+    try {
+      const blob = await CardImage.renderList({ title: 'Not reported', color: '#FF7A6B', sub: `${fmtD(date)}  ·  ${rows.length} associate${rows.length === 1 ? '' : 's'}`, foot: 'Please update the roster for these associates.',
+        sections: [{ heading: 'Roster update needed', color: '#FF7A6B', rows: rows.map(r => ({ name: r.name, small: detail(r), right: r.status === 'received' ? 'Info received' : 'Awaited', rightColor: r.status === 'received' ? '#FFB321' : '#FF7A6B', warn: r.status !== 'received' })) }] });
+      const file = new File([blob], `not-reported-${date}.png`, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); f.msg.textContent = ''; return; } catch (e) { if (e && e.name === 'AbortError') { f.msg.textContent = ''; return; } } }
+      const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(url), 4000);
+      f.msg.textContent = 'Photo saved to your phone. Open WhatsApp and attach it.';
+    } catch (e) { f.msg.textContent = 'Could not make the photo. Try again.'; }
+  }
+  f.photo.addEventListener('click', sharePhoto); f.text.addEventListener('click', shareText); f.copy.addEventListener('click', copyText); f.refresh.addEventListener('click', load);
+  if (f.view && 'MutationObserver' in window) new MutationObserver(() => { if (!f.view.hidden) { chips(); load(); } }).observe(f.view, { attributes: true, attributeFilter: ['hidden'] });
+  return { load, textOf, setDate: d => { date = d; chips(); return load(); } };
+})();
+
+/* =====================================================================
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-04.3';
+const BUILD = '2026-12-04.4';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
