@@ -3770,7 +3770,7 @@ const CardImage = (() => {
     ctx.fillStyle = C.soft; ctx.font = `500 26px ${BODY}`; ctx.fillText(pg.sub, PAD, PAD + 244);
     const X = { prod: PAD + IN * 0.50, au: PAD + IN * 0.625, br: PAD + IN * 0.735, lv: PAD + IN * 0.845, ms: PAD + IN - 22 };
     ctx.fillStyle = C.soft; ctx.font = `600 22px ${BODY}`; ctx.textAlign = 'right';
-    ctx.fillText('Productivity', X.prod, head - 18); ctx.fillText('Audit', X.au, head - 18); ctx.fillText('Breaks', X.br, head - 18); ctx.fillText('Leaves', X.lv, head - 18); ctx.fillText('No post', X.ms, head - 18);
+    ctx.fillText('Avg / day', X.prod, head - 18); ctx.fillText('Audit', X.au, head - 18); ctx.fillText('Breaks', X.br, head - 18); ctx.fillText('Leaves', X.lv, head - 18); ctx.fillText('No post', X.ms, head - 18);
     let y = head;
     const delta = (v, x, yy) => {
       if (v == null || Math.abs(v) < 0.05) return;
@@ -3783,7 +3783,7 @@ const CardImage = (() => {
       while (ctx.measureText(r.name).width > maxW && sz > 20) { sz -= 1; ctx.font = `700 ${sz}px ${DISPLAY}`; }
       ctx.fillStyle = C.white; ctx.fillText(r.name, PAD + 24, y + 56);
       ctx.textAlign = 'right'; ctx.font = `800 32px ${DISPLAY}`;
-      ctx.fillStyle = r.prod == null ? C.soft : C.white; ctx.fillText(r.prod == null ? '–' : fm1(r.prod) + '%', X.prod, y + 46); delta(r.dProd, X.prod, y + 76);
+      ctx.fillStyle = r.prod == null ? C.soft : C.white; ctx.fillText(r.prod == null ? '–' : String(Math.round(r.prod)), X.prod, y + 46); delta(r.dProd == null ? null : Math.abs(r.dProd) < 0.5 ? 0 : Math.round(r.dProd), X.prod, y + 76);
       ctx.font = `800 32px ${DISPLAY}`; ctx.fillStyle = r.au == null ? C.soft : C.white; ctx.fillText(r.au == null ? '–' : fm1(r.au), X.au, y + 46); delta(r.dAu, X.au, y + 76);
       ctx.font = `800 32px ${DISPLAY}`; ctx.fillStyle = r.breaks ? C.coral : C.soft; ctx.fillText(r.breaks ? String(r.breaks) : '–', X.br, y + 56);
       ctx.fillStyle = r.leaves ? C.saffron : C.soft; ctx.fillText(r.leaves ? String(r.leaves) : '–', X.lv, y + 56);
@@ -3791,7 +3791,7 @@ const CardImage = (() => {
       y += rowH + gap;
     });
     ctx.textAlign = 'left'; ctx.fillStyle = C.soft; ctx.font = `500 22px ${BODY}`;
-    ctx.fillText('Productivity = emails actioned ÷ target. Audit = average audit score.', PAD, y + 40);
+    ctx.fillText('Avg / day = emails actioned ÷ days present. Audit = average audit score.', PAD, y + 40);
     ctx.fillText('▲ ▼ = change from last month. Breaks = times exceeded. Leaves = leave requests. No post = days present, update not shared.', PAD, y + 74);
     return endY;
   }
@@ -6267,14 +6267,14 @@ const Record = (() => {
   const range = k => { const t = istDate(0), l = lastDay(k); return { from: k + '-01', to: l < t ? l : t }; };
   const keys = () => { let k = istDate(0).slice(0, 7); const o = []; for (let i = 0; i < 4; i++) { o.push(k); k = prevKey(k); } return o; };
 
-  /* pure: join this month with last month, rank by average of productivity % and audit score */
+  /* pure: join this month with last month, rank by average emails per present day (audit score shown beside) */
   function build(c, p){
     const pm = new Map((p || []).map(r => [r.associate_id, r]));
-    const val = r => { const t = Number(r.prod_target); return { prod: t > 0 ? Number(r.prod_actioned) / t * 100 : null, au: Number(r.audit_count) > 0 && r.audit_avg != null ? Number(r.audit_avg) : null }; };
+    const val = r => { const d = Number(r.prod_days) + Number(r.missed || 0); return { prod: Number(r.prod_days) > 0 && d > 0 ? Number(r.prod_actioned) / d : null, au: Number(r.audit_count) > 0 && r.audit_avg != null ? Number(r.audit_avg) : null }; };
     const rows = (c || []).map(r => {
       const v = val(r), o = pm.get(r.associate_id), pv = o ? val(o) : { prod: null, au: null };
-      const score = v.prod != null && v.au != null ? (v.prod + v.au) / 2 : v.prod != null ? v.prod : v.au;
-      return { id: r.associate_id, name: r.name, team: r.team || '', prod: v.prod, au: v.au, emails: Number(r.prod_actioned), target: Number(r.prod_target), days: Number(r.prod_days), ac: Number(r.audit_count),
+      const score = v.prod != null ? v.prod : v.au != null ? -1 : null;
+      return { id: r.associate_id, name: r.name, team: r.team || '', prod: v.prod, au: v.au, emails: Number(r.prod_actioned), target: Number(r.prod_target), days: Number(r.prod_days) + Number(r.missed || 0), ac: Number(r.audit_count),
         breaks: Number(r.breaks), leaves: Number(r.leave_reqs), missed: Number(r.missed || 0), dProd: v.prod != null && pv.prod != null ? v.prod - pv.prod : null, dAu: v.au != null && pv.au != null ? v.au - pv.au : null, score };
     });
     return rows.sort((a, b) => (a.score == null) - (b.score == null) || (b.score || 0) - (a.score || 0) || a.name.localeCompare(b.name));
@@ -6296,14 +6296,14 @@ const Record = (() => {
       setMsg(/record_cards|function|schema cache|does not exist/i.test(String((e && e.message) || '')) ? 'Record card is not set up yet. Run the Step 29 SQL in Supabase first.' : "Couldn't load the record card. Check your connection and try again.");
     }
   }
-  const dl = (v, p) => v == null || Math.abs(v) < 0.05 ? '' : `<i class="${v > 0 ? 'rc-up' : 'rc-dn'}">${v > 0 ? '▲' : '▼'} ${fm1(Math.abs(v))} vs ${esc(p)}</i>`;
+  const dl = (v, p, whole) => v == null || Math.abs(v) < (whole ? 0.5 : 0.05) ? '' : `<i class="${v > 0 ? 'rc-up' : 'rc-dn'}">${v > 0 ? '▲' : '▼'} ${whole ? Math.round(Math.abs(v)) : fm1(Math.abs(v))} vs ${esc(p)}</i>`;
   function paintMine(){
     const rows = build(cur, prev), r = rows.find(x => x.id === me.id), pm = label(prevKey(key)).split(' ')[0];
     if (!r) { f.mine.innerHTML = '<p class="note">No record for this month yet.</p>'; return; }
     const till = range(key).to;
     f.mine.innerHTML = `<div class="rc-card"><h3>${esc(label(key))}</h3><small>Till ${+till.slice(8, 10)} ${MON[+till.slice(5, 7) - 1].slice(0, 3)}</small>
       <div class="rc-grid">
-        <div class="rc-s"><small>Productivity</small><b>${r.prod == null ? '–' : fm1(r.prod) + '%'}</b><span>${r.prod == null ? 'No target days yet' : `${r.emails.toLocaleString('en-IN')} of ${r.target.toLocaleString('en-IN')} emails, ${r.days} day${r.days === 1 ? '' : 's'}`}</span>${dl(r.dProd, pm)}</div>
+        <div class="rc-s"><small>Average productivity</small><b>${r.prod == null ? '–' : Math.round(r.prod)}</b><span>${r.prod == null ? 'No productivity yet' : `emails a day. ${r.emails.toLocaleString('en-IN')} emails in ${r.days} present day${r.days === 1 ? '' : 's'}`}</span>${dl(r.dProd, pm, true)}</div>
         <div class="rc-s"><small>Audit score</small><b>${r.au == null ? '–' : fm2(r.au)}</b><span>${r.au == null ? 'No audits yet' : `${r.ac} audit${r.ac === 1 ? '' : 's'}`}</span>${dl(r.dAu, pm)}</div>
         <div class="rc-s"><small>Break exceeded</small><b>${r.breaks}</b><span>${r.breaks === 1 ? 'time' : 'times'} this month</span></div>
         <div class="rc-s"><small>Update not shared</small><b>${r.missed}</b><span>${r.missed === 1 ? 'day' : 'days'} present, no productivity</span></div>
@@ -6318,7 +6318,7 @@ const Record = (() => {
     const rows = staffRows();
     f.stat.textContent = `${label(key)}: ${rows.length} associate${rows.length === 1 ? '' : 's'}, best first`;
     f.photo.disabled = !rows.length;
-    f.list.innerHTML = rows.map(r => `<div class="prp-i"><div class="prp-h"><div><b>${esc(r.name)}</b><small>Productivity ${r.prod == null ? '–' : fm1(r.prod) + '%'}${r.dProd != null && Math.abs(r.dProd) >= 0.05 ? (r.dProd > 0 ? ' ▲' : ' ▼') + fm1(Math.abs(r.dProd)) : ''} · Audit ${r.au == null ? '–' : fm1(r.au)}${r.dAu != null && Math.abs(r.dAu) >= 0.05 ? (r.dAu > 0 ? ' ▲' : ' ▼') + fm1(Math.abs(r.dAu)) : ''}</small></div></div><span class="prp-tag d">Breaks ${r.breaks}</span><span class="prp-tag d">Leaves ${r.leaves}</span>${r.missed ? `<span class="prp-tag">Not shared ${r.missed}</span>` : ''}</div>`).join('') || '<p class="note">No data for this month yet.</p>';
+    f.list.innerHTML = rows.map(r => `<div class="prp-i"><div class="prp-h"><div><b>${esc(r.name)}</b><small>Avg ${r.prod == null ? '–' : Math.round(r.prod) + '/day'}${r.dProd != null && Math.abs(r.dProd) >= 0.5 ? (r.dProd > 0 ? ' ▲' : ' ▼') + Math.round(Math.abs(r.dProd)) : ''} · Audit ${r.au == null ? '–' : fm1(r.au)}${r.dAu != null && Math.abs(r.dAu) >= 0.05 ? (r.dAu > 0 ? ' ▲' : ' ▼') + fm1(Math.abs(r.dAu)) : ''}</small></div></div><span class="prp-tag d">Breaks ${r.breaks}</span><span class="prp-tag d">Leaves ${r.leaves}</span>${r.missed ? `<span class="prp-tag">Not shared ${r.missed}</span>` : ''}</div>`).join('') || '<p class="note">No data for this month yet.</p>';
   }
   function paint(){
     f.months.innerHTML = keys().map(k => `<button type="button" data-k="${k}" class="${k === key ? 'on' : ''}">${MON[+k.slice(5, 7) - 1].slice(0, 3)} ${k.slice(2, 4)}</button>`).join('');
@@ -7250,7 +7250,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-05.4';
+const BUILD = '2026-12-05.5';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
