@@ -3033,8 +3033,8 @@ const CardImage = (() => {
         ctx.strokeStyle = met ? C.mint : C.saffron;
         ctx.beginPath(); ctx.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, pct / 100)); ctx.stroke();
         ctx.fillStyle = C.white; ctx.textAlign = 'center';
-        ctx.font = `700 ${pct >= 1000 ? 70 : 88}px ${DISPLAY}`; ctx.fillText(pct + '%', cx, cy + 22);
-        ctx.fillStyle = C.soft; ctx.font = `500 26px ${BODY}`; ctx.fillText('of target', cx, cy + 62);
+        ctx.font = `700 ${pct >= 1000 ? 50 : 60}px ${DISPLAY}`; ctx.fillText(pct + '%', cx, cy + 14);
+        ctx.fillStyle = C.soft; ctx.font = `500 26px ${BODY}`; ctx.fillText('of target', cx, cy + 52);
         const tx = cx + R + 70;
         ctx.textAlign = 'left';
         ctx.fillStyle = C.soft; ctx.font = `500 30px ${BODY}`; ctx.fillText('Emails actioned', tx, cy - 56);
@@ -3171,7 +3171,7 @@ const CardImage = (() => {
         m.top.forEach((p, i) => {
           const ry = y + 44 + 44 + i * 56 + 36;
           ctx.font = `700 38px ${DISPLAY}`; ctx.textAlign = 'left'; ctx.fillText(`${i + 1}.  ${fit(ctx, p.name, IN - 300)}`, PAD + 36, ry);
-          ctx.textAlign = 'right'; ctx.fillText(p.pct + '%', PAD + IN - 36, ry);
+          ctx.textAlign = 'right'; ctx.fillText(`${p.actioned}/${p.target}`, PAD + IN - 36, ry); { const cw = ctx.measureText(`${p.actioned}/${p.target}`).width; ctx.font = `600 26px ${BODY}`; ctx.fillText(p.pct + '%', PAD + IN - 36 - cw - 18, ry); ctx.font = `700 38px ${DISPLAY}`; }
         });
       }
       y += bh + 32;
@@ -3207,7 +3207,7 @@ const CardImage = (() => {
           ctx.textAlign = 'left'; ctx.fillStyle = C.white; ctx.font = `700 31px ${DISPLAY}`;
           ctx.fillText(fit(ctx, p.name, IN - 300), PAD + 32, y + 52);
           ctx.textAlign = 'right'; ctx.fillStyle = C.coral; ctx.font = `700 30px ${DISPLAY}`;
-          ctx.fillText(`${p.actioned}/${p.target}  (${p.pct}%)`, PAD + IN - 32, y + 52);
+          ctx.fillText(`${p.actioned}/${p.target}`, PAD + IN - 32, y + 52); { const cw = ctx.measureText(`${p.actioned}/${p.target}`).width; ctx.font = `600 24px ${BODY}`; ctx.fillText(`${p.pct}%`, PAD + IN - 32 - cw - 16, y + 52); }
           ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.font = `500 26px ${BODY}`;
           rl.forEach((l, i) => ctx.fillText(l, PAD + 32, y + 52 + 40 + i * 36 - 6));
         }
@@ -5910,8 +5910,8 @@ const Pend = (() => {
     const s0 = statusOf(); if (!s0.rows.length) return; f.sm.textContent = 'Making the photo…';
     try {
       const secs = [];
-      if (s0.ranked.length) { secs.push({ heading: 'Top performers', color: '#FFB321', rows: s0.ranked.slice(0, 3).map(r => ({ name: r.name, small: `${r.actioned} of ${r.target}`, right: p1(pct(r)) + '%', rightColor: '#3DDC97' })) });
-        secs.push({ heading: 'Shared', color: '#3DDC97', rows: s0.ranked.map(r => ({ name: r.name, small: `${r.actioned} of ${r.target}`, right: p1(pct(r)) + '%' })) }); }
+      if (s0.ranked.length) { secs.push({ heading: 'Top performers', color: '#FFB321', rows: s0.ranked.slice(0, 3).map(r => ({ name: r.name, small: `${p1(pct(r))}% of target`, right: `${r.actioned}/${r.target}`, rightColor: '#3DDC97' })) });
+        secs.push({ heading: 'Shared', color: '#3DDC97', rows: s0.ranked.map(r => ({ name: r.name, small: `${p1(pct(r))}% of target`, right: `${r.actioned}/${r.target}` })) }); }
       if (s0.unranked.length) secs.push({ heading: s0.ranked.length ? 'Shared (no target)' : 'Shared', color: '#3DDC97', rows: s0.unranked.map(r => ({ name: r.name, small: `${r.actioned} emails`, right: '' })) });
       if (s0.miss.length) secs.push({ heading: 'Not shared yet', color: '#FF7A6B', rows: s0.miss.map(r => ({ name: r.name, small: shiftLabel(r.code), right: 'Pending', rightColor: '#FF7A6B', warn: true })) });
       const blob = await CardImage.renderList({ title: 'Productivity status', sub: `${label()}  ·  Shared ${s0.posted.length} of ${s0.expected}` + (s0.teamPct != null ? `  ·  Team ${p1(s0.teamPct)}%` : ''), sections: secs });
@@ -7265,7 +7265,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-05.7';
+const BUILD = '2026-12-05.8';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
