@@ -2943,13 +2943,18 @@ const CardImage = (() => {
   const DISPLAY = '"Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif';
   const BODY = '"Instrument Sans", system-ui, -apple-system, sans-serif';
   const PRAISE = [
-    'Target poora, shabaash!',
-    'Kya baat hai, aaj ka din tumhara tha!',
-    'Full marks aaj ke liye. Aise hi chalte raho!',
-    'Consistency ka koi jawab nahi. Shabaash!',
-    'Ek aur target, ek aur jeet!',
-    'Team ko tum par naaz hai. Shabaash!'
+    'Target locked in. Clean work today.',
+    'Main character shift. Target done.',
+    "No misses today. That's how it's done.",
+    'Target smashed. Keep that energy.',
+    'Locked in and delivered. Respect.',
+    "Big win today. Team's got your back.",
+    'Keep up the good work. Proud of this one.',
+    'Solid shift. Keep the streak going.',
+    'Great job today. Your effort shows.',
+    'Appreciate you showing up and delivering.'
   ];
+
   const num = v => Number(v) || 0;
 
   function praiseFor(me, dateStr){
@@ -7250,7 +7255,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-05.5';
+const BUILD = '2026-12-05.6';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
