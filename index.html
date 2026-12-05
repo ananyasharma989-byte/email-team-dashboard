@@ -3760,7 +3760,7 @@ const CardImage = (() => {
     return out;
   }
   /* Monthly record card: team photo, ranked by average productivity and audit (no rank numbers shown) */
-  const REC_ROWS = 14;
+  const REC_ROWS = 120;
   function drawRecord(ctx, dry, pg, H){
     const rowH = 92, gap = 8, head = PAD + 318, foot = 150;
     const endY = head + pg.rows.length * (rowH + gap) + foot + PAD;
@@ -6338,7 +6338,17 @@ const Record = (() => {
       urls.forEach(u => URL.revokeObjectURL(u)); urls = blobs.map(b => URL.createObjectURL(b));
       f.out.innerHTML = urls.map((u, i) => `<img src="${u}" alt="Monthly report page ${i + 1}" style="width:100%;border-radius:16px;margin-bottom:10px">`).join(''); f.out.hidden = false; setMsg('');
       const files = blobs.map((b, i) => new File([b], `monthly-report-${key}-${i + 1}.png`, { type: 'image/png' }));
-      if (navigator.canShare && navigator.canShare({ files })) { try { await navigator.share({ files }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+      if (navigator.canShare && navigator.canShare({ files })) {
+        try { await navigator.share({ files }); return; }
+        catch (e) {
+          if (e && e.name === 'AbortError') return;
+          /* the browser wants a fresh tap after the picture was made: show a share button instead of downloading */
+          let sb = document.getElementById('recShareNow');
+          if (!sb) { sb = document.createElement('button'); sb.type = 'button'; sb.id = 'recShareNow'; sb.className = 'btn-share'; sb.textContent = 'Tap to share the photo'; sb.style.cssText = 'width:100%;margin-bottom:10px'; f.out.prepend(sb); }
+          sb.onclick = async () => { try { await navigator.share({ files }); } catch (e2) { if (!e2 || e2.name !== 'AbortError') setMsg('Could not open sharing. Press and hold the picture to save it.'); } };
+          setMsg('Photo is ready. Tap the share button.', true); return;
+        }
+      }
       files.forEach((fl, i) => { const a = document.createElement('a'); a.href = urls[i]; a.download = fl.name; document.body.appendChild(a); a.click(); document.body.removeChild(a); });
       setMsg(`${files.length} picture${files.length === 1 ? '' : 's'} saved to your phone. Open WhatsApp and attach them.`, true);
     } catch (e) { setMsg('Could not make the photos. Try again.'); }
@@ -7255,7 +7265,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-05.6';
+const BUILD = '2026-12-05.7';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
