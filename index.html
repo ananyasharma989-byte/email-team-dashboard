@@ -388,6 +388,7 @@
   .tr-chips .chip{flex:0 0 auto;min-width:78px}
   .tv-head{display:flex;align-items:center;justify-content:space-between}
   .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+  .tiles.t4{grid-template-columns:repeat(4,1fr)}
   .tile{border-radius:16px;padding:12px 12px 10px;background:#F3F1FB}
   .tile b{display:block;font-family:var(--display);font-size:32px;line-height:1.05}
   .tile span{font-size:13.5px;color:var(--muted)}
@@ -3292,8 +3293,8 @@ const CardImage = (() => {
     y += 18;
 
     // Emails numbers
-    const tiles = [['Planned', e.planned, C.white], ['Present', e.present, C.mint], ['Not reported', e.absent, e.absent ? C.coral : C.white]];
-    const tw = (IN - 48) / 3;
+    const tiles = [['Planned', e.planned, C.white], ['Present', e.present, C.mint], ...(e.late ? [['Late', e.late, C.saffron]] : []), ['Not reported', e.absent, e.absent ? C.coral : C.white]];
+    const tw = (IN - 24 * (tiles.length - 1)) / tiles.length;
     if (!dry) tiles.forEach((t, i) => {
       const x = PAD + i * (tw + 24);
       rr(ctx, x, y, tw, 168, 28); ctx.fillStyle = C.panel; ctx.fill(); ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.stroke();
@@ -3337,13 +3338,13 @@ const CardImage = (() => {
         ctx.font = `700 30px ${DISPLAY}`;
         const nm = a.name + (a.tag ? `  (${a.tag})` : '');
         ctx.font = `500 26px ${BODY}`;
-        const sub = `Not reported; information ${a.status === 'received' ? 'received' : 'awaited'}` + (a.note ? ` – ${a.note}` : '');
+        const sub = a.status === 'late' ? 'Late (informed)' + (a.note ? ` – expected ${a.note}` : '') : `Not reported; information ${a.status === 'received' ? 'received' : 'awaited'}` + (a.note ? ` – ${a.note}` : '');
         const sl = wrap(ctx, sub, IN - 64).slice(0, 3);
         const bh = 20 + 40 + sl.length * 36 + 14;
         if (!dry) {
           rr(ctx, PAD, y, IN, bh, 22);
-          ctx.fillStyle = a.status === 'received' ? 'rgba(255,179,33,.12)' : 'rgba(255,122,107,.14)'; ctx.fill();
-          ctx.strokeStyle = a.status === 'received' ? 'rgba(255,179,33,.55)' : 'rgba(255,122,107,.55)'; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = a.status === 'received' || a.status === 'late' ? 'rgba(255,179,33,.12)' : 'rgba(255,122,107,.14)'; ctx.fill();
+          ctx.strokeStyle = a.status === 'received' || a.status === 'late' ? 'rgba(255,179,33,.55)' : 'rgba(255,122,107,.55)'; ctx.lineWidth = 2; ctx.stroke();
           ctx.textAlign = 'left'; ctx.fillStyle = C.white; ctx.font = `700 31px ${DISPLAY}`; ctx.fillText(fit(ctx, nm, IN - 64), PAD + 32, y + 52);
           ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.font = `500 26px ${BODY}`;
           sl.forEach((l, i) => ctx.fillText(l, PAD + 32, y + 52 + 40 + i * 36 - 6));
@@ -3964,13 +3965,13 @@ const TeamView = (() => {
         sb.from('roster_days').select('associate_id,code').eq('roster_date', date),
         sb.from('productivity_entries').select('*').eq('entry_date', date),
         sb.from('audit_dates').select('associate_id,audits_count').eq('entry_date', date),
-        sb.from('attendance_marks').select('associate_id').eq('att_date', date).limit(5000)
+        sb.from('attendance_marks').select('associate_id,status').eq('att_date', date).limit(5000)
       ]);
       await Ovr.fix(r, date);
       [a, r, e, au].forEach(x => { if (x.error) throw x.error; });
       if (mine !== seq) return;
       const people = (a.data || []).filter(p => p.active && p.does_productivity !== false);
-      model = compute(people, r.data || [], e.data || [], au.data || [], { date, now: Date.now() + 19800000, away: new Set((at.error ? [] : (at.data || [])).map(x => x.associate_id)) });
+      model = compute(people, r.data || [], e.data || [], au.data || [], { date, now: Date.now() + 19800000, away: new Set((at.error ? [] : (at.data || [])).filter(x => x.status !== 'late').map(x => x.associate_id)) });
       paint();
       if (model.expected) paintImage(mine);
     } catch (err) {
@@ -4065,8 +4066,8 @@ const Attendance = (() => {
     const m = { procs: [], shifts: [], absentList: [], remarks: slotRemark || '' };
     PROCS.forEach(p => {
       const rows = grp[p.team] || [];
-      const abs = rows.filter(r => marks[r.id]);
-      m.procs.push({ team: p.team, title: p.title, planned: rows.length, present: rows.length - abs.length, absent: abs.length });
+      const abs = rows.filter(r => marks[r.id] && marks[r.id].status !== 'late'), lt = rows.filter(r => marks[r.id] && marks[r.id].status === 'late');
+      m.procs.push({ team: p.team, title: p.title, planned: rows.length, present: rows.length - abs.length - lt.length, absent: abs.length, late: lt.length });
     });
     const codes = [...new Set((grp.Email || []).map(r => r.code))];
     m.shifts = codes.map(longShift);
@@ -4078,7 +4079,7 @@ const Attendance = (() => {
     }));
     return m;
   }
-  const lineOf = a => `${a.name}${a.tag ? ` (${a.tag})` : ''} – Not reported; information ${a.status === 'received' ? 'received' : 'awaited'}${a.note ? ` – ${a.note}` : ''}`;
+  const lineOf = a => a.status === 'late' ? `${a.name}${a.tag ? ` (${a.tag})` : ''} – Late (informed)${a.note ? ` – expected ${a.note}` : ''}` : `${a.name}${a.tag ? ` (${a.tag})` : ''} – Not reported; information ${a.status === 'received' ? 'received' : 'awaited'}${a.note ? ` – ${a.note}` : ''}`;
   function textOf(m, dateStr){
     const e = m.procs[0];
     const L = [`Daily Attendance Update | ${fmtDay(dateStr, { day: 'numeric', month: 'short', year: 'numeric' })}`, '',
@@ -4087,6 +4088,7 @@ const Attendance = (() => {
       `- Planned HC: ${pad2(e.planned)}`,
       `- Present HC: ${pad2(e.present)}`,
       `- Absent / Not Reported: ${pad2(e.absent)}`,
+      ...(e.late ? [`- Late (informed): ${pad2(e.late)}`] : []),
       `- Remarks-${m.remarks ? ' ' + m.remarks : ''}`, '', 'Other Processes'];
     m.procs.slice(1).forEach(p => L.push(`- ${p.title}: ${pad2(p.present)}/${pad2(p.planned)}`));
     L.push('', 'Attendance Remarks:');
@@ -4131,7 +4133,8 @@ const Attendance = (() => {
     f.bottom.hidden = !total;
     if (!total) { f.tiles.innerHTML = ''; f.lists.innerHTML = '<p class="note">Nobody is rostered for this shift.</p>'; return; }
     const e = m.procs[0];
-    f.tiles.innerHTML = `<div class="tile"><b>${e.planned}</b><span>Planned</span></div><div class="tile met"><b>${e.present}</b><span>Present</span></div><div class="tile miss"><b>${e.absent}</b><span>Not reported</span></div>`;
+    f.tiles.classList.toggle('t4', !!e.late);
+    f.tiles.innerHTML = `<div class="tile"><b>${e.planned}</b><span>Planned</span></div><div class="tile met"><b>${e.present}</b><span>Present</span></div>${e.late ? `<div class="tile"><b style="color:#B7791F">${e.late}</b><span>Late</span></div>` : ''}<div class="tile miss"><b>${e.absent}</b><span>Not reported</span></div>`;
     const marks = marksFor();
     f.lists.innerHTML = PROCS.map(p => {
       const rows = gr[p.team], pr = m.procs.find(x => x.team === p.team);
@@ -4141,7 +4144,7 @@ const Attendance = (() => {
       return head + `<ul class="tl" data-team="${p.team}">` + rows.map(r => {
         const mk = marks[r.id];
         return `<li class="at-p ${mk ? 'off' : 'on'}" data-id="${esc(r.id)}"><button type="button" class="at-t" aria-pressed="${!mk}"><span class="at-box"></span><span class="n">${esc(r.name)}</span>${plannedMap.get(r.id) && plannedMap.get(r.id) !== r.code ? `<span class="v">from ${esc(shortShift(plannedMap.get(r.id)))}</span>` : multi ? `<span class="v">${esc(shortShift(r.code))}</span>` : ''}</button>` +
-          (mk ? `<div class="at-x"><div class="at-st"><button type="button" data-st="awaited" aria-pressed="${mk.status !== 'received'}">Information awaited</button><button type="button" data-st="received" aria-pressed="${mk.status === 'received'}">Information received</button></div><input class="at-note" type="text" maxlength="120" autocomplete="off" placeholder="Remark (optional)" value="${esc(mk.note || '')}">${pickHtml(r.id, r.code)}</div>` : '') + '</li>';
+          (mk ? `<div class="at-x"><div class="at-st"><button type="button" data-st="awaited" aria-pressed="${mk.status !== 'received' && mk.status !== 'late'}">Information awaited</button><button type="button" data-st="received" aria-pressed="${mk.status === 'received'}">Information received</button><button type="button" data-st="late" aria-pressed="${mk.status === 'late'}">Late – informed</button></div><input class="at-note" type="text" maxlength="120" autocomplete="off" placeholder="${mk.status === 'late' ? 'Expected time, e.g. 11:30 (optional)' : 'Remark (optional)'}" value="${esc(mk.note || '')}">${mk.status === 'late' ? `<div class="share-btns" style="margin-top:8px"><button type="button" class="btn-share" data-rep="${esc(r.id)}">Reported now – share</button></div>` : ''}${pickHtml(r.id, r.code)}</div>` : '') + '</li>';
       }).join('') + '</ul>';
     }).join('');
     f.lists.innerHTML += movedAway();
@@ -4174,6 +4177,19 @@ const Attendance = (() => {
       const d = await sb.from('attendance_marks').delete().eq('att_date', date).eq('associate_id', id); if (d.error) throw d.error;
       picking = ''; await load(); setMsg('Shift saved. The person now shows in that shift.', true);
     } catch (e) { setMsg(/shift_overrides|relation|schema cache/i.test(String((e && e.message) || '')) ? 'Run the Step 35 SQL in Supabase first.' : "Couldn't save. Check your connection and try again."); }
+  }
+  /* A late person has arrived: share a one-line update, then clear the late mark */
+  function reportNow(id, li){
+    const nm = (li.querySelector('.n') || {}).textContent || '';
+    const t = new Date(Date.now() + 19800000), h = t.getUTCHours(), mi = t.getUTCMinutes();
+    const when = `${((h + 11) % 12) + 1}:${String(mi).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+    const text = `✅ Reported now (late): ${nm} – ${when}`;
+    try {
+      if (navigator.share) navigator.share({ text }).catch(() => {});
+      else window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+    } catch (e) {}
+    delete absent[key(id)]; paint();
+    sb.from('attendance_marks').delete().eq('att_date', date).eq('slot', slot).eq('associate_id', id).then(r => { if (r.error) setMsg("Couldn't save. Tap Save attendance to try again."); else setMsg(`${nm} is now present.`, true); });
   }
   async function resetShift(id){
     setMsg('Saving…', true);
@@ -4278,6 +4294,7 @@ const Attendance = (() => {
   f.lists.addEventListener('click', e => {
     const li = e.target.closest('.at-p'); if (!li) return;
     const id = li.dataset.id;
+    const rp = e.target.closest('[data-rep]'); if (rp) { reportNow(rp.dataset.rep, li); return; }
     const sw = e.target.closest('[data-sw]'); if (sw) { picking = sw.dataset.sw; paint(); return; }
     if (e.target.closest('[data-swno]')) { picking = ''; paint(); return; }
     const sv = e.target.closest('[data-swsave]'); if (sv) { const sel = li.querySelector('[data-sel]'), ot = li.querySelector('[data-other]'); saveShift(sv.dataset.swsave, sel && sel.value === '__other' ? (ot.value || '').trim() : (sel ? sel.value : '')); return; }
@@ -5900,7 +5917,7 @@ const Pend = (() => {
         if (a.error || r.error || e.error) throw (a.error || r.error || e.error);
         if (my !== seq) return;
         const people = new Map((a.data || []).filter(x => x.does_productivity !== false).map(x => [x.id, x]));
-        const away = new Set((at.error ? [] : (at.data || [])).map(x => x.associate_id + '|' + x.att_date));
+        const away = new Set((at.error ? [] : (at.data || [])).filter(x => x.status !== 'late').map(x => x.associate_id + '|' + x.att_date));
         pending = build(r.data, e.data, people, away); stamp = `${fmtD(istDate(0))}, ${t12(Math.floor(nowIst() / 60000) % 1440)}`;
         paintTile(); if (visible()) paint();
       }
@@ -5970,7 +5987,7 @@ const Pend = (() => {
       if (a.error || r.error || e.error) throw (a.error || r.error || e.error);
       if (my !== ssSeq) return;
       const people = new Map((a.data || []).filter(x => x.does_productivity !== false).map(x => [x.id, x]));
-      const ent = new Map((e.data || []).map(x => [x.associate_id, x])), away = new Set((at.error ? [] : (at.data || [])).map(x => x.associate_id));
+      const ent = new Map((e.data || []).map(x => [x.associate_id, x])), away = new Set((at.error ? [] : (at.data || [])).filter(x => x.status !== 'late').map(x => x.associate_id));
       const rows = [];
       (r.data || []).forEach(x => { if (!RE.test(x.code || '')) return; const p = people.get(x.associate_id); if (!p) return; const en = ent.get(x.associate_id);
         rows.push({ id: x.associate_id, name: p.name, code: x.code, posted: !!en, actioned: en ? Number(en.emails_actioned) || 0 : 0, target: en ? Number(en.email_target) || 0 : 0, away: !en && away.has(x.associate_id) }); });
@@ -7527,7 +7544,7 @@ const RosterFix = (() => {
       if (m.error || a.error || r.error) throw (m.error || a.error || r.error);
       if (my !== seq) return;
       const who = new Map((a.data || []).map(x => [x.id, x])), planned = new Map((r.data || []).map(x => [x.associate_id + '|' + x.roster_date, x.code])), seen = new Set(), out = [];
-      (m.data || []).forEach(x => { const p = who.get(x.associate_id), k = x.associate_id + '|' + x.att_date; if (!p || seen.has(k)) return; seen.add(k);
+      (m.data || []).forEach(x => { const p = who.get(x.associate_id), k = x.associate_id + '|' + x.att_date; if (!p || x.status === 'late' || seen.has(k)) return; seen.add(k);
         out.push({ kind: 'nr', id: x.associate_id, date: x.att_date, name: p.name, team: p.team || '', code: planned.get(k) || '', status: x.status, note: x.note || '' }); });
       (o.error ? [] : (o.data || [])).forEach(x => { const p = who.get(x.associate_id), pl = planned.get(x.associate_id + '|' + x.work_date) || ''; if (!p || pl === x.code) return;
         out.push({ kind: 'mv', id: x.associate_id, date: x.work_date, name: p.name, team: p.team || '', code: x.code, planned: pl, status: 'moved', note: '' }); });
@@ -7579,7 +7596,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-06.2';
+const BUILD = '2026-12-06.3';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
