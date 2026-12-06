@@ -715,6 +715,7 @@
 
 
     <section class="prodbar" id="prodDue" hidden aria-label="Productivity pending"><b>Productivity pending</b><p id="prodDueTxt"></p><button type="button" id="prodDueGo">Share it now</button></section>
+    <section class="prodbar" id="bkBar" hidden aria-label="Backup due"><b>Backup due</b><p id="bkBarTxt"></p><button type="button" id="bkBarGo">Back up now</button></section>
     <section class="prodbar" id="brkBar" hidden aria-label="Break exceeded"><b>Break exceeded</b><p id="brkBarTxt"></p><button type="button" id="brkBarGo">Give the reason</button></section>
 
     <div class="hgrid" id="homeTiles">
@@ -1356,6 +1357,14 @@
       <p class="upd-msg" id="arqMsg" role="status" aria-live="polite"></p>
     </section>
 
+    <section class="card admin-card" id="adminBackup" aria-labelledby="hBk" hidden>
+      <h2 id="hBk">Backup</h2>
+      <p class="hint" id="bkInfo" style="margin-top:6px"></p>
+      <p class="hint">One zip with a CSV file for every table. Keep it in your Drive or email it to yourself. Take it once a week.</p>
+      <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="bkGo">Download backup</button></div>
+      <p class="upd-msg" id="bkMsg" role="status" aria-live="polite"></p>
+    </section>
+
     </div>
   </main>
   <nav class="tabbar" id="tabbar" aria-label="Main" hidden></nav>
@@ -1516,6 +1525,7 @@ function showHome(me){
   document.getElementById('updateSection').hidden = !(posts || staffEntry);
   if (posts || staffEntry) Entry.init(me);
   MyRoster.init(me);
+  Backup.init(me);
   RosterAdmin.init(me);
   Logins.init(me);
   People.init(me);
@@ -5947,6 +5957,96 @@ const Pend = (() => {
 })();
 
 /* =====================================================================
+   BACKUP  (admin: download every table as CSV files inside one zip, with a 7-day reminder)
+   ===================================================================== */
+const Backup = (() => {
+  const g = id => document.getElementById(id);
+  const TABLES = ['associates', 'roster_days', 'roster_uploads', 'productivity_entries', 'attendance_marks', 'attendance_posts', 'audits', 'audit_dates', 'break_log',
+    'leave_requests', 'leave_balances', 'leave_balance_log', 'handovers', 'briefings', 'birthdays', 'prps', 'feedback_msgs', 'app_settings'];
+  const KEY = 'last_backup_at', DUE_DAYS = 7;
+  let me = null, last = null, busy = false;
+  const f = () => ({ sec: g('adminBackup'), bar: g('bkBar'), barTxt: g('bkBarTxt'), barGo: g('bkBarGo'), go: g('bkGo'), info: g('bkInfo'), msg: g('bkMsg') });
+  const setMsg = (t, ok) => { const m = f().msg; if (!m) return; m.textContent = t || ''; m.classList.toggle('ok', !!ok); };
+  const fmt = d => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(d).replace(/\bam\b/i, 'am').replace(/\bpm\b/i, 'pm');
+  const ageDays = () => last ? (Date.now() - last.getTime()) / 86400000 : Infinity;
+
+  /* pure helpers (also used by the tests) */
+  const csvCell = v => { if (v === null || v === undefined) return ''; const s = typeof v === 'object' ? JSON.stringify(v) : String(v); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  function toCsv(rows){
+    if (!rows.length) return '﻿';
+    const cols = []; rows.forEach(r => Object.keys(r).forEach(k => { if (cols.indexOf(k) < 0) cols.push(k); }));
+    return '﻿' + [cols.map(csvCell).join(',')].concat(rows.map(r => cols.map(c => csvCell(r[c])).join(','))).join('\r\n') + '\r\n';
+  }
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = u8 => { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  /* a plain "stored" zip (no compression): enough for CSV files, opens everywhere */
+  function zip(files){
+    const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+    const now = new Date(), dt = ((now.getFullYear() - 1980) << 9 | (now.getMonth() + 1) << 5 | now.getDate()) & 0xFFFF, tm = (now.getHours() << 11 | now.getMinutes() << 5 | now.getSeconds() >> 1) & 0xFFFF;
+    files.forEach(fl => {
+      const name = enc.encode(fl.name), data = typeof fl.data === 'string' ? enc.encode(fl.data) : fl.data, crc = crc32(data);
+      const lh = new DataView(new ArrayBuffer(30)); lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true); lh.setUint16(10, tm, true); lh.setUint16(12, dt, true);
+      lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+      parts.push(new Uint8Array(lh.buffer), name, data);
+      const ch = new DataView(new ArrayBuffer(46)); ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true); ch.setUint16(12, tm, true); ch.setUint16(14, dt, true);
+      ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, off, true);
+      cen.push(new Uint8Array(ch.buffer), name); off += 30 + name.length + data.length;
+    });
+    const cSize = cen.reduce((a, p) => a + p.length, 0), end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cSize, true); end.setUint32(16, off, true);
+    return new Blob(parts.concat(cen, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
+  }
+
+  async function fetchAll(t){
+    const out = [];
+    for (let from = 0; ; from += 1000) {
+      const r = await sb.from(t).select('*').range(from, from + 999);
+      if (r.error) throw r.error;
+      out.push(...(r.data || [])); if (!r.data || r.data.length < 1000) break;
+    }
+    return out;
+  }
+  function paint(){
+    const e = f(); if (!e.sec) return;
+    const admin = me && me.role === 'admin';
+    e.sec.hidden = !admin; e.bar.hidden = !(admin && ageDays() >= DUE_DAYS);
+    if (!admin) return;
+    e.info.textContent = last ? `Last backup: ${fmt(last)}.` + (ageDays() >= DUE_DAYS ? ' It is more than a week old.' : '') : 'No backup taken yet.';
+    e.barTxt.textContent = last ? `Last backup was ${Math.floor(ageDays())} days ago.` : 'No backup has been taken yet.';
+  }
+  async function loadLast(){
+    try { const r = await sb.from('app_settings').select('value').eq('key', KEY).maybeSingle(); last = r.data && r.data.value ? new Date(r.data.value) : null; if (last && isNaN(last)) last = null; } catch (er) { last = null; }
+    paint();
+  }
+  async function run(){
+    if (busy || !me || me.role !== 'admin') return; busy = true; const e = f(); e.go.disabled = true; if (e.barGo) e.barGo.disabled = true;
+    try {
+      const files = [];
+      for (let i = 0; i < TABLES.length; i++) {
+        setMsg(`Reading ${i + 1} of ${TABLES.length}…`, true);
+        let rows; try { rows = await fetchAll(TABLES[i]); } catch (er) { if (/permission|does not exist|schema cache/i.test(String(er && er.message))) continue; throw er; }
+        files.push({ name: TABLES[i] + '.csv', data: toCsv(rows) });
+      }
+      const stamp = istDate(0), blob = zip(files), name = `email-team-backup-${stamp}.zip`;
+      const file = new File([blob], name, { type: 'application/zip' });
+      let shared = false;
+      if (/Android|iPhone|iPad/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); shared = true; } catch (er) { if (er && er.name === 'AbortError') { setMsg(''); return; } } }
+      if (!shared) { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(u), 30000); }
+      const iso = new Date().toISOString();
+      const w = await sb.from('app_settings').upsert({ key: KEY, value: iso }, { onConflict: 'key' }); if (!w.error) last = new Date(iso);
+      setMsg(`Backup ready: ${files.length} files in one zip.` + (shared ? '' : ' Check your Downloads.'), true); paint();
+    } catch (er) { setMsg('Could not take the backup. Check your connection and try again.'); }
+    finally { busy = false; e.go.disabled = false; if (e.barGo) e.barGo.disabled = false; }
+  }
+  function init(person){
+    me = person; const e = f(); if (!e.sec) return; last = null; e.bar.hidden = true; e.sec.hidden = !(me && me.role === 'admin'); setMsg('');
+    if (!e.go.dataset.on) { e.go.dataset.on = '1'; e.go.addEventListener('click', run); e.barGo.addEventListener('click', run); }
+    if (me && me.role === 'admin') loadLast();
+  }
+  return { init, run, toCsv, zip, crc32, TABLES };
+})();
+
+/* =====================================================================
    BREAK EXCEEDED  (daily Agent Login Report: who went over, reasons, week and month counts)
    ===================================================================== */
 const Breaks = (() => {
@@ -7265,7 +7365,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-05.8';
+const BUILD = '2026-12-05.9';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
