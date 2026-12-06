@@ -715,6 +715,8 @@
 
 
     <section class="prodbar" id="prodDue" hidden aria-label="Productivity pending"><b>Productivity pending</b><p id="prodDueTxt"></p><button type="button" id="prodDueGo">Share it now</button></section>
+    <section class="prodbar" id="missedBar" hidden aria-label="Productivity not shared"><b>Productivity not shared</b><p id="missedTxt"></p></section>
+    <section class="prodbar" id="rosterBar" hidden aria-label="Roster upload"><b>Upload today's roster</b><p>Please upload the latest roster so attendance stays up to date. This goes away once anyone uploads it.</p><button type="button" id="rosterBarGo">Upload roster</button></section>
     <section class="prodbar" id="bkBar" hidden aria-label="Backup due"><b>Backup due</b><p id="bkBarTxt"></p><button type="button" id="bkBarGo">Back up now</button></section>
     <section class="prodbar" id="brkBar" hidden aria-label="Break exceeded"><b>Break exceeded</b><p id="brkBarTxt"></p><button type="button" id="brkBarGo">Give the reason</button></section>
 
@@ -1048,7 +1050,9 @@
       </div>
       <div class="prp-f" id="brkReasonBox" hidden>
         <b id="brkReasonWho"></b>
+        <p class="hint" id="brkReasonNote" style="margin:6px 0" hidden><b>First share this reason on the WhatsApp group.</b> Write it, tap Share on WhatsApp, then save it here.</p>
         <textarea id="brkReasonText" maxlength="300" placeholder="Reason for the exceeded break" aria-label="Reason"></textarea>
+        <div class="share-btns" id="brkReasonShareRow" hidden><button type="button" class="btn-share" id="brkReasonShare">Share on WhatsApp</button></div>
         <div class="share-btns"><button type="button" class="btn-share" id="brkReasonSave">Save reason</button><button type="button" class="btn-copy" id="brkReasonCancel">Cancel</button></div>
       </div>
       <p class="upd-msg" id="brkMsg" role="status" aria-live="polite"></p>
@@ -1357,6 +1361,14 @@
       <p class="upd-msg" id="arqMsg" role="status" aria-live="polite"></p>
     </section>
 
+    <section class="card admin-card" id="adminRules" aria-labelledby="hMr" hidden>
+      <h2 id="hMr">Request rules</h2>
+      <p class="hint" style="margin-top:6px">Stop week off and leave requests for people who have not shared productivity on their working days.</p>
+      <label class="f"><span>Stop requests when productivity is missed</span><select class="pp-in" id="mrSwitch"><option value="off">Off, requests stay open</option><option value="on">On, requests are stopped</option></select></label>
+      <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="mrSave">Save</button></div>
+      <p class="upd-msg" id="mrMsg" role="status" aria-live="polite"></p>
+    </section>
+
     <section class="card admin-card" id="adminBackup" aria-labelledby="hBk" hidden>
       <h2 id="hBk">Backup</h2>
       <p class="hint" id="bkInfo" style="margin-top:6px"></p>
@@ -1526,6 +1538,8 @@ function showHome(me){
   if (posts || staffEntry) Entry.init(me);
   MyRoster.init(me);
   Backup.init(me);
+  Missed.init(me);
+  RosterNudge.init(me);
   RosterAdmin.init(me);
   Logins.init(me);
   People.init(me);
@@ -1562,7 +1576,7 @@ const Refresh = (() => {
     try {
       const { data } = await sb.auth.getSession();
       if (!data || !data.session) { pill.classList.remove('on'); showLogin('Your session ended. Sign in again.'); return; }
-      const jobs = [MyRoster, People, TeamRoster, AllRoster, Logins, TeamView, Attendance, Requests, Briefing, Handover, LeaveBalance, Audit, Birthday, Prp, Msg, Pend, Breaks, Record].map(m => { try { return m.refresh && m.refresh(); } catch (e) { return null; } });
+      const jobs = [MyRoster, People, TeamRoster, AllRoster, Logins, TeamView, Attendance, Requests, Briefing, Handover, LeaveBalance, Audit, Birthday, Prp, Msg, Pend, Breaks, Record, Missed, RosterNudge].map(m => { try { return m.refresh && m.refresh(); } catch (e) { return null; } });
       try { jobs.push(Audit.loadMine()); jobs.push(LeaveBalance.loadMine()); } catch (e) {}
       await Promise.allSettled(jobs);
       last = Date.now();
@@ -2089,7 +2103,7 @@ const RosterAdmin = (() => {
       else if (added) text += ' They are roster only, with no login.';
       reset(); setMsg(text, true);
       Logins.refresh();
-      MyRoster.refresh(); TeamRoster.refresh(); AllRoster.refresh(); TeamView.refresh(); People.refresh();
+      MyRoster.refresh(); TeamRoster.refresh(); AllRoster.refresh(); TeamView.refresh(); People.refresh(); RosterNudge.refresh();
     } catch (e) {
       const rls = e && (e.code === '42501' || /row-level security/i.test(e.message || ''));
       setMsg(rls ? "You don't have permission to update the roster." : (errorText(e).startsWith('Something went wrong') ? "Couldn't finish the update. Upload the same file again to complete it." : errorText(e)));
@@ -4443,6 +4457,7 @@ const Requests = (() => {
     const sub = subject(), t = today(), from = f.from.value, to = kind === 'leave' ? (f.to.value || from) : from;
     f.thanks.hidden = true; setMsg('');
     { const bk = Breaks.blockText(sub.id); if (bk) return setMsg(bk); }
+    { const mp = Missed.blockText(sub.id); if (mp) return setMsg(mp); }
     if (!from) return setMsg('Choose a date.');
     if (to < from) return setMsg("The last day can't be before the first day.");
     if (from < t) return setMsg('Choose a date from today onwards.');
@@ -5957,6 +5972,84 @@ const Pend = (() => {
 })();
 
 /* =====================================================================
+   MISSED PRODUCTIVITY  (reminder on Home: days when productivity was not shared)
+   An owner-only switch can also stop week off / leave requests while days are missing (OFF by default).
+   ===================================================================== */
+const Missed = (() => {
+  const g = id => document.getElementById(id);
+  const OWNER_ID = 'PRAXIS1923', KEY = 'block_requests_if_missed', MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  let me = null, days = [], blockOn = false, seq = 0;
+  const f = () => ({ bar: g('missedBar'), txt: g('missedTxt'), sec: g('adminRules'), sw: g('mrSwitch'), save: g('mrSave'), msg: g('mrMsg') });
+  const dTxt = d => `${+d.slice(8, 10)} ${MON[+d.slice(5, 7) - 1]}`;
+  function paint(){
+    const e = f(); if (!e.bar) return;
+    if (!days.length) { e.bar.hidden = true; return; }
+    const list = days.slice(0, 6).map(dTxt).join(', ') + (days.length > 6 ? ` and ${days.length - 6} more` : '');
+    e.txt.textContent = `You did not share your productivity on ${list}. If productivity is not shared daily, your week off and leave request option can be disabled.`;
+    e.bar.hidden = false;
+  }
+  async function load(){
+    if (!me) return; const my = ++seq;
+    try {
+      const [r, s] = await Promise.all([sb.rpc('my_missed_productivity'), sb.from('app_settings').select('value').eq('key', KEY).maybeSingle()]);
+      if (my !== seq) return;
+      days = r.error ? [] : (r.data || []).map(x => x.miss_date).filter(Boolean);
+      blockOn = !!(s.data && s.data.value === 'on');
+      paint(); paintRules();
+    } catch (er) { /* keep what is on screen */ }
+  }
+  function paintRules(){
+    const e = f(); if (!e.sec) return;
+    const owner = !!me && me.emp_id === OWNER_ID; e.sec.hidden = !owner; if (owner) e.sw.value = blockOn ? 'on' : 'off';
+  }
+  async function saveRules(){
+    const e = f(); if (!me || me.emp_id !== OWNER_ID) return; e.save.disabled = true;
+    try { const r = await sb.from('app_settings').upsert({ key: KEY, value: e.sw.value === 'on' ? 'on' : 'off' }, { onConflict: 'key' }); if (r.error) throw r.error; blockOn = e.sw.value === 'on'; e.msg.textContent = blockOn ? 'Saved. Requests are now stopped for people with missed productivity.' : 'Saved. Requests stay open.'; e.msg.classList.add('ok'); }
+    catch (er) { e.msg.textContent = 'Could not save. Try again.'; e.msg.classList.remove('ok'); }
+    e.save.disabled = false;
+  }
+  const blockText = personId => (me && personId === me.id && blockOn && days.length) ? `Your productivity for ${days.slice(0, 3).map(dTxt).join(', ')} is pending. Please talk to your supervisor.` : '';
+  function init(person){
+    me = person; days = []; blockOn = false; const e = f(); if (!e.bar) return; e.bar.hidden = true; e.sec.hidden = true; e.msg.textContent = '';
+    if (!e.save.dataset.on) { e.save.dataset.on = '1'; e.save.addEventListener('click', saveRules); }
+    load();
+  }
+  return { init, refresh: load, blockText, count: () => days.length };
+})();
+
+/* =====================================================================
+   ROSTER REMINDER  (staff: from 8 AM India time until anyone uploads today's roster)
+   ===================================================================== */
+const RosterNudge = (() => {
+  const g = id => document.getElementById(id);
+  let me = null, timer = 0, seq = 0;
+  const bar = () => g('rosterBar');
+  const istMidnightIso = () => new Date(Date.parse(istDate(0) + 'T00:00:00+05:30')).toISOString();
+  const istHour = () => new Date(Date.now() + 19800000).getUTCHours();
+  async function check(){
+    const b = bar(); if (!b) return;
+    if (!me || !(me.role === 'admin' || me.role === 'supervisor') || istHour() < 8) { b.hidden = true; return; }
+    const my = ++seq;
+    try {
+      const r = await sb.from('roster_uploads').select('id').gte('uploaded_at', istMidnightIso()).limit(1);
+      if (my !== seq) return; if (r.error) return;
+      b.hidden = !!(r.data && r.data.length);
+    } catch (er) { /* leave as is */ }
+  }
+  function go(){
+    Nav.go('admin'); Nav.pick('admin', 'adminRoster');
+    const sec = g('adminRoster'); if (sec) sec.scrollIntoView({ block: 'start' });
+    const inp = g('rosterFile'); if (inp) inp.click();
+  }
+  function init(person){
+    me = person; const b = bar(); if (!b) return; b.hidden = true; clearInterval(timer);
+    const go1 = g('rosterBarGo'); if (!go1.dataset.on) { go1.dataset.on = '1'; go1.addEventListener('click', go); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); }); }
+    if (me && (me.role === 'admin' || me.role === 'supervisor')) { check(); timer = setInterval(check, 120000); }
+  }
+  return { init, refresh: check };
+})();
+
+/* =====================================================================
    BACKUP  (admin: download every table as CSV files inside one zip, with a 7-day reminder)
    ===================================================================== */
 const Backup = (() => {
@@ -6055,7 +6148,7 @@ const Breaks = (() => {
               mine: g('brkMine'), mineSum: g('brkMineSum'), mineList: g('brkMineList'), staff: g('brkStaff'), dates: g('brkDates'), teams: g('brkTeams'), tabs: g('brkTabs'), stat: g('brkStat'), list: g('brkList'),
               out: g('brkOut'), img: g('brkImg'), photo: g('brkPhoto'), text: g('brkText'), copy: g('brkCopy'), refresh: g('brkRefresh'),
               up: g('brkUp'), file: g('brkFile'), prev: g('brkPrev'), sum: g('brkSum'), warn: g('brkWarn'), save: g('brkSave'), cancel: g('brkCancel'),
-              box: g('brkReasonBox'), who: g('brkReasonWho'), rt: g('brkReasonText'), rsave: g('brkReasonSave'), rcancel: g('brkReasonCancel'), msg: g('brkMsg') };
+              box: g('brkReasonBox'), who: g('brkReasonWho'), rt: g('brkReasonText'), rsave: g('brkReasonSave'), rcancel: g('brkReasonCancel'), rnote: g('brkReasonNote'), rrow: g('brkReasonShareRow'), rshare: g('brkReasonShare'), msg: g('brkMsg') };
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const DAY = 86400000, GRACE = 1, COLS = 'id,emp_no,emp_id,name,login_date,not_ready_min,limit_min,over_min,roster,reason,reason_by,reason_at';
@@ -6260,17 +6353,35 @@ const Breaks = (() => {
   function openReason(id){
     const r = rows.find(x => x.id === id); if (!r) return;
     target = r; f.who.textContent = `${r.name}, ${longD(r.login_date)} (over by ${fm(r.over_min)} min)`; f.rt.value = ''; f.box.hidden = false;
+    sharedText = ''; const gate = gated(); f.rnote.hidden = !gate; f.rrow.hidden = !gate; f.rsave.disabled = gate; f.rshare.disabled = true;
     f.box.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => f.rt.focus(), 250);
   }
+  /* the person must share the same reason on the WhatsApp group first (text), then save it here */
+  let sharedText = '';
+  const gated = () => !!(target && myNo && target.emp_no === myNo);
+  const reasonNow = () => f.rt.value.replace(/\s+/g, ' ').trim();
+  const reasonMsg = t => `⏱️ *Break exceeded – ${longD(target.login_date)}*\n${target.name} – over by ${fm(target.over_min)} min (limit ${fm(target.limit_min)}).\nReason: ${t}`;
+  function syncReason(){ if (!target) return; const t = reasonNow(); f.rshare.disabled = t.length < 3; if (gated()) f.rsave.disabled = !(t.length >= 3 && sharedText === t); }
+  async function shareReason(){
+    const t = reasonNow(); if (!target || t.length < 3) return; const text = reasonMsg(t);
+    try {
+      if (navigator.share) { await navigator.share({ text }); }
+      else { window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); }
+      sharedText = t; setMsg('Shared. Now tap Save reason.', true);
+    } catch (e) { if (!e || e.name !== 'AbortError') setMsg('Could not open sharing. Try again.'); }
+    syncReason();
+  }
+  f.rt.addEventListener('input', syncReason); f.rshare.addEventListener('click', shareReason);
   async function saveReason(){
     if (busy || !target) return;
     const t = f.rt.value.replace(/\s+/g, ' ').trim();
     if (t.length < 3) { setMsg('Please write the reason.'); return; }
+    if (gated() && sharedText !== t) { setMsg('First share this reason on the WhatsApp group, then save it.'); return; }
     busy = true; f.rsave.disabled = true; setMsg('Saving…', true);
     try {
       if (target.emp_no === myNo && myNo) { const r = await sb.rpc('submit_break_reason', { p_id: target.id, p_reason: t.slice(0, 300) }); if (r.error) throw r.error; }
       else { const r = await sb.from('break_log').update({ reason: t.slice(0, 300), reason_by: me.name, reason_at: new Date().toISOString() }).eq('id', target.id); if (r.error) throw r.error; }
-      f.box.hidden = true; target = null; setMsg('Reason saved. Thank you.', true); await load();
+      f.box.hidden = true; target = null; sharedText = ''; setMsg('Reason saved. Thank you.', true); await load();
     } catch (e) { setMsg(/not allowed|already given/i.test(String((e && e.message) || '')) ? 'This reason is already given or not allowed.' : errorText(e)); }
     finally { busy = false; f.rsave.disabled = false; }
   }
@@ -6333,7 +6444,7 @@ const Breaks = (() => {
   f.text.addEventListener('click', () => textNow && shareText(textNow));
   f.copy.addEventListener('click', () => textNow && copyText(textNow));
   f.refresh.addEventListener('click', load);
-  f.rsave.addEventListener('click', saveReason); f.rcancel.addEventListener('click', () => { f.box.hidden = true; target = null; });
+  f.rsave.addEventListener('click', saveReason); f.rcancel.addEventListener('click', () => { f.box.hidden = true; target = null; sharedText = ''; });
   f.file.addEventListener('change', onFile); f.save.addEventListener('click', saveReport);
   f.cancel.addEventListener('click', () => { parsed = null; f.file.value = ''; f.prev.hidden = true; setMsg(''); });
   f.barGo.addEventListener('click', () => { const t = g('tileBrk'); if (t) t.click(); const p = pendingMine(); if (p.length) setTimeout(() => openReason(p[p.length - 1].id), 80); });
@@ -7365,7 +7476,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-05.9';
+const BUILD = '2026-12-06.1';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
