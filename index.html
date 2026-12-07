@@ -721,6 +721,7 @@
     <section class="prodbar" id="prodDue" hidden aria-label="Productivity pending"><b>Productivity pending</b><p id="prodDueTxt"></p><button type="button" id="prodDueGo">Share it now</button></section>
     <section class="prodbar" id="missedBar" hidden aria-label="Productivity not shared"><b>Productivity not shared</b><p id="missedTxt"></p></section>
     <section class="prodbar" id="rosterBar" hidden aria-label="Roster upload"><b>Upload today's roster</b><p>Please upload the latest roster so attendance stays up to date. This goes away once anyone uploads it.</p><button type="button" id="rosterBarGo">Upload roster</button></section>
+    <section class="prodbar" id="lmBar" hidden aria-label="Leave email not sent"><b>Leave email not sent</b><p id="lmTxt"></p><button type="button" id="lmGo">Send email now</button></section>
     <section class="prodbar" id="bkBar" hidden aria-label="Backup due"><b>Backup due</b><p id="bkBarTxt"></p><button type="button" id="bkBarGo">Back up now</button></section>
     <section class="prodbar" id="brkBar" hidden aria-label="Break exceeded"><b>Break exceeded</b><p id="brkBarTxt"></p><button type="button" id="brkBarGo">Give the reason</button></section>
 
@@ -4359,7 +4360,7 @@ const Requests = (() => {
   const dmy = s => fmtDay(s, { day: 'numeric', month: 'short', year: 'numeric' });
   const wdm = s => fmtDay(s, { weekday: 'short', day: 'numeric', month: 'short' });
   const range = r => r.second_date ? `${dm(r.from_date)} and ${dm(r.second_date)}` : r.from_date === r.to_date ? dm(r.from_date) : `${dm(r.from_date)} to ${dm(r.to_date)}`;
-  const needsEmail = r => r.kind === 'leave' && r.to_date > r.from_date;
+  const needsEmail = r => r.kind === 'leave';
 
   /* ----- pure: one week's picture (or all requests), csv and text ----- */
   const live = r => r.status !== 'cancelled';
@@ -4382,8 +4383,12 @@ const Requests = (() => {
   }
   const csvCell = v => { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   function csvOf(m){
-    const head = ['Name', 'Employee ID', 'LOB', 'Request', 'From', 'To', 'Second day', 'Days', 'Reason', 'Leave email', 'Status', 'Submitted'];
-    const lines = [head].concat(m.rows.map(r => [r.name, r.emp, r.lob, KINDS[r.kind], r.from_date, r.to_date, r.second_date || '', r.second_date ? 2 : spanDays(r.from_date, r.to_date), r.reason || '', emailText(r), live(r) ? 'Active' : 'Cancelled', r.created_at ? String(r.created_at).slice(0, 10) : '']));
+    const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const dd = iso => { if (!iso) return ''; const p = String(iso).slice(0, 10).split('-'); return `${WD[new Date(String(iso).slice(0, 10) + 'T00:00:00Z').getUTCDay()]} ${p[2]}-${p[1]}-${p[0]}`; };
+    const when = c => { if (!c) return ''; const t = new Date(new Date(c).getTime() + 19800000); if (isNaN(t)) return ''; const q = n => String(n).padStart(2, '0'); return `${q(t.getUTCDate())}-${q(t.getUTCMonth() + 1)}-${t.getUTCFullYear()} ${q(t.getUTCHours())}:${q(t.getUTCMinutes())}`; };
+    const head = ['Received', 'Name', 'Employee ID', 'Request', 'From', 'To', 'Second day', 'Days', 'Reason', 'Leave email', 'Status'];
+    const rows = m.rows.slice().sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+    const lines = [head].concat(rows.map(r => [when(r.created_at), r.name, r.emp, KINDS[r.kind], dd(r.from_date), r.kind === 'leave' ? dd(r.to_date) : '', r.second_date ? dd(r.second_date) : '', r.second_date ? 2 : spanDays(r.from_date, r.to_date), r.reason || '', emailText(r), live(r) ? 'Active' : 'Cancelled']));
     return lines.map(l => l.map(csvCell).join(',')).join('\r\n');
   }
   function mailtoUrl(to, cc, subject, body){
@@ -4425,6 +4430,7 @@ const Requests = (() => {
     if (!mine.length) { f.list.innerHTML = ''; f.note.textContent = 'No requests yet.'; return; }
     f.note.textContent = '';
     const t = today();
+    paintBar();
     f.list.innerHTML = mine.map(r => {
       const gone = !live(r);
       const canCancel = !gone && (isAdmin || (r.kind === 'leave' ? r.from_date >= t : weekOpen(mondayOf(r.from_date), t)));
@@ -4540,6 +4546,7 @@ const Requests = (() => {
     }
     const taken = new Set(); mine.filter(r => live(r) && r.kind === kind).forEach(r => { if (kind === 'leave') { if (r.from_date === from && r.to_date === to) taken.add(from); } else { taken.add(r.from_date); if (r.second_date) taken.add(r.second_date); } });
     if (dates.some(d => taken.has(d))) return setMsg('You already have this request.');
+    if (kind === 'leave' && !isAdmin && pendingMail().length) return setMsg('Please send the email for your earlier leave request first. Open it in the list below and tap Send email.');
     dates.sort();
     busy = true; f.submit.disabled = true; setMsg('Submitting…');
     try {
@@ -4556,6 +4563,12 @@ const Requests = (() => {
     } catch (e) {
       setMsg("Couldn't submit the request. Check your connection and try again.");
     } finally { busy = false; f.submit.disabled = false; }
+  }
+  const pendingMail = () => { const t = today(); return mine.filter(r => live(r) && needsEmail(r) && !r.email_sent && r.associate_id === (me && me.id) && r.to_date >= t); };
+  function paintBar(){
+    const bar = document.getElementById('lmBar'); if (!bar || !me) return;
+    const p = pendingMail(); bar.hidden = !p.length;
+    if (p.length) document.getElementById('lmTxt').textContent = p.length === 1 ? `Please send the email for your leave on ${range(p[0])}. It is required.` : `Please send the emails for your ${p.length} leave requests. They are required.`;
   }
   function openMail(r){
     if (!settings.to) { setMsg('The leave email address is not set yet. Please ask your manager.'); return false; }
@@ -4633,6 +4646,7 @@ const Requests = (() => {
   f.alist.addEventListener('click', adminClick);
   f.weeks.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b && b.dataset.w !== week) { week = b.dataset.w; loadWeek(); } });
   f.refresh.addEventListener('click', () => { loadSettings(); loadWeek(); });
+  document.getElementById('lmGo').addEventListener('click', () => { Nav.go('roster'); Nav.pick('roster', 'myReq'); });
   f.csv.addEventListener('click', download);
   f.mail.addEventListener('click', mailSummary);
   f.copy.addEventListener('click', copyList);
@@ -4641,7 +4655,7 @@ const Requests = (() => {
   async function init(person){
     me = person; staff = me.role === 'admin' || me.role === 'supervisor'; isAdmin = me.role === 'admin';
     f.my.hidden = false; f.adm.hidden = !staff; f.settings.hidden = !isAdmin; f.setStaffWrap.hidden = !(isAdmin && me.emp_id === 'PRAXIS1923'); f.forWrap.hidden = !isAdmin;
-    kind = 'leave'; mine = []; asking = confirming = ''; f.thanks.hidden = true; setMsg('');
+    kind = 'leave'; mine = []; asking = confirming = ''; paintBar(); f.thanks.hidden = true; setMsg('');
     paintForm();
     await Promise.all([loadSettings(), staff ? loadPeople() : Promise.resolve()]);
     loadMine();
@@ -7601,7 +7615,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-07.2';
+const BUILD = '2026-12-07.3';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
