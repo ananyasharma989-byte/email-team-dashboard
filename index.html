@@ -6999,7 +6999,7 @@ const LeaveBalance = (() => {
     f.sw.checked = shown;
     f.swSub.textContent = shown ? 'On. Everyone can see their own balance on Home.' : 'Off. Only you can see the Leave balance tile for now.';
   };
-  function paintTile(){ f.tile.hidden = !(shown || isAdmin); }
+  function paintTile(){ f.tile.hidden = !(shown || staff); }
   async function loadSetting(){
     if (!me) return;
     try {
@@ -7008,7 +7008,7 @@ const LeaveBalance = (() => {
       shown = !!(r.data && r.data[0] && r.data[0].value === 'on');
     } catch (e) { /* keep the last known state */ }
     paintTile(); paintSwitch();
-    if (shown || isAdmin) loadMine();
+    if (shown || staff) loadMine();
   }
   async function toggle(){
     if (!isAdmin) return;
@@ -7058,7 +7058,7 @@ const LeaveBalance = (() => {
     let ok = me.emp_id === 'PRAXIS1923';
     try { const r = await sb.from('associates').select('can_see_balance').eq('id', me.id).maybeSingle(); if (!r.error && r.data && r.data.can_see_balance === true) ok = true; } catch (e) {}
     if (my !== initSeq) return;
-    staff = ok; f.sec.hidden = !staff; f.up.hidden = !(isAdmin && staff); f.swWrap.hidden = !(isAdmin && staff);
+    staff = ok; paintTile(); if (staff) loadMine(); f.sec.hidden = !staff; f.up.hidden = !(isAdmin && staff); f.swWrap.hidden = !(isAdmin && staff);
     if (isAdmin && staff) buildUpload();
     if (staff) load();
   }
@@ -7720,7 +7720,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-07.6';
+const BUILD = '2026-12-07.7';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
