@@ -1360,7 +1360,9 @@
         <h3 class="tl-h">Leave email settings</h3>
         <label class="f"><span>Send leave emails to</span><input id="setTo" type="text" autocomplete="off" placeholder="name@company.com"></label>
         <label class="f" style="margin-top:10px"><span>CC (optional)</span><input id="setCc" type="text" autocomplete="off" placeholder="name@company.com, name2@company.com"></label>
-        <label class="f" style="margin-top:10px" id="setStaffWrap" hidden><span>Extra "To" email for admin and supervisor leave</span><input id="setStaffTo" type="text" autocomplete="off" placeholder="name@company.com"></label>
+        <div id="setStaffWrap" hidden><h3 class="tl-h" style="margin-top:16px">Admin and supervisor leave</h3><p class="hint" style="margin-top:4px">Used instead of the To and CC above when an admin or supervisor sends a leave email. Leave both empty to use the normal ones.</p>
+        <label class="f"><span>To (admin and supervisor leave)</span><input id="setStaffTo" type="text" autocomplete="off" placeholder="name@company.com"></label>
+        <label class="f" style="margin-top:10px"><span>CC (admin and supervisor leave)</span><input id="setStaffCc" type="text" autocomplete="off" placeholder="name@company.com, name2@company.com"></label></div>
         <label class="f" style="margin-top:10px"><span>Your official email, for the summary</span><input id="setSum" type="text" autocomplete="off" placeholder="name@company.com"></label>
         <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-copy" id="setSave">Save email settings</button></div>
       </div>
@@ -4338,7 +4340,7 @@ const Requests = (() => {
               fromLabel: g('rqFromLabel'), reason: g('rqReason'), hint: g('rqHint'), submit: g('rqSubmit'), thanks: g('rqThanks'), thanksText: g('rqThanksText'),
               thanksMail: g('rqThanksMail'), msg: g('rqMsg'), list: g('rqList'), note: g('rqNote'),
               adm: g('adminReq'), weeks: g('arqWeeks'), cut: g('arqCut'), tiles: g('arqTiles'), alist: g('arqList'), btns: g('arqBtns'), btns2: g('arqBtns2'),
-              csv: g('arqCsv'), mail: g('arqMail'), copy: g('arqCopy'), settings: g('arqSettings'), setTo: g('setTo'), setCc: g('setCc'), setSum: g('setSum'), setStaffTo: g('setStaffTo'), setStaffWrap: g('setStaffWrap'),
+              csv: g('arqCsv'), mail: g('arqMail'), copy: g('arqCopy'), settings: g('arqSettings'), setTo: g('setTo'), setCc: g('setCc'), setSum: g('setSum'), setStaffTo: g('setStaffTo'), setStaffCc: g('setStaffCc'), setStaffWrap: g('setStaffWrap'),
               setSave: g('setSave'), amsg: g('arqMsg'), refresh: g('arqRefresh') };
   const KINDS = { leave: 'Leave', weekoff: 'Week off', compoff: 'Comp off' };
   const THANKS = 'Your request has been submitted. It will be accommodated based on process requirements. Thank you.';
@@ -4398,7 +4400,7 @@ const Requests = (() => {
   }
 
   /* ----- state ----- */
-  let me = null, staff = false, isAdmin = false, kind = 'leave', people = [], settings = { to: '', cc: '', summary: '', staffTo: '' };
+  let me = null, staff = false, isAdmin = false, kind = 'leave', people = [], settings = { to: '', cc: '', summary: '', staffTo: '', staffCc: '' };
   let mine = [], asking = '', confirming = '', lastReq = null, busy = false, seqMine = 0, seqWeek = 0, week = '', weekStarts = [], allReqs = [];
   const today = () => istDate(0);
   const nameOf = id => people.find(p => p.id === id) || (me && me.id === id ? me : null);
@@ -4442,8 +4444,8 @@ const Requests = (() => {
     try {
       const r = await sb.from('app_settings').select('key,value'); if (r.error) throw r.error;
       const m = {}; (r.data || []).forEach(x => { m[x.key] = x.value || ''; });
-      settings = { to: m.leave_email_to || '', cc: m.leave_email_cc || '', summary: m.summary_email || '', staffTo: m.leave_email_to_staff || '' };
-      f.setStaffTo.value = settings.staffTo; f.setTo.value = settings.to; f.setCc.value = settings.cc; f.setSum.value = settings.summary;
+      settings = { to: m.leave_email_to || '', cc: m.leave_email_cc || '', summary: m.summary_email || '', staffTo: m.leave_email_to_staff || '', staffCc: m.leave_email_cc_staff || '' };
+      f.setStaffTo.value = settings.staffTo; f.setStaffCc.value = settings.staffCc; f.setTo.value = settings.to; f.setCc.value = settings.cc; f.setSum.value = settings.summary;
     } catch (e) { /* the form still works, the email button explains */ }
   }
   async function loadMine(){
@@ -4558,8 +4560,8 @@ const Requests = (() => {
   function openMail(r){
     if (!settings.to) { setMsg('The leave email address is not set yet. Please ask your manager.'); return false; }
     const person = nameOf(r.associate_id) || me, m = leaveMail(person, r);
-    const a = document.createElement('a'); const isStaffP = person && (person.role === 'admin' || person.role === 'supervisor'), toAll = [settings.to, isStaffP ? settings.staffTo : ''].filter(Boolean).join(',');
-    a.href = mailtoUrl(toAll, settings.cc, m.subject, m.body);
+    const a = document.createElement('a'); const useStaff = person && (person.role === 'admin' || person.role === 'supervisor') && (settings.staffTo || settings.staffCc);
+    a.href = useStaff ? mailtoUrl(settings.staffTo || settings.to, settings.staffCc, m.subject, m.body) : mailtoUrl(settings.to, settings.cc, m.subject, m.body);
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     return true;
   }
@@ -4591,13 +4593,13 @@ const Requests = (() => {
   }
   async function saveSettings(){
     const owner = me.emp_id === 'PRAXIS1923', vals = { leave_email_to: f.setTo.value.trim(), leave_email_cc: f.setCc.value.trim(), summary_email: f.setSum.value.trim() };
-    if (owner) vals.leave_email_to_staff = f.setStaffTo.value.trim();
+    if (owner) { vals.leave_email_to_staff = f.setStaffTo.value.trim(); vals.leave_email_cc_staff = f.setStaffCc.value.trim(); }
     const bad = Object.keys(vals).find(k => vals[k] && !vals[k].split(/[,;\s]+/).filter(Boolean).every(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)));
     if (bad) return setAMsg('One of the email addresses does not look right. Check it and try again.');
     try {
       const r = await sb.from('app_settings').upsert(Object.keys(vals).map(k => ({ key: k, value: vals[k] })), { onConflict: 'key' });
       if (r.error) throw r.error;
-      settings = { to: vals.leave_email_to, cc: vals.leave_email_cc, summary: vals.summary_email, staffTo: owner ? vals.leave_email_to_staff : settings.staffTo };
+      settings = { to: vals.leave_email_to, cc: vals.leave_email_cc, summary: vals.summary_email, staffTo: owner ? vals.leave_email_to_staff : settings.staffTo, staffCc: owner ? vals.leave_email_cc_staff : settings.staffCc };
       setAMsg('Email settings saved.', true);
     } catch (err) { setAMsg("Couldn't save the settings. Check your connection and try again."); }
   }
@@ -7599,7 +7601,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-07.1';
+const BUILD = '2026-12-07.2';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
