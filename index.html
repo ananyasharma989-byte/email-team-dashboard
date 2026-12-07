@@ -6362,6 +6362,7 @@ const Breaks = (() => {
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const DAY = 86400000, GRACE = 1, COLS = 'id,emp_no,emp_id,name,login_date,not_ready_min,limit_min,over_min,roster,reason,reason_by,reason_at';
+  const BREAK_TEAMS = ['email', 'emails', 'cdm', 'gtr', 'marsha'];
   let teamOf = new Map(), tf = '', me = null, staff = false, myNo = '', rows = [], sel = '', tab = 'day', parsed = null, busy = false, seq = 0, photoBlob = null, photoUrl = '', target = null, textNow = '';
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -6452,6 +6453,9 @@ const Breaks = (() => {
       if (my !== seq) return;
       if (staff && !ta.error) teamOf = new Map((ta.data || []).map(x => [digits(x.emp_id), String(x.team || '').trim()]));
       rows = (r.data || []).map(x => Object.assign({}, x, { not_ready_min: Number(x.not_ready_min), over_min: Number(x.over_min), limit_min: Number(x.limit_min) }));
+      /* break exceed is tracked for Email, CDM, GTR and Marsha only */
+      const okTeam = t => { const k = String(t || '').trim().toLowerCase(); return !k || BREAK_TEAMS.indexOf(k) >= 0; };
+      rows = staff ? rows.filter(x => okTeam(teamOf.get(x.emp_no))) : (okTeam(me.team) ? rows : []);
       const ds = dates(); if (!sel || ds.indexOf(sel) < 0) sel = ds[0] || '';
       paintBar(); paintTile(); if (visible()) paint();
     } catch (e) {
@@ -6616,14 +6620,14 @@ const Breaks = (() => {
   }
   function picked(){
     const { rep, app, from } = parsed, inRange = rep.exceeded.filter(x => x.login_date >= from);
-    const isVoice = x => /^voice$/i.test((app.get(x.emp_no) || {}).team || '');
+    const isVoice = x => { const t = String((app.get(x.emp_no) || {}).team || '').trim().toLowerCase(); return !!t && BREAK_TEAMS.indexOf(t) < 0; };
     return { ok: inRange.filter(x => app.has(x.emp_no) && !isVoice(x)), voice: inRange.filter(x => app.has(x.emp_no) && isVoice(x)).length, no: inRange.filter(x => !app.has(x.emp_no)), skipped: rep.exceeded.length - inRange.length };
   }
   function renderPreview(){
     const { rep, name } = parsed, p = picked(), d0 = rep.dates[0], d1 = rep.dates[rep.dates.length - 1];
     f.sum.innerHTML = [`File: <b>${esc(name)}</b>`, `Dates in the file: <b>${d0 ? (d0 === d1 ? shortD(d0) : `${shortD(d0)} to ${shortD(d1)}`) : 'none'}</b> (${rep.people} people)`,
       `Save from date: <input type="date" id="brkFrom" value="${parsed.from}" style="padding:6px 8px;border-radius:8px;border:1.5px solid var(--line)">`,
-      `Exceeded to save: <b>${p.ok.length}</b>${p.no.length ? ` (${p.no.length} not in the app)` : ''}${p.voice ? `, ${p.voice} Voice team skipped` : ''}${p.skipped ? `, ${p.skipped} older skipped` : ''}`].map(l => `<li>${l}</li>`).join('');
+      `Exceeded to save: <b>${p.ok.length}</b>${p.no.length ? ` (${p.no.length} not in the app)` : ''}${p.voice ? `, ${p.voice} from other teams skipped` : ''}${p.skipped ? `, ${p.skipped} older skipped` : ''}`].map(l => `<li>${l}</li>`).join('');
     const w = [];
     if (p.no.length) w.push(`Not in the app, so not saved: ${p.no.map(x => `${x.name || x.emp_id} (${x.emp_id})`).join(', ')}`);
     if (parsed.from < istDate(-7)) w.push('This date is more than a week old. Those people will also be asked for a reason.');
@@ -7716,7 +7720,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-07.5';
+const BUILD = '2026-12-07.6';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
