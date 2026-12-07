@@ -498,6 +498,19 @@
   .prp-pop > div{background:#fff;border-radius:20px;padding:20px;max-width:420px;width:100%;max-height:80vh;overflow:auto}
   .prp-pop h3{margin:0 0 8px;font-size:19px}.prp-pop li{margin:6px 0;font-size:15.5px}
   .prp-pop .prp-b button{flex:1}
+  #absGate{position:fixed;inset:0;z-index:9000;background:#12102E;color:#fff;overflow:auto;padding:24px 20px}
+  #absGate[hidden]{display:none}
+  #absGate .box{max-width:460px;margin:8vh auto 0}
+  #absGate h2{margin:0 0 8px;font-size:22px}#absGate p{line-height:1.45;color:rgba(255,255,255,.8)}
+  #absGate label{display:block;margin-top:14px;font-weight:600;font-size:15px}
+  #absGate .yn{display:flex;gap:10px;margin-top:8px}
+  #absGate .yn button{flex:1;padding:12px;border-radius:12px;border:1.5px solid rgba(255,255,255,.3);background:transparent;color:#fff;font-weight:700;font-size:16px}
+  #absGate .yn button[aria-pressed="true"]{background:#6C4DF6;border-color:#6C4DF6}
+  #absGate input,#absGate textarea{width:100%;margin-top:6px;padding:12px;border-radius:12px;border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:16px}
+  #absGate .go{margin-top:18px;width:100%;padding:14px;border-radius:12px;border:0;background:#3DDC97;color:#0b1f17;font-weight:800;font-size:17px}
+  #absGate .out{margin-top:14px;background:none;border:0;color:rgba(255,255,255,.7);text-decoration:underline;font-size:14px}
+  #absGate .em{color:#FF7A6B;min-height:20px;margin-top:10px;font-size:14.5px}
+  .at-reply{margin-top:8px;padding:8px 10px;border-radius:10px;background:#EEF9F3;font-size:13.5px;line-height:1.4}
   .prodbar{margin:14px 0;padding:14px 16px;border-radius:16px;background:#FFF1EF;border:1.5px solid #FF7A6B}
   .prodbar b{font-size:16px;color:#A3281A}.prodbar p{margin:6px 0 10px;font-size:15px;line-height:1.45}
   .prodbar button{padding:10px 16px;border-radius:12px;border:0;background:#D6402F;color:#fff;font-weight:700;font-size:15px}
@@ -721,6 +734,17 @@
     <section class="prodbar" id="prodDue" hidden aria-label="Productivity pending"><b>Productivity pending</b><p id="prodDueTxt"></p><button type="button" id="prodDueGo">Share it now</button></section>
     <section class="prodbar" id="missedBar" hidden aria-label="Productivity not shared"><b>Productivity not shared</b><p id="missedTxt"></p></section>
     <section class="prodbar" id="rosterBar" hidden aria-label="Roster upload"><b>Upload today's roster</b><p>Please upload the latest roster so attendance stays up to date. This goes away once anyone uploads it.</p><button type="button" id="rosterBarGo">Upload roster</button></section>
+    <div id="absGate" hidden role="dialog" aria-modal="true" aria-labelledby="absH"><div class="box">
+      <h2 id="absH">Please tell us about <span id="absDate"></span></h2>
+      <p>You were not reported for your shift. Please answer so your attendance is complete. You can use the app after this.</p>
+      <label>Did you inform before the shift?</label>
+      <div class="yn"><button type="button" id="absYes" aria-pressed="false">Yes, I informed</button><button type="button" id="absNo" aria-pressed="false">No</button></div>
+      <div id="absToWrap" hidden><label for="absTo">Whom did you inform?</label><input id="absTo" type="text" maxlength="80" autocomplete="off" placeholder="Name of the person"></div>
+      <label for="absWhy">Reason for not coming</label><textarea id="absWhy" rows="3" maxlength="300" placeholder="Write the reason"></textarea>
+      <p class="em" id="absMsg" role="alert"></p>
+      <button type="button" class="go" id="absGo">Submit</button>
+      <button type="button" class="out" id="absOut">Sign out</button>
+    </div></div>
     <section class="prodbar" id="lmBar" hidden aria-label="Leave email not sent"><b>Leave email not sent</b><p id="lmTxt"></p><button type="button" id="lmGo">Send email now</button></section>
     <section class="prodbar" id="bkBar" hidden aria-label="Backup due"><b>Backup due</b><p id="bkBarTxt"></p><button type="button" id="bkBarGo">Back up now</button></section>
     <section class="prodbar" id="brkBar" hidden aria-label="Break exceeded"><b>Break exceeded</b><p id="brkBarTxt"></p><button type="button" id="brkBarGo">Give the reason</button></section>
@@ -1521,6 +1545,7 @@ function show(which){
 function toTop(){ const h = document.getElementById('home'); if (h) h.scrollTop = 0; window.scrollTo(0, 0); }
 function enter(me){ if (me.must_change_pin) SetPin.open(me); else showHome(me); }
 function showLogin(note){
+  { const ag = document.getElementById('absGate'); if (ag) ag.hidden = true; }
   els.login.classList.remove('leaving','busy');
   els.pin.classList.remove('err','ok');
   showPin = false; els.pinEye.textContent = 'Show PIN'; els.pinEye.setAttribute('aria-pressed', 'false');
@@ -1548,6 +1573,7 @@ function showHome(me){
   MyRoster.init(me);
   Backup.init(me);
   Missed.init(me);
+  Absence.init(me);
   RosterNudge.init(me);
   RosterAdmin.init(me);
   Logins.init(me);
@@ -1585,7 +1611,7 @@ const Refresh = (() => {
     try {
       const { data } = await sb.auth.getSession();
       if (!data || !data.session) { pill.classList.remove('on'); showLogin('Your session ended. Sign in again.'); return; }
-      const jobs = [MyRoster, People, TeamRoster, AllRoster, Logins, TeamView, Attendance, Requests, Briefing, Handover, LeaveBalance, Audit, Birthday, Prp, Msg, Pend, Breaks, Record, Missed, RosterNudge].map(m => { try { return m.refresh && m.refresh(); } catch (e) { return null; } });
+      const jobs = [MyRoster, People, TeamRoster, AllRoster, Logins, TeamView, Attendance, Requests, Briefing, Handover, LeaveBalance, Audit, Birthday, Prp, Msg, Pend, Breaks, Record, Missed, Absence, RosterNudge].map(m => { try { return m.refresh && m.refresh(); } catch (e) { return null; } });
       try { jobs.push(Audit.loadMine()); jobs.push(LeaveBalance.loadMine()); } catch (e) {}
       await Promise.allSettled(jobs);
       last = Date.now();
@@ -4034,7 +4060,7 @@ const Attendance = (() => {
   const RE = /^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const pad2 = n => String(n).padStart(2, '0');
-  let me = null, date = '', slot = '8am', people = [], rosterMap = new Map(), plannedMap = new Map(), picking = '', saved = new Set(), seq = 0, imgSeq = 0, timer = 0, busy = false;
+  let me = null, date = '', slot = '8am', people = [], rosterMap = new Map(), plannedMap = new Map(), picking = '', replies = new Map(), saved = new Set(), seq = 0, imgSeq = 0, timer = 0, busy = false;
   let blob = null, blobUrl = '';
   const absent = {};          // `${slot}|${id}` -> { status, note }
   const remarks = {};         // slot -> text
@@ -4148,12 +4174,18 @@ const Attendance = (() => {
       return head + `<ul class="tl" data-team="${p.team}">` + rows.map(r => {
         const mk = marks[r.id];
         return `<li class="at-p ${mk ? 'off' : 'on'}" data-id="${esc(r.id)}"><button type="button" class="at-t" aria-pressed="${!mk}"><span class="at-box"></span><span class="n">${esc(r.name)}</span>${plannedMap.get(r.id) && plannedMap.get(r.id) !== r.code ? `<span class="v">from ${esc(shortShift(plannedMap.get(r.id)))}</span>` : multi ? `<span class="v">${esc(shortShift(r.code))}</span>` : ''}</button>` +
-          (mk ? `<div class="at-x"><div class="at-st"><button type="button" data-st="awaited" aria-pressed="${mk.status !== 'received' && mk.status !== 'late'}">Information awaited</button><button type="button" data-st="received" aria-pressed="${mk.status === 'received'}">Information received</button><button type="button" data-st="late" aria-pressed="${mk.status === 'late'}">Late – informed</button></div><input class="at-note" type="text" maxlength="120" autocomplete="off" placeholder="${mk.status === 'late' ? 'Expected time, e.g. 11:30 (optional)' : 'Remark (optional)'}" value="${esc(mk.note || '')}">${mk.status === 'late' ? `<div class="share-btns" style="margin-top:8px"><button type="button" class="btn-share" data-rep="${esc(r.id)}">Reported now – share</button></div>` : ''}${pickHtml(r.id, r.code)}</div>` : '') + '</li>';
+          (mk ? `<div class="at-x"><div class="at-st"><button type="button" data-st="awaited" aria-pressed="${mk.status !== 'received' && mk.status !== 'late'}">Information awaited</button><button type="button" data-st="received" aria-pressed="${mk.status === 'received'}">Information received</button><button type="button" data-st="late" aria-pressed="${mk.status === 'late'}">Late – informed</button></div>${replyHtml(r.id, mk)}<input class="at-note" type="text" maxlength="120" autocomplete="off" placeholder="${mk.status === 'late' ? 'Expected time, e.g. 11:30 (optional)' : 'Remark (optional)'}" value="${esc(mk.note || '')}">${mk.status === 'late' ? `<div class="share-btns" style="margin-top:8px"><button type="button" class="btn-share" data-rep="${esc(r.id)}">Reported now – share</button></div>` : ''}${pickHtml(r.id, r.code)}</div>` : '') + '</li>';
       }).join('') + '</ul>';
     }).join('');
     f.lists.innerHTML += movedAway();
     f.rem.value = remarks[slot] || '';
     scheduleImage();
+  }
+
+  function replyHtml(id, mk){
+    if (mk.status !== 'awaited') return '';
+    const q = replies.get(id);
+    return `<div class="at-reply">${q ? `<b>Reply:</b> ${q.informed ? `informed ${esc(q.informed_to || '')}` : 'did not inform'} – ${esc(q.reason)}` : 'Waiting for the associate to reply.'}</div>`;
   }
 
   /* ----- "came in a different shift" ----- */
@@ -4221,12 +4253,14 @@ const Attendance = (() => {
     const mine = ++seq;
     setMsg(''); f.tiles.innerHTML = ''; f.lists.innerHTML = '<p class="note">Loading…</p>'; f.bottom.hidden = true;
     try {
-      const [a, r, p, k] = await Promise.all([
+      const [a, r, p, k, q] = await Promise.all([
         sb.from('associates').select('id,name,team,active'),
         sb.from('roster_days').select('associate_id,code').eq('roster_date', date).limit(2000),
         sb.from('attendance_posts').select('slot,remarks').eq('att_date', date),
-        sb.from('attendance_marks').select('slot,associate_id,status,note').eq('att_date', date).limit(2000)
+        sb.from('attendance_marks').select('slot,associate_id,status,note').eq('att_date', date).limit(2000),
+        sb.from('absence_replies').select('associate_id,informed,informed_to,reason').eq('att_date', date).limit(2000)
       ]);
+      replies = new Map((q.error ? [] : (q.data || [])).map(x => [x.associate_id, x]));
       [a, r, p, k].forEach(x => { if (x.error) throw x.error; });
       await Ovr.fix(r, date);
       if (mine !== seq) return;
@@ -6084,6 +6118,53 @@ const Pend = (() => {
    MISSED PRODUCTIVITY  (reminder on Home: days when productivity was not shared)
    An owner-only switch can also stop week off / leave requests while days are missing (OFF by default).
    ===================================================================== */
+/* =====================================================================
+   ABSENCE REPLY  (locks the app until the person answers why they did not come)
+   ===================================================================== */
+const Absence = (() => {
+  const g = id => document.getElementById(id);
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  let me = null, open = [], informed = null, busy = false, seq = 0, timer = 0;
+  const dTxt = d => `${+d.slice(8, 10)} ${MON[+d.slice(5, 7) - 1]}`;
+  function paintYn(){ g('absYes').setAttribute('aria-pressed', informed === true); g('absNo').setAttribute('aria-pressed', informed === false); g('absToWrap').hidden = informed !== true; }
+  function paint(){
+    const box = g('absGate'); if (!box) return;
+    if (!me || !open.length) { box.hidden = true; return; }
+    g('absDate').textContent = dTxt(open[0]); box.hidden = false;
+  }
+  async function refresh(){
+    if (!me) return; const my = ++seq;
+    try {
+      const r = await sb.rpc('my_open_absence'); if (my !== seq) return;
+      if (r.error) throw r.error;
+      const was = open[0]; open = (r.data || []).map(x => x.att_date);
+      if (open[0] !== was) { informed = null; g('absTo').value = ''; g('absWhy').value = ''; g('absMsg').textContent = ''; paintYn(); }
+      paint();
+    } catch (e) { /* the SQL step may not be run yet: do not lock anyone */ }
+  }
+  async function submit(){
+    if (busy || !open.length) return;
+    const to = g('absTo').value.trim(), why = g('absWhy').value.trim(), m = g('absMsg');
+    if (informed === null) { m.textContent = 'Please choose Yes or No.'; return; }
+    if (informed && to.length < 2) { m.textContent = 'Please write whom you informed.'; return; }
+    if (why.length < 3) { m.textContent = 'Please write the reason.'; return; }
+    busy = true; g('absGo').disabled = true; m.textContent = 'Saving…';
+    try {
+      const r = await sb.rpc('answer_absence', { p_date: open[0], p_informed: informed, p_to: informed ? to : null, p_reason: why });
+      if (r.error) throw r.error;
+      m.textContent = ''; informed = null; g('absTo').value = ''; g('absWhy').value = ''; paintYn(); await refresh();
+    } catch (e) { m.textContent = "Couldn't save. Check your connection and try again."; }
+    finally { busy = false; g('absGo').disabled = false; }
+  }
+  g('absYes').addEventListener('click', () => { informed = true; paintYn(); });
+  g('absNo').addEventListener('click', () => { informed = false; paintYn(); });
+  g('absGo').addEventListener('click', submit);
+  g('absOut').addEventListener('click', async () => { try { await sb.auth.signOut(); } catch (e) {} open = []; me = null; paint(); showLogin(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  function init(person){ me = person; open = []; informed = null; paintYn(); paint(); clearInterval(timer); timer = setInterval(refresh, 120000); refresh(); }
+  return { init, refresh };
+})();
+
 const Missed = (() => {
   const g = id => document.getElementById(id);
   const OWNER_ID = 'PRAXIS1923', KEY = 'block_requests_if_missed', MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -7615,7 +7696,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-07.3';
+const BUILD = '2026-12-07.4';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
