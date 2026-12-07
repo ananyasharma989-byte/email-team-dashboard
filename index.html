@@ -1375,7 +1375,7 @@
       <div class="tiles" id="arqTiles"></div>
       <div id="arqList"></div>
       <div class="share-btns" id="arqBtns">
-        <button type="button" class="btn-share" id="arqCsv">Download Excel (CSV)</button>
+        <button type="button" class="btn-share" id="arqCsv">Download Excel</button>
       </div>
       <div class="share-btns" id="arqBtns2">
         <button type="button" class="btn-copy" id="arqMail">Email me this list</button>
@@ -4416,14 +4416,33 @@ const Requests = (() => {
     return L.join('\n');
   }
   const csvCell = v => { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-  function csvOf(m){
+  function tableOf(m){
     const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const dd = iso => { if (!iso) return ''; const p = String(iso).slice(0, 10).split('-'); return `${WD[new Date(String(iso).slice(0, 10) + 'T00:00:00Z').getUTCDay()]} ${p[2]}-${p[1]}-${p[0]}`; };
     const when = c => { if (!c) return ''; const t = new Date(new Date(c).getTime() + 19800000); if (isNaN(t)) return ''; const q = n => String(n).padStart(2, '0'); return `${q(t.getUTCDate())}-${q(t.getUTCMonth() + 1)}-${t.getUTCFullYear()} ${q(t.getUTCHours())}:${q(t.getUTCMinutes())}`; };
     const head = ['Received', 'Name', 'Employee ID', 'Request', 'From', 'To', 'Second day', 'Days', 'Reason', 'Leave email', 'Status'];
     const rows = m.rows.slice().sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
-    const lines = [head].concat(rows.map(r => [when(r.created_at), r.name, r.emp, KINDS[r.kind], dd(r.from_date), r.kind === 'leave' ? dd(r.to_date) : '', r.second_date ? dd(r.second_date) : '', r.second_date ? 2 : spanDays(r.from_date, r.to_date), r.reason || '', emailText(r), live(r) ? 'Active' : 'Cancelled']));
-    return lines.map(l => l.map(csvCell).join(',')).join('\r\n');
+    return [head].concat(rows.map(r => [when(r.created_at), r.name, r.emp, KINDS[r.kind], dd(r.from_date), r.kind === 'leave' ? dd(r.to_date) : '', r.second_date ? dd(r.second_date) : '', r.second_date ? 2 : spanDays(r.from_date, r.to_date), r.reason || '', emailText(r), live(r) ? 'Active' : 'Cancelled']));
+  }
+  function csvOf(m){ return tableOf(m).map(l => l.map(csvCell).join(',')).join('\r\n'); }
+  function xlsxOf(m){
+    const T = tableOf(m), X = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+    const col = n => String.fromCharCode(65 + n);
+    const cell = (v, r, c, st) => typeof v === 'number' ? `<c r="${col(c)}${r}" s="${st}"><v>${v}</v></c>` : `<c r="${col(c)}${r}" t="inlineStr" s="${st}"><is><t xml:space="preserve">${X(v)}</t></is></c>`;
+    const widths = [17, 24, 14, 11, 17, 17, 17, 7, 46, 14, 11];
+    const body = T.map((row, i) => `<row r="${i + 1}"${i ? '' : ' ht="24" customHeight="1"'}>` + row.map((v, c) => cell(v, i + 1, c, i === 0 ? 1 : row[10] === 'Cancelled' ? 3 : 2)).join('') + '</row>').join('');
+    const sheet1 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData><autoFilter ref="A1:K${T.length}"/></worksheet>`;
+    const act = m.rows.filter(live), n = k => act.filter(r => r.kind === k).length;
+    const S = [['Requests summary', ''], ['Period', m.all ? 'All requests' : `${m.start} to ${m.end}`], ['Leave', n('leave')], ['Week off', n('weekoff')], ['Comp off', n('compoff')], ['Leave email not sent', act.filter(r => needsEmail(r) && !r.email_sent).length], ['Cancelled', m.rows.length - act.length]];
+    const sheet2 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="26" customWidth="1"/><col min="2" max="2" width="28" customWidth="1"/></cols><sheetData>${S.map((r, i) => `<row r="${i + 1}">${cell(r[0], i + 1, 0, i === 0 ? 1 : 2)}${cell(r[1], i + 1, 1, 2)}</row>`).join('')}</sheetData></worksheet>`;
+    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF8A8A8A"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1D1A4A"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    return Backup.zip([
+      { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+      { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+      { name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Requests" sheetId="1" r:id="rId1"/><sheet name="Summary" sheetId="2" r:id="rId2"/></sheets></workbook>' },
+      { name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+      { name: 'xl/styles.xml', data: styles }, { name: 'xl/worksheets/sheet1.xml', data: sheet1 }, { name: 'xl/worksheets/sheet2.xml', data: sheet2 }
+    ]);
   }
   function mailtoUrl(to, cc, subject, body){
     const enc = s => encodeURIComponent(s).replace(/%2C/g, ',').replace(/%40/g, '@');
@@ -4591,6 +4610,7 @@ const Requests = (() => {
       f.thanksText.textContent = THANKS;
       f.thanksMail.hidden = !needsEmail(lastReq); f.thanksMail.dataset.id = lastReq.id || '';
       f.thanks.hidden = false;
+      if (needsEmail(lastReq) && openMail(lastReq)) asking = lastReq.id || '';
       f.from.value = ''; f.to.value = ''; f.second.value = ''; f.reason.value = ''; paintForm();
       await loadMine();
       if (staff && week) loadWeek();
@@ -4652,9 +4672,9 @@ const Requests = (() => {
   }
   function download(){
     const m = weekModel(allReqs, nameOf, week);
-    const blob = new Blob(['﻿' + csvOf(m)], { type: 'text/csv;charset=utf-8' });
+    const blob = xlsxOf(m).slice(0, undefined, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     const url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = `requests-${week || 'all'}.csv`; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    a.href = url; a.download = `requests-${week || 'all'}.xlsx`; document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
   function mailSummary(){
@@ -4696,7 +4716,7 @@ const Requests = (() => {
     if (staff) { week = ''; buildWeeks(); loadWeek(); }
   }
   function refresh(){ if (!me) return; loadSettings(); loadMine(); if (staff && week) loadWeek(); }
-  return { init, refresh, weekModel, textOf, csvOf, mailtoUrl, leaveMail, mondayOf, cutoffOf, weekOpen, targetWeek, addDays };
+  return { init, refresh, weekModel, textOf, csvOf, xlsxOf, mailtoUrl, leaveMail, mondayOf, cutoffOf, weekOpen, targetWeek, addDays };
 })();
 
 /* =====================================================================
@@ -7696,7 +7716,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-07.4';
+const BUILD = '2026-12-07.5';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
