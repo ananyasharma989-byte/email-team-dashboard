@@ -2661,6 +2661,13 @@ const TeamRoster = (() => {
 /* =====================================================================
    ALL ROSTER  (everyone, one week at a time, filter by LOB)
    ===================================================================== */
+/* caption sent with every shared photo, so group members see what the photo is */
+const Cap = (() => {
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const d = iso => /^\d{4}-\d{2}-\d{2}/.test(String(iso)) ? `${+String(iso).slice(8, 10)} ${MON[+String(iso).slice(5, 7) - 1]}` : String(iso || '');
+  return { d, text: (icon, label, when, ask) => `${icon} *${label}*${when ? `, ${when}` : ''}${ask ? `\n${ask}` : ''}` };
+})();
+
 const AllRoster = (() => {
   const g = id => document.getElementById(id);
   const f = { sec: g('allRoster'), week: g('arWeek'), prev: g('arPrev'), next: g('arNext'), today: g('arToday'), q: g('arSearch'),
@@ -2751,7 +2758,7 @@ const AllRoster = (() => {
         dates: dates.map(d => ({ wd: fmtDay(d, { weekday: 'short' }), day: fmtDay(d, { day: 'numeric', month: 'short' }), today: d === today })),
         rows: rows.map(p => ({ name: p.name, cells: dates.map(d => days[p.id + '|' + d] || null) })) });
       const files = blobs.map((bl, i) => new File([bl], `email-roster-${start}-${i + 1}.png`, { type: 'image/png' }));
-      if (navigator.canShare && navigator.canShare({ files })) { try { await navigator.share({ files }); f.pmsg.textContent = ''; return; } catch (e) { if (e && e.name === 'AbortError') { f.pmsg.textContent = ''; return; } } }
+      if (navigator.canShare && navigator.canShare({ files })) { try { await navigator.share({ files, text: Cap.text('🗓', 'ROSTER', `${Cap.d(start)} to ${Cap.d(addDays(start, 6))}`) }); f.pmsg.textContent = ''; return; } catch (e) { if (e && e.name === 'AbortError') { f.pmsg.textContent = ''; return; } } }
       files.forEach(fl => { const url = URL.createObjectURL(fl), a = document.createElement('a'); a.href = url; a.download = fl.name; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(url), 4000); });
       f.pmsg.textContent = `Saved ${files.length} photo${files.length === 1 ? '' : 's'} to your phone. Open WhatsApp and attach them.`;
     } catch (e) { f.pmsg.textContent = 'Could not make the photo. Try again.'; }
@@ -3874,7 +3881,38 @@ const CardImage = (() => {
     }
     return out;
   }
-  return { render, renderTeam, renderAtt, renderHO, renderScore, renderBirthday, renderBreaks, renderList, renderRoster, renderRecordPages, praiseFor, PRAISE };
+  /* colour band with a label on top of every shared photo, so the photos are easy to tell apart in the group */
+  async function withBand(blob, label, color, ink){
+    if (!blob) return blob;
+    try {
+      const bm = await createImageBitmap(blob), BH = 120, cv = document.createElement('canvas');
+      cv.width = bm.width; cv.height = bm.height + BH;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = color; ctx.fillRect(0, 0, cv.width, BH);
+      ctx.fillStyle = ink || '#12102E'; ctx.font = `700 58px ${DISPLAY}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      ctx.fillText(String(label).toUpperCase(), PAD, BH / 2 + 3);
+      ctx.drawImage(bm, 0, BH);
+      return await new Promise(res => cv.toBlob(b => res(b || blob), 'image/png'));
+    } catch (e) { return blob; }
+  }
+  const banded = (fn, spec) => async (...a) => {
+    const r = await fn(...a), p = spec(...a);
+    return Array.isArray(r) ? Promise.all(r.map(x => withBand(x, p[0], p[1], p[2]))) : withBand(r, p[0], p[1], p[2]);
+  };
+  const BND_BLUE = '#4DA3FF', BND_GREEN = '#3DDC97', BND_ORANGE = '#FFB321', BND_PURPLE = '#6C4DF6';
+  return {
+    render: banded(render, () => ['Productivity', BND_GREEN]),
+    renderTeam: banded(renderTeam, () => ['Team update', BND_BLUE]),
+    renderAtt: banded(renderAtt, (m, d, sl) => ['Attendance  |  ' + sl + ' shift', BND_BLUE]),
+    renderHO: banded(renderHO, (m, d, sl) => ['Handover  |  shift ending ' + sl, BND_BLUE]),
+    renderScore: banded(renderScore, () => ['Audit scorecard', BND_PURPLE, '#FFFFFF']),
+    renderBirthday,
+    renderBreaks: banded(renderBreaks, () => ['Break exceed', BND_ORANGE]),
+    renderList: banded(renderList, m => [(m && m.title) || 'Update', (m && m.color) || BND_BLUE]),
+    renderRoster: banded(renderRoster, () => ['Roster', BND_BLUE]),
+    renderRecordPages: banded(renderRecordPages, () => ['Record card', BND_PURPLE, '#FFFFFF']),
+    praiseFor, PRAISE
+  };
 })();
 
 /* =====================================================================
@@ -4014,7 +4052,7 @@ const TeamView = (() => {
     if (!blob) return;
     const file = new File([blob], `team-update-${date}.png`, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+      try { await navigator.share({ files: [file], text: Cap.text('📊', 'TEAM UPDATE', Cap.d(date)) }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
     }
     const a = document.createElement('a'); a.href = blobUrl; a.download = file.name;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
@@ -4306,7 +4344,7 @@ const Attendance = (() => {
     await save(true);
     const file = new File([blob], `attendance-${date}-${slot}.png`, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+      try { await navigator.share({ files: [file], text: Cap.text('📋', 'ATTENDANCE', `${Cap.d(date)}, ${SLOTS.find(s => s.id === slot).label} shift`) }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
     }
     const a = document.createElement('a'); a.href = blobUrl; a.download = file.name;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
@@ -5073,7 +5111,7 @@ const Handover = (() => {
     if (!(await save(true))) return;
     const file = new File([blob], `handover-${date}-${slot}.png`, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+      try { await navigator.share({ files: [file], text: Cap.text('🤝', 'HANDOVER', `${Cap.d(date)}, shift ending ${slotLabel(slot)}`) }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
     }
     const a = document.createElement('a'); a.href = blobUrl; a.download = file.name;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
@@ -5400,7 +5438,7 @@ const Audit = (() => {
   async function scorePhoto(){
     if (!scoreBlob) return;
     const file = new File([scoreBlob], `team-scorecard-${monthStaff}.png`, { type: 'image/png' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text: Cap.text('🔍', 'AUDIT SCORECARD', String(monthStaff)) }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     const a = document.createElement('a'); a.href = scoreUrl; a.download = file.name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setMsg('Picture saved to your phone. Open WhatsApp and attach it.', true);
   }
@@ -5550,7 +5588,7 @@ const Birthday = (() => {
   async function sharePhoto(){
     if (!bannerBlob) return;
     const file = new File([bannerBlob], 'birthday-banner.png', { type: 'image/png' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text: Cap.text('🎂', 'BIRTHDAY', Cap.d(istDate(0))) }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     const a = document.createElement('a'); a.href = bannerUrl; a.download = file.name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setMsg('Picture saved to your phone. Open WhatsApp and attach it.', true);
   }
@@ -6017,9 +6055,9 @@ const Pend = (() => {
     buildStatusChips(); loadStatus();
   }
   /* ----- photo / WhatsApp helpers ----- */
-  async function sendPhoto(blob, name, msgEl){
+  async function sendPhoto(blob, name, msgEl, caption){
     const file = new File([blob], name, { type: 'image/png' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); msgEl.textContent = ''; return; } catch (e) { if (e && e.name === 'AbortError') { msgEl.textContent = ''; return; } } }
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share(caption ? { files: [file], text: caption } : { files: [file] }); msgEl.textContent = ''; return; } catch (e) { if (e && e.name === 'AbortError') { msgEl.textContent = ''; return; } } }
     const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(url), 4000);
     msgEl.textContent = 'Photo saved to your phone. Open WhatsApp and attach it.';
   }
@@ -6028,7 +6066,7 @@ const Pend = (() => {
     try {
       const blob = await CardImage.renderList({ title: 'Productivity pending', color: '#FF7A6B', sub: `${stamp}  ·  ${pending.length} not shared`, foot: 'Please share your productivity now.',
         sections: [{ heading: 'Not shared yet', color: '#FF7A6B', rows: pending.map(x => { const m = RE.exec(x.code); const s0 = +m[1] * 60 + +m[2]; let e0 = +m[3] * 60 + +m[4]; return { name: x.name, small: `${t12(s0)} to ${t12(e0)}, ${fmtD(x.date)}`, right: 'Pending', rightColor: '#FF7A6B', warn: true }; }) }] });
-      await sendPhoto(blob, `productivity-pending-${istDate(0)}.png`, f.msg);
+      await sendPhoto(blob, `productivity-pending-${istDate(0)}.png`, f.msg, Cap.text('⏳', 'PRODUCTIVITY PENDING', Cap.d(istDate(0)), 'Please share your productivity.'));
     } catch (e) { f.msg.textContent = 'Could not make the photo. Try again.'; }
   }
   /* ----- shift status: who shared, who did not, top performers ----- */
@@ -6103,7 +6141,7 @@ const Pend = (() => {
       if (s0.unranked.length) secs.push({ heading: s0.ranked.length ? 'Shared (no target)' : 'Shared', color: '#3DDC97', rows: s0.unranked.map(r => ({ name: r.name, small: `${r.actioned} emails`, right: '' })) });
       if (s0.miss.length) secs.push({ heading: 'Not shared yet', color: '#FF7A6B', rows: s0.miss.map(r => ({ name: r.name, small: shiftLabel(r.code), right: 'Pending', rightColor: '#FF7A6B', warn: true })) });
       const blob = await CardImage.renderList({ title: 'Productivity status', sub: `${label()}  ·  Shared ${s0.posted.length} of ${s0.expected}` + (s0.teamPct != null ? `  ·  Team ${p1(s0.teamPct)}%` : ''), sections: secs });
-      await sendPhoto(blob, `productivity-status-${ssDate}.png`, f.sm);
+      await sendPhoto(blob, `productivity-status-${ssDate}.png`, f.sm, Cap.text('📍', 'SHIFT STATUS', Cap.d(ssDate)));
     } catch (e) { f.sm.textContent = 'Could not make the photo. Try again.'; }
   }
   const enterFor = e => { const b = e.target.closest('[data-ent]'); if (!b) return; const [id, d] = b.dataset.ent.split('|'); const t = g('tileUpdate'); if (t) t.click(); Entry.actFor(id, d); };
@@ -6557,7 +6595,7 @@ const Breaks = (() => {
       if (photoUrl) URL.revokeObjectURL(photoUrl);
       photoUrl = URL.createObjectURL(photoBlob); f.img.src = photoUrl; f.out.hidden = false; setMsg('');
       const file = new File([photoBlob], `break-exceeded-${sel}.png`, { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text: Cap.text('⏱', 'BREAK EXCEED', Cap.d(sel), 'Please share the reason for the break exceed.') }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
       const a = document.createElement('a'); a.href = photoUrl; a.download = file.name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setMsg('Photo saved to your phone. Open WhatsApp and attach it, then share the text too.', true);
     } catch (e) { setMsg('Could not make the photo. Try again.'); }
@@ -6764,7 +6802,7 @@ const Record = (() => {
       f.out.innerHTML = urls.map((u, i) => `<img src="${u}" alt="Monthly report page ${i + 1}" style="width:100%;border-radius:16px;margin-bottom:10px">`).join(''); f.out.hidden = false; setMsg('');
       const files = blobs.map((b, i) => new File([b], `monthly-report-${key}-${i + 1}.png`, { type: 'image/png' }));
       if (navigator.canShare && navigator.canShare({ files })) {
-        try { await navigator.share({ files }); return; }
+        try { await navigator.share({ files, text: Cap.text('🏆', 'RECORD CARD', label(key)) }); return; }
         catch (e) {
           if (e && e.name === 'AbortError') return;
           /* the browser wants a fresh tap after the picture was made: show a share button instead of downloading */
@@ -7350,7 +7388,7 @@ const Entry = (() => {
     if (!cardBlob) return;
     const file = new File([cardBlob], `email-update-${cardDate}.png`, {type: 'image/png'});
     if (navigator.canShare && navigator.canShare({files: [file]})) {
-      try { await navigator.share({files: [file]}); return; }
+      try { await navigator.share({files: [file], text: Cap.text('✅', 'PRODUCTIVITY', Cap.d(cardDate)) }); return; }
       catch (e) { if (e && e.name === 'AbortError') return; }
     }
     const a = document.createElement('a');
@@ -7706,7 +7744,7 @@ const RosterFix = (() => {
       const sections = multi() ? byDate().map(([d, l]) => ({ heading: fmtD(d), color: '#FF7A6B', rows: l.map(mk) })) : [{ heading: 'Roster update needed', color: '#FF7A6B', rows: rows.map(mk) }];
       const blob = await CardImage.renderList({ title: 'Roster update', color: '#FF7A6B', sub: `${span()}  ·  ${rows.length} associate${rows.length === 1 ? '' : 's'}`, foot: 'Please update the roster for these associates.', sections });
       const file = new File([blob], `roster-update-${from}${multi() ? '-to-' + to : ''}.png`, { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); f.msg.textContent = ''; return; } catch (e) { if (e && e.name === 'AbortError') { f.msg.textContent = ''; return; } } }
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text: Cap.text('🔁', 'ROSTER UPDATE', span(), 'Please update the roster.') }); f.msg.textContent = ''; return; } catch (e) { if (e && e.name === 'AbortError') { f.msg.textContent = ''; return; } } }
       const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(url), 4000);
       f.msg.textContent = 'Photo saved to your phone. Open WhatsApp and attach it.';
     } catch (e) { f.msg.textContent = 'Could not make the photo. Try again.'; }
@@ -7720,7 +7758,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-07.7';
+const BUILD = '2026-12-08.2';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
