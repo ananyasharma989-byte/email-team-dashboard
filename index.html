@@ -960,6 +960,9 @@
             <details class="warn" id="bdWarn" hidden></details>
             <div class="share-btns" style="margin-top:14px"><button type="button" class="btn-share" id="bdSave">Save list</button><button type="button" class="btn-copy" id="bdCancel">Cancel</button></div>
           </div>
+          <p class="hint" style="margin-top:16px"><b>Remove a person (left the company)</b></p>
+          <input id="bdFind" class="wide" type="search" maxlength="60" placeholder="Type a name or Employee ID" autocomplete="off" aria-label="Find a person to remove" style="width:100%">
+          <div id="bdFound"></div>
           <p class="hint" style="margin-top:16px"><b>Add one person</b></p>
           <div class="bd-form">
             <input id="bdName" class="wide" type="text" maxlength="80" placeholder="Name" autocomplete="off" aria-label="Name">
@@ -5544,7 +5547,7 @@ const Birthday = (() => {
   const g = id => document.getElementById(id);
   const f = { tile: g('tileBday'), sub: g('tileBdaySub'), badge: g('bdayBadge'), today: g('bdToday'), out: g('bdOut'), img: g('bdImg'), photo: g('bdPhoto'), text: g('bdText'), wish: g('bdWish'),
               soon: g('bdSoon'), months: g('bdMonths'), stat: g('bdStat'), list: g('bdList'), share: g('bdShare'), copy: g('bdCopy'), manage: g('bdManage'),
-              file: g('bdFile'), prev: g('bdPrev'), sum: g('bdSum'), warn: g('bdWarn'), save: g('bdSave'), cancel: g('bdCancel'), nm: g('bdName'), id: g('bdId'), dd: g('bdDay'), mm: g('bdMonth'), add: g('bdAdd'), msg: g('bdMsg') };
+              file: g('bdFile'), prev: g('bdPrev'), sum: g('bdSum'), warn: g('bdWarn'), save: g('bdSave'), cancel: g('bdCancel'), nm: g('bdName'), id: g('bdId'), dd: g('bdDay'), mm: g('bdMonth'), add: g('bdAdd'), find: g('bdFind'), found: g('bdFound'), msg: g('bdMsg') };
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -5655,15 +5658,25 @@ const Birthday = (() => {
     try { const r = await sb.from('birthdays').delete().eq('id', id); if (r.error) throw r.error; await load(); setMsg('Removed.', true); }
     catch (e) { btn.disabled = false; setMsg(errorText(e)); }
   }
+  function paintFound(){
+    const q = f.find.value.trim().toLowerCase();
+    if (!q) { f.found.innerHTML = ''; return; }
+    const l = rows.filter(r => r.name.toLowerCase().includes(q) || String(r.emp_id || '').toLowerCase().includes(q)).slice(0, 8);
+    f.found.innerHTML = l.length ? l.map(r => `<div class="bd-p" style="padding:6px 0"><span>${esc(r.name)} <small style="color:var(--muted)">${r.birth_day} ${MON[r.birth_month - 1]}</small></span><button type="button" class="bd-x" data-del="${esc(r.id)}">Remove</button></div>`).join('') : '<p class="note">Nobody found.</p>';
+  }
+  f.find.addEventListener('input', paintFound);
+  f.found.addEventListener('click', e => { const x = e.target.closest('[data-del]'); if (x) remove(x).then(paintFound); });
   async function addOne(){
     if (busy) return;
     const name = f.nm.value.replace(/\s+/g, ' ').trim(), m = +f.mm.value, d = +f.dd.value;
     if (!name) { setMsg('Enter the name.'); return; }
     if (!m || !d) { setMsg('Choose the day and month.'); return; }
     if (d > dim(m, 2024)) { setMsg(`${FULL[m - 1]} does not have ${d} days.`); return; }
+    const key = keyFor(f.id.value, name), same = rows.find(r => r.emp_id !== key && r.name.replace(/\s+/g, ' ').toLowerCase() === name.toLowerCase());
+    if (same) { setMsg(`${same.name} is already in the list (${same.birth_day} ${MON[same.birth_month - 1]}). Remove that entry first if you want to change it.`); return; }
     busy = true; f.add.disabled = true;
     try {
-      const r = await sb.from('birthdays').upsert({ emp_id: keyFor(f.id.value, name), name: name.slice(0, 80), birth_month: m, birth_day: d }, { onConflict: 'emp_id' });
+      const r = await sb.from('birthdays').upsert({ emp_id: key, name: name.slice(0, 80), birth_month: m, birth_day: d }, { onConflict: 'emp_id' });
       if (r.error) throw r.error;
       f.nm.value = ''; f.id.value = ''; setMsg(`${name} added.`, true); await load();
     } catch (e) { setMsg(/birthdays|relation|schema cache/i.test(String((e && e.message) || '')) ? 'Run the Step 23 SQL in Supabase first.' : errorText(e)); }
@@ -6536,7 +6549,8 @@ const Breaks = (() => {
 
   /* ----- data ----- */
   const mine = () => rows.filter(r => r.emp_no === myNo && myNo);
-  const pendingMine = () => mine().filter(r => !r.reason).sort((a, b) => a.login_date.localeCompare(b.login_date));
+  const latestD = () => rows.reduce((m, r) => (r.login_date > m ? r.login_date : m), '');
+  const pendingMine = () => mine().filter(r => !r.reason && r.login_date === latestD()).sort((a, b) => a.login_date.localeCompare(b.login_date));
   async function load(){
     if (!me) return; const my = ++seq;
     try {
@@ -6570,7 +6584,7 @@ const Breaks = (() => {
     const m = mine(), pm = pendingMine();
     f.tile.hidden = !(staff || m.length);
     if (staff) {
-      const pend = rows.filter(r => !r.reason).length;
+      const pend = rows.filter(r => !r.reason && r.login_date === latestD()).length;
       f.badge.hidden = !pend; f.badge.textContent = String(pend); f.tile.classList.toggle('has-due', pend > 0);
       f.sub.textContent = !rows.length ? 'Upload the login report' : pend ? `${pend} waiting for a reason` : 'All reasons received';
     } else {
@@ -6610,7 +6624,7 @@ const Breaks = (() => {
   }
   function paintStaff(){
     f.staff.hidden = !staff; if (!staff) return;
-    const ds = dates();
+    const ds = dates().slice(0, 1);
     f.dates.innerHTML = ds.slice(0, 14).map(d => `<button type="button" data-d="${d}" class="${d === sel ? 'on' : ''}">${shortD(d)}</button>`).join('');
     const tl = teamList(); if (tf && tl.indexOf(tf) < 0) tf = '';
     f.teams.hidden = tl.length < 2; f.teams.innerHTML = ['', ...tl].map(t => `<button type="button" data-team="${esc(t)}" class="${t === tf ? 'on' : ''}">${t ? esc(t) : 'All teams'}</button>`).join('');
@@ -7812,7 +7826,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-08.3';
+const BUILD = '2026-12-09.1';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
