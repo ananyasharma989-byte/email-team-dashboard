@@ -1373,12 +1373,14 @@
 
     <section class="card admin-card" id="adminReq" aria-labelledby="hArq" hidden>
       <div class="tv-head"><h2 id="hArq">Team requests</h2><button type="button" class="linkbtn" id="arqRefresh">Refresh</button></div>
+      <div class="chips" id="arqView" role="group" aria-label="Show"></div>
+      <p class="pill warn" id="arqAlert" hidden style="display:block;margin-top:10px"></p>
       <div class="chips at-slots rq-weeks" id="arqWeeks" role="group" aria-label="Week"></div>
       <p class="hint" id="arqCut" style="margin-top:10px"></p>
       <div class="tiles" id="arqTiles"></div>
       <div id="arqList"></div>
       <div class="share-btns" id="arqBtns">
-        <button type="button" class="btn-share" id="arqCsv">Download Excel</button>
+        <button type="button" class="btn-share" id="arqCsv">Download Excel (pending + upcoming)</button>
       </div>
       <div class="share-btns" id="arqBtns2">
         <button type="button" class="btn-copy" id="arqMail">Email me this list</button>
@@ -4469,7 +4471,7 @@ const Requests = (() => {
   const f = { my: g('myReq'), forWrap: g('rqForWrap'), forSel: g('rqFor'), kinds: g('rqKinds'), from: g('rqFrom'), to: g('rqTo'), toWrap: g('rqToWrap'), second: g('rqSecond'), secondWrap: g('rqSecondWrap'),
               fromLabel: g('rqFromLabel'), reason: g('rqReason'), hint: g('rqHint'), submit: g('rqSubmit'), thanks: g('rqThanks'), thanksText: g('rqThanksText'),
               thanksMail: g('rqThanksMail'), msg: g('rqMsg'), list: g('rqList'), note: g('rqNote'),
-              adm: g('adminReq'), weeks: g('arqWeeks'), cut: g('arqCut'), tiles: g('arqTiles'), alist: g('arqList'), btns: g('arqBtns'), btns2: g('arqBtns2'),
+              adm: g('adminReq'), weeks: g('arqWeeks'), views: g('arqView'), alert: g('arqAlert'), cut: g('arqCut'), tiles: g('arqTiles'), alist: g('arqList'), btns: g('arqBtns'), btns2: g('arqBtns2'),
               csv: g('arqCsv'), mail: g('arqMail'), copy: g('arqCopy'), settings: g('arqSettings'), setTo: g('setTo'), setCc: g('setCc'), setSum: g('setSum'), setStaffTo: g('setStaffTo'), setStaffCc: g('setStaffCc'), setStaffWrap: g('setStaffWrap'),
               setSave: g('setSave'), amsg: g('arqMsg'), refresh: g('arqRefresh') };
   const KINDS = { leave: 'Leave', weekoff: 'Week off', compoff: 'Comp off' };
@@ -4493,19 +4495,30 @@ const Requests = (() => {
 
   /* ----- pure: one week's picture (or all requests), csv and text ----- */
   const live = r => r.status !== 'cancelled';
-  function weekModel(reqs, nameOf, start){
-    const all = !start || start === 'all', end = all ? '' : addDays(start, 6);
+  const lastDay = r => (r.second_date && r.second_date > r.to_date ? r.second_date : r.to_date);
+  /* todo = still to put in the roster; done = ticked off; old = dates over or cancelled */
+  const catOf = (r, t) => !live(r) || lastDay(r) < t ? 'old' : r.roster_done ? 'done' : 'todo';
+  /* a request that touches the running week (today to Sunday): roster needs action now */
+  const urgentOf = (r, t) => {
+    if (catOf(r, t) !== 'todo') return false;
+    const we = addDays(mondayOf(t), 6), hit = (a, b) => a <= we && b >= t;
+    return hit(r.from_date, r.to_date) || (r.second_date ? hit(r.second_date, r.second_date) : false);
+  };
+  function weekModel(reqs, nameOf, start, view){
+    const all = !start || start === 'all', end = all ? '' : addDays(start, 6), t = today();
     const rows = reqs.filter(r => all || (r.from_date <= end && r.to_date >= start) || (r.second_date && r.second_date >= start && r.second_date <= end))
-      .map(r => Object.assign({}, r, { name: (nameOf(r.associate_id) || {}).name || 'Unknown', emp: (nameOf(r.associate_id) || {}).emp_id || '', lob: (nameOf(r.associate_id) || {}).lob || '' }))
-      .sort((a, b) => all ? a.from_date.localeCompare(b.from_date) || a.name.localeCompare(b.name) : a.name.localeCompare(b.name) || a.from_date.localeCompare(b.from_date));
+      .map(r => Object.assign({}, r, { name: (nameOf(r.associate_id) || {}).name || 'Unknown', emp: (nameOf(r.associate_id) || {}).emp_id || '', lob: (nameOf(r.associate_id) || {}).lob || '', cat: catOf(r, t), urgent: urgentOf(r, t) }))
+      .filter(r => !view || r.cat === view)
+      .sort((a, b) => all || view ? a.from_date.localeCompare(b.from_date) || a.name.localeCompare(b.name) : a.name.localeCompare(b.name) || a.from_date.localeCompare(b.from_date));
     const n = k => rows.filter(r => r.kind === k && live(r)).length;
-    return { all, start: all ? '' : start, end, rows, leave: n('leave'), weekoff: n('weekoff'), compoff: n('compoff'), pendingMail: rows.filter(r => live(r) && needsEmail(r) && !r.email_sent).length };
+    return { all, view: view || '', urgent: rows.filter(r => r.urgent).length, start: all ? '' : start, end, rows, leave: n('leave'), weekoff: n('weekoff'), compoff: n('compoff'), pendingMail: rows.filter(r => live(r) && needsEmail(r) && !r.email_sent).length };
   }
   const emailText = r => !needsEmail(r) ? 'Not needed' : r.email_sent ? 'Sent' : 'Not sent yet';
   function textOf(m){
     const L = [m.all ? 'Leave, week off and comp off requests: all' : `Leave, week off and comp off requests: ${dm(m.start)} to ${dm(m.end)}`, ''];
     const rows = m.rows.filter(live);
     if (!rows.length) L.push('No requests.');
+    if (m.urgent) L.push(`⚠ ${m.urgent} for this running week, act now.`, '');
     rows.forEach(r => L.push(`${r.name} (${r.emp}) – ${KINDS[r.kind]}, ${range(r)}${needsEmail(r) ? `, ${spanDays(r.from_date, r.to_date)} days, email ${r.email_sent ? 'sent' : 'not sent yet'}` : ''}${r.reason ? ` – ${r.reason}` : ''}`));
     L.push('', `Leave ${m.leave}, Week off ${m.weekoff}, Comp off ${m.compoff}`);
     return L.join('\n');
@@ -4515,22 +4528,22 @@ const Requests = (() => {
     const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const dd = iso => { if (!iso) return ''; const p = String(iso).slice(0, 10).split('-'); return `${WD[new Date(String(iso).slice(0, 10) + 'T00:00:00Z').getUTCDay()]} ${p[2]}-${p[1]}-${p[0]}`; };
     const when = c => { if (!c) return ''; const t = new Date(new Date(c).getTime() + 19800000); if (isNaN(t)) return ''; const q = n => String(n).padStart(2, '0'); return `${q(t.getUTCDate())}-${q(t.getUTCMonth() + 1)}-${t.getUTCFullYear()} ${q(t.getUTCHours())}:${q(t.getUTCMinutes())}`; };
-    const head = ['Received', 'Name', 'Employee ID', 'Request', 'From', 'To', 'Second day', 'Days', 'Reason', 'Leave email', 'Status'];
-    const rows = m.rows.slice().sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
-    return [head].concat(rows.map(r => [when(r.created_at), r.name, r.emp, KINDS[r.kind], dd(r.from_date), r.kind === 'leave' ? dd(r.to_date) : '', r.second_date ? dd(r.second_date) : '', r.second_date ? 2 : spanDays(r.from_date, r.to_date), r.reason || '', emailText(r), live(r) ? 'Active' : 'Cancelled']));
+    const head = ['Received', 'Name', 'Employee ID', 'Request', 'From', 'To', 'Second day', 'Days', 'Reason', 'Leave email', 'Status', 'Priority'];
+    const rows = m.rows.slice().sort((a, b) => String(a.from_date).localeCompare(String(b.from_date)) || String(a.created_at || '').localeCompare(String(b.created_at || '')));
+    return [head].concat(rows.map(r => [when(r.created_at), r.name, r.emp, KINDS[r.kind], dd(r.from_date), r.kind === 'leave' ? dd(r.to_date) : '', r.second_date ? dd(r.second_date) : '', r.second_date ? 2 : spanDays(r.from_date, r.to_date), r.reason || '', emailText(r), live(r) ? 'Active' : 'Cancelled', r.urgent ? 'THIS WEEK' : '']));
   }
   function csvOf(m){ return tableOf(m).map(l => l.map(csvCell).join(',')).join('\r\n'); }
   function xlsxOf(m){
     const T = tableOf(m), X = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
     const col = n => String.fromCharCode(65 + n);
     const cell = (v, r, c, st) => typeof v === 'number' ? `<c r="${col(c)}${r}" s="${st}"><v>${v}</v></c>` : `<c r="${col(c)}${r}" t="inlineStr" s="${st}"><is><t xml:space="preserve">${X(v)}</t></is></c>`;
-    const widths = [17, 24, 14, 11, 17, 17, 17, 7, 46, 14, 11];
-    const body = T.map((row, i) => `<row r="${i + 1}"${i ? '' : ' ht="24" customHeight="1"'}>` + row.map((v, c) => cell(v, i + 1, c, i === 0 ? 1 : row[10] === 'Cancelled' ? 3 : 2)).join('') + '</row>').join('');
-    const sheet1 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData><autoFilter ref="A1:K${T.length}"/></worksheet>`;
+    const widths = [17, 24, 14, 11, 17, 17, 17, 7, 46, 14, 11, 13];
+    const body = T.map((row, i) => `<row r="${i + 1}"${i ? '' : ' ht="24" customHeight="1"'}>` + row.map((v, c) => cell(v, i + 1, c, i === 0 ? 1 : row[10] === 'Cancelled' ? 3 : row[11] === 'THIS WEEK' ? 4 : 2)).join('') + '</row>').join('');
+    const sheet1 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData><autoFilter ref="A1:L${T.length}"/></worksheet>`;
     const act = m.rows.filter(live), n = k => act.filter(r => r.kind === k).length;
-    const S = [['Requests summary', ''], ['Period', m.all ? 'All requests' : `${m.start} to ${m.end}`], ['Leave', n('leave')], ['Week off', n('weekoff')], ['Comp off', n('compoff')], ['Leave email not sent', act.filter(r => needsEmail(r) && !r.email_sent).length], ['Cancelled', m.rows.length - act.length]];
+    const S = [['Requests summary', ''], ['Period', m.all ? 'All pending and upcoming' : `${m.start} to ${m.end}`], ['Needs action this week', m.rows.filter(r => r.urgent).length], ['Leave', n('leave')], ['Week off', n('weekoff')], ['Comp off', n('compoff')], ['Leave email not sent', act.filter(r => needsEmail(r) && !r.email_sent).length], ['Cancelled', m.rows.length - act.length]];
     const sheet2 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="26" customWidth="1"/><col min="2" max="2" width="28" customWidth="1"/></cols><sheetData>${S.map((r, i) => `<row r="${i + 1}">${cell(r[0], i + 1, 0, i === 0 ? 1 : 2)}${cell(r[1], i + 1, 1, 2)}</row>`).join('')}</sheetData></worksheet>`;
-    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF8A8A8A"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1D1A4A"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF8A8A8A"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1D1A4A"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFE9B3"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
     return Backup.zip([
       { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
       { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
@@ -4554,7 +4567,7 @@ const Requests = (() => {
 
   /* ----- state ----- */
   let me = null, staff = false, isAdmin = false, kind = 'leave', people = [], settings = { to: '', cc: '', summary: '', staffTo: '', staffCc: '' };
-  let mine = [], asking = '', confirming = '', lastReq = null, busy = false, seqMine = 0, seqWeek = 0, week = '', weekStarts = [], allReqs = [];
+  let view = 'todo', mine = [], asking = '', confirming = '', lastReq = null, busy = false, seqMine = 0, seqWeek = 0, week = '', weekStarts = [], allReqs = [];
   const today = () => istDate(0);
   const nameOf = id => people.find(p => p.id === id) || (me && me.id === id ? me : null);
   const subject = () => (isAdmin && f.forSel.value && nameOf(f.forSel.value)) || me;
@@ -4649,25 +4662,35 @@ const Requests = (() => {
   }
   function paintChips(){
     const t = today(), tw = targetWeek(t), nameFn = nameOf;
-    const cnt = st => weekModel(allReqs, nameFn, st).rows.filter(live).length;
+    const cnt = st => weekModel(allReqs, nameFn, st, view).rows.length;
     f.weeks.innerHTML = `<button type="button" class="chip" data-w="all"><b>All</b><small>${cnt('all')} requests</small></button>` +
       weekStarts.map((s, i) => `<button type="button" class="chip" data-w="${s}"><b>${dm(s)}</b><small>${cnt(s)} · ${i === 0 ? 'this week' : s === tw ? 'open now' : 'week'}</small></button>`).join('');
   }
+  const VIEWS = [['todo', 'To do'], ['done', 'Done'], ['old', 'Old']];
   function paintWeek(){
-    const t = today(), m = weekModel(allReqs, nameOf, week);
+    const t = today(), m = weekModel(allReqs, nameOf, week, view);
     paintChips();
+    f.views.innerHTML = VIEWS.map(([k, l]) => `<button type="button" class="chip${k === view ? ' on' : ''}" data-v="${k}"><b>${l}</b><small>${weekModel(allReqs, nameOf, week, k).rows.length}</small></button>`).join('');
+    const hot = weekModel(allReqs, nameOf, 'all', 'todo').urgent;
+    f.alert.hidden = !hot; f.alert.textContent = hot ? `⚠ ${hot} request${hot === 1 ? '' : 's'} for this running week (till ${dm(addDays(mondayOf(t), 6))}). Roster needs action now.` : '';
     [...f.weeks.children].forEach(c => c.classList.toggle('on', c.dataset.w === week));
-    if (m.all) f.cut.textContent = 'All requests, for any date. Pick a week to see its cutoff.';
+    if (m.all) f.cut.textContent = view === 'todo' ? 'Pending and upcoming requests. Tap Done in roster once you have put it in.' : view === 'done' ? 'Requests already put in the roster.' : 'Old requests: dates are over, or cancelled.';
     else f.cut.textContent = `Week ${dm(week)} to ${dm(addDays(week, 6))}. Cutoff: ${wdm(cutoffOf(week))}, 11:59 PM (${weekOpen(week, t) ? 'open' : 'closed'}).`;
     f.tiles.innerHTML = `<div class="tile"><b>${m.leave}</b><span>Leave</span></div><div class="tile"><b>${m.weekoff}</b><span>Week off</span></div><div class="tile"><b>${m.compoff}</b><span>Comp off</span></div>`;
-    if (!m.rows.length) { f.alist.innerHTML = '<p class="note">No requests here yet.</p>'; return; }
-    f.alist.innerHTML = `<ul class="tl rq-list">` + m.rows.map(r => {
+    if (!m.rows.length) { f.alist.innerHTML = `<p class="note">${view === 'todo' ? 'Nothing pending. All caught up.' : 'No requests here.'}</p>`; return; }
+    const item = r => {
       const gone = !live(r);
       let st = gone ? '<span class="pill warn">Cancelled</span>' : '';
-      if (needsEmail(r) && !gone) st = r.email_sent ? '<span class="pill ok">Email sent</span>' : '<span class="pill warn">Email not sent yet</span>';
+      if (r.urgent) st += '<span class="pill warn">This week, act now</span>';
+      if (needsEmail(r) && !gone) st += r.email_sent ? '<span class="pill ok">Email sent</span>' : '<span class="pill warn">Email not sent yet</span>';
       if (needsEmail(r) && !gone && isAdmin) st += `<button type="button" class="mini" data-a="flip">${r.email_sent ? 'Undo' : 'Mark sent'}</button>`;
-      return `<li class="rq-i" data-id="${esc(r.id)}"${gone ? ' style="opacity:.6"' : ''}><div class="top"><b>${esc(r.name)}</b><span>${KINDS[r.kind]}</span></div><span class="why" style="color:var(--ink)">${esc(range(r))}${r.to_date > r.from_date ? ` (${spanDays(r.from_date, r.to_date)} days)` : ''}</span>${r.reason ? `<span class="why">${esc(r.reason)}</span>` : ''}${st ? `<div class="st">${st}</div>` : ''}</li>`;
-    }).join('') + '</ul>';
+      if (!gone && r.cat === 'todo') st += '<button type="button" class="mini go" data-a="rdone">Done in roster</button>';
+      if (!gone && r.cat === 'done') st += '<span class="pill ok">In roster</span><button type="button" class="mini" data-a="rundo">Undo</button>';
+      return `<li class="rq-i" data-id="${esc(r.id)}"${gone ? ' style="opacity:.6"' : r.urgent ? ' style="background:#FFF3D6;border-left:4px solid #E8A317;padding-left:10px;border-radius:10px"' : ''}><div class="top"><b>${esc(r.name)}</b><span>${KINDS[r.kind]}</span></div><span class="why" style="color:var(--ink)">${esc(range(r))}${r.to_date > r.from_date ? ` (${spanDays(r.from_date, r.to_date)} days)` : ''}</span>${r.reason ? `<span class="why">${esc(r.reason)}</span>` : ''}<div class="st">${st}</div></li>`;
+    };
+    const hotRows = m.rows.filter(r => r.urgent), rest = m.rows.filter(r => !r.urgent);
+    f.alist.innerHTML = (hotRows.length ? `<h3 class="tl-h" style="margin-top:12px">This week, act now (${hotRows.length})</h3><ul class="tl rq-list">${hotRows.map(item).join('')}</ul>` : '') +
+      (rest.length ? (hotRows.length ? `<h3 class="tl-h" style="margin-top:14px">Later (${rest.length})</h3>` : '') + `<ul class="tl rq-list">${rest.map(item).join('')}</ul>` : '');
   }
 
   /* ----- actions ----- */
@@ -4753,6 +4776,13 @@ const Requests = (() => {
     try { await setSent(r.id, !r.email_sent); r.email_sent = !r.email_sent; paintWeek(); }
     catch (err) { setAMsg("Couldn't update. Check your connection and try again."); }
   }
+  async function rosterClick(e){
+    const li = e.target.closest('.rq-i'), b = e.target.closest('[data-a="rdone"],[data-a="rundo"]'); if (!li || !b || !staff) return;
+    const r = allReqs.find(x => x.id === li.dataset.id); if (!r) return;
+    const v = b.dataset.a === 'rdone'; b.disabled = true;
+    try { const x = await sb.rpc('set_roster_done', { p_id: r.id, p_done: v }); if (x.error) throw x.error; r.roster_done = v; paintWeek(); }
+    catch (err) { b.disabled = false; setAMsg(/set_roster_done|roster_done|schema cache|function/i.test(String((err && err.message) || '')) ? 'Run the Step 40 SQL in Supabase first.' : "Couldn't update. Check your connection and try again."); }
+  }
   async function saveSettings(){
     const owner = me.emp_id === 'PRAXIS1923', vals = { leave_email_to: f.setTo.value.trim(), leave_email_cc: f.setCc.value.trim(), summary_email: f.setSum.value.trim() };
     if (owner) { vals.leave_email_to_staff = f.setStaffTo.value.trim(); vals.leave_email_cc_staff = f.setStaffCc.value.trim(); }
@@ -4766,20 +4796,20 @@ const Requests = (() => {
     } catch (err) { setAMsg("Couldn't save the settings. Check your connection and try again."); }
   }
   function download(){
-    const m = weekModel(allReqs, nameOf, week);
+    const m = weekModel(allReqs, nameOf, week, 'todo');
     const blob = xlsxOf(m).slice(0, undefined, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     const url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url; a.download = `requests-${week || 'all'}.xlsx`; document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
   function mailSummary(){
-    const m = weekModel(allReqs, nameOf, week);
+    const m = weekModel(allReqs, nameOf, week, view);
     let body = textOf(m); if (body.length > 1800) body = body.slice(0, 1750).replace(/\n[^\n]*$/, '') + '\n…(list shortened, use the CSV for the full list)';
     const a = document.createElement('a'); a.href = mailtoUrl(settings.summary, '', m.all ? 'Requests: all' : `Requests: week of ${dm(m.start)}`, body);
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
   }
   async function copyList(){
-    const t = textOf(weekModel(allReqs, nameOf, week));
+    const t = textOf(weekModel(allReqs, nameOf, week, view));
     try { await navigator.clipboard.writeText(t); }
     catch (e) { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} document.body.removeChild(ta); }
     f.copy.textContent = 'Copied'; setTimeout(() => { f.copy.textContent = 'Copy list'; }, 1600);
@@ -4792,7 +4822,8 @@ const Requests = (() => {
   f.submit.addEventListener('click', submit);
   f.thanksMail.addEventListener('click', () => { const r = mine.find(x => x.id === f.thanksMail.dataset.id) || lastReq; if (r && openMail(r)) { asking = r.id || ''; f.thanks.hidden = true; paintMine(); } });
   f.list.addEventListener('click', mineClick);
-  f.alist.addEventListener('click', adminClick);
+  f.alist.addEventListener('click', adminClick); f.alist.addEventListener('click', rosterClick);
+  f.views.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b && b.dataset.v !== view) { view = b.dataset.v; paintWeek(); } });
   f.weeks.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b && b.dataset.w !== week) { week = b.dataset.w; loadWeek(); } });
   f.refresh.addEventListener('click', () => { loadSettings(); loadWeek(); });
   document.getElementById('lmGo').addEventListener('click', () => { Nav.go('roster'); Nav.pick('roster', 'myReq'); });
@@ -7826,7 +7857,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-09.1';
+const BUILD = '2026-12-09.2';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
