@@ -6000,7 +6000,8 @@ const Msg = (() => {
     const tags = `<span class="prp-tag ${r.kind === 'query' ? 'd' : 'p'}">${r.kind === 'query' ? 'Query' : 'Feedback'}</span><span class="prp-tag">${open ? 'Waiting' : 'Answered'}</span>`;
     const reply = r.reply ? `<div class="fm-r"><small>Reply from ${esc(r.replied_by_name || r.to_name)}${r.replied_at ? ' · ' + esc(when(r.replied_at)) : ''}</small>${esc(r.reply)}</div>` : '';
     const form = inboxView && open ? `<textarea class="fm-ta" data-reply="${esc(r.id)}" maxlength="1000" placeholder="Write your reply"></textarea><div class="prp-b"><button type="button" class="go" data-send="${esc(r.id)}">Send reply</button></div>` : '';
-    return `<div class="prp-i ${open && inboxView ? 'amber' : ''}">${head}${tags}<div class="prp-note">${esc(r.body)}</div>${reply}${form}</div>`;
+    const del = master ? `<div class="prp-b"><button type="button" class="rm" data-mdel="${esc(r.id)}">Delete</button></div>` : '';
+    return `<div class="prp-i ${open && inboxView ? 'amber' : ''}">${head}${tags}<div class="prp-note">${esc(r.body)}</div>${reply}${form}${del}</div>`;
   }
   function paint(){
     f.tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.p === panel));
@@ -6040,7 +6041,22 @@ const Msg = (() => {
   f.kind.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; kind = b.dataset.k; f.kind.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
   f.filter.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { flt = b.dataset.f; paint(); } });
   f.send.addEventListener('click', sendNew);
-  f.inList.addEventListener('click', e => { const b = e.target.closest('[data-send]'); if (b) sendReply(b); });
+  let delArm = '';
+  async function delMsg(btn){
+    if (!master || busy) return; const id = btn.dataset.mdel;
+    if (delArm !== id) { delArm = id; document.querySelectorAll('[data-mdel]').forEach(x => { x.textContent = x === btn ? 'Sure? Tap again to delete' : 'Delete'; }); return; }
+    busy = true; btn.disabled = true;
+    try {
+      const r = await sb.from('feedback_msgs').delete().eq('id', id).select('id');
+      if (r.error) throw r.error;
+      if (!(r.data || []).length) throw new Error('feedback_msgs delete policy');
+      delArm = ''; setMsg('Deleted.', true); await load();
+    } catch (e) { btn.disabled = false; delArm = ''; btn.textContent = 'Delete'; setMsg(/delete policy|row-level|permission/i.test(String((e && e.message) || '')) ? 'Run the Step 41 SQL in Supabase first.' : errorText(e)); }
+    finally { busy = false; }
+  }
+  const onDel = e => { const b = e.target.closest('[data-mdel]'); if (b) delMsg(b); };
+  f.inList.addEventListener('click', e => { const b = e.target.closest('[data-send]'); if (b) sendReply(b); onDel(e); });
+  f.pMine.addEventListener('click', onDel);
   function init(person){
     me = person; staff = me.role === 'admin' || me.role === 'supervisor'; master = me.emp_id === OWNER;
     mine = []; inbox = []; people = []; panel = 'new'; flt = 'open'; kind = 'feedback'; f.text.value = ''; setMsg('');
@@ -7864,7 +7880,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-10.1';
+const BUILD = '2026-12-10.2';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
