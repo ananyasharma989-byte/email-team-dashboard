@@ -516,6 +516,10 @@
   .prodbar button{padding:10px 16px;border-radius:12px;border:0;background:#D6402F;color:#fff;font-weight:700;font-size:15px}
   .fm-r{margin-top:10px;padding:10px 12px;border-radius:12px;background:#EAF7EF;border:1px solid #BFE5CD;font-size:14.5px;line-height:1.4;white-space:pre-wrap}
   .fm-r small{display:block;color:var(--muted);margin-bottom:4px}
+  .fm-th{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+  .fm-b{max-width:88%;padding:9px 12px;border-radius:14px;font-size:14.5px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+  .fm-b small{display:block;color:var(--muted);margin-bottom:3px;font-size:12px}
+  .fm-b.th{align-self:flex-start;background:#F1EFF8}.fm-b.me{align-self:flex-end;background:#EAF7EF;border:1px solid #BFE5CD}
   .fm-ta{width:100%;min-height:76px;margin-top:10px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);font-size:16px;font-family:inherit;background:#fff}
   .au-pick{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:11px 12px;margin-top:6px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:15.5px}
   .au-pick small{color:var(--muted)}
@@ -5959,15 +5963,26 @@ const Msg = (() => {
   const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
   const when = iso => { if (!iso) return ''; try { return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }); } catch (e) { return ''; } };
   const seenKey = () => 'fm_seen_' + (me ? me.id : '');
-  const seen = () => { try { return JSON.parse(localStorage.getItem(seenKey()) || '[]'); } catch (e) { return []; } };
-  const markSeen = () => { try { localStorage.setItem(seenKey(), JSON.stringify(mine.filter(r => r.reply).map(r => r.id))); } catch (e) {} };
-  const unseen = () => { const s = seen(); return mine.filter(r => r.reply && !s.includes(r.id)).length; };
-  const openIn = () => inbox.filter(r => r.status === 'open').length;
+  const seenMap = () => { try { const o = JSON.parse(localStorage.getItem(seenKey()) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } };
+  let th = {}, openRb = new Set();
+  const msgsOf = r => {
+    const a = [{ from_id: r.from_id, from_name: r.from_name, body: r.body, created_at: r.created_at }].concat(th[r.id] || []);
+    if (!(th[r.id] || []).length && r.reply) a.push({ from_id: r.to_id, from_name: r.replied_by_name || r.to_name, body: r.reply, created_at: r.replied_at || r.created_at });
+    return a;
+  };
+  const lastOf = r => { const a = msgsOf(r); return a[a.length - 1]; };
+  const statusOf = r => lastOf(r).from_id === r.from_id ? 'open' : 'answered';
+  const isMine = r => !!me && (r.from_id === me.id || r.to_id === me.id);
+  const all = () => { const m = new Map(); mine.concat(inbox).forEach(r => m.set(r.id, r)); return [...m.values()].filter(isMine); };
+  const unreadOf = r => { const l = lastOf(r), s = seenMap()[r.id]; return l.from_id !== me.id && (!s || String(l.created_at) > s); };
+  const markSeen = list => { try { const o = seenMap(); (list || all()).forEach(r => { if (isMine(r)) o[r.id] = String(lastOf(r).created_at); }); localStorage.setItem(seenKey(), JSON.stringify(o)); } catch (e) {} };
+  const waiting = () => all().filter(r => lastOf(r).from_id !== me.id);
 
   function paintTile(){
-    const n = unseen() + (staff ? openIn() : 0);
+    const un = all().filter(unreadOf), wt = staff ? waiting().filter(r => r.to_id === me.id && statusOf(r) === 'open') : [];
+    const n = new Set(un.map(r => r.id).concat(wt.map(r => r.id))).size;
     f.badge.hidden = !n; f.badge.textContent = String(n);
-    f.sub.textContent = n ? (staff && openIn() ? `${openIn()} waiting for your reply` : 'You have a reply') : 'Share feedback or ask a query';
+    f.sub.textContent = n ? (wt.length ? `${wt.length} waiting for your reply` : 'You have a new message') : 'Share feedback or ask a query';
   }
   async function load(){
     if (!me) return; const my = ++seq;
@@ -5980,11 +5995,14 @@ const Msg = (() => {
         if (!master) q = q.eq('to_id', me.id);
         b = await q; if (b.error) throw b.error;
       }
+      let t = { data: [] };
+      try { t = await sb.from('feedback_thread').select('*').order('created_at', { ascending: true }).limit(5000); } catch (e) { t = { data: [] }; }
       if (my !== seq) return;
+      th = {}; (t && !t.error && t.data || []).forEach(x => { (th[x.msg_id] = th[x.msg_id] || []).push(x); });
       mine = a.data || []; inbox = b.data || [];
       paintTile(); if (visible()) paint();
     } catch (e) {
-      if (my !== seq) return; mine = []; inbox = [];
+      if (my !== seq) return; mine = []; inbox = []; th = {};
       f.sub.textContent = /feedback_msgs|relation|schema cache|does not exist/i.test(String((e && e.message) || '')) ? 'Run the Step 27 SQL first' : 'Share feedback or ask a query';
     }
   }
@@ -5995,23 +6013,27 @@ const Msg = (() => {
     f.to.innerHTML = people.length ? people.map(x => `<option value="${esc(x.id)}">${esc(x.name)} (${esc(x.role === 'admin' ? 'Admin' : 'Supervisor')})</option>`).join('') : '<option value="">No one to send to yet</option>';
   }
   function card(r, inboxView){
-    const open = r.status === 'open';
+    const st = statusOf(r), msgs = msgsOf(r), shown = msgs.slice(-8), mineT = isMine(r);
     const head = `<div class="prp-h"><div><b>${inboxView ? esc(r.from_name) : 'To ' + esc(r.to_name)}</b><small>${esc(when(r.created_at))}${inboxView && master && r.to_id !== me.id ? ' · to ' + esc(r.to_name) : ''}</small></div></div>`;
-    const tags = `<span class="prp-tag ${r.kind === 'query' ? 'd' : 'p'}">${r.kind === 'query' ? 'Query' : 'Feedback'}</span><span class="prp-tag">${open ? 'Waiting' : 'Answered'}</span>`;
-    const reply = r.reply ? `<div class="fm-r"><small>Reply from ${esc(r.replied_by_name || r.to_name)}${r.replied_at ? ' · ' + esc(when(r.replied_at)) : ''}</small>${esc(r.reply)}</div>` : '';
-    const form = inboxView && open ? `<textarea class="fm-ta" data-reply="${esc(r.id)}" maxlength="1000" placeholder="Write your reply"></textarea><div class="prp-b"><button type="button" class="go" data-send="${esc(r.id)}">Send reply</button></div>` : '';
-    const del = master ? `<div class="prp-b"><button type="button" class="rm" data-mdel="${esc(r.id)}">Delete</button></div>` : '';
-    return `<div class="prp-i ${open && inboxView ? 'amber' : ''}">${head}${tags}<div class="prp-note">${esc(r.body)}</div>${reply}${form}${del}</div>`;
+    const tags = `<span class="prp-tag ${r.kind === 'query' ? 'd' : 'p'}">${r.kind === 'query' ? 'Query' : 'Feedback'}</span><span class="prp-tag">${st === 'open' ? 'Waiting' : 'Answered'}</span>`;
+    const bub = shown.map(m => `<div class="fm-b ${m.from_id === me.id ? 'me' : 'th'}"><small>${esc(m.from_id === me.id ? 'You' : m.from_name)} · ${esc(when(m.created_at))}</small>${esc(m.body)}</div>`).join('');
+    const more = msgs.length > shown.length ? `<p class="note" style="margin:8px 0 0">${msgs.length - shown.length} earlier messages</p>` : '';
+    const open = openRb.has(r.id);
+    const reply = mineT ? `<div class="prp-b"><button type="button" class="go" data-rp="${esc(r.id)}"${open ? ' hidden' : ''}>Reply</button></div><div data-rbox="${esc(r.id)}"${open ? '' : ' hidden'}><textarea class="fm-ta" data-reply="${esc(r.id)}" maxlength="1000" placeholder="Write your message"></textarea><div class="prp-b"><button type="button" class="go" data-send="${esc(r.id)}">Send</button></div></div>` : '';
+    const del = master ? `<div class="prp-b"><button type="button" class="rm" data-mdel="${esc(r.id)}">Delete chat</button></div>` : '';
+    return `<div class="prp-i ${st === 'open' && r.to_id === me.id ? 'amber' : ''}">${head}${tags}${more}<div class="fm-th">${bub}</div>${reply}${del}</div>`;
   }
   function paint(){
+    const drafts = {}; document.querySelectorAll('#homeMsg [data-reply]').forEach(t => { if (t.value) drafts[t.dataset.reply] = t.value; });
     f.tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.p === panel));
     f.pNew.hidden = panel !== 'new'; f.pMine.hidden = panel !== 'mine'; f.pIn.hidden = panel !== 'inbox';
     if (panel === 'mine') { f.pMine.innerHTML = mine.length ? mine.map(r => card(r, false)).join('') : '<p class="note">You have not sent anything yet.</p>'; }
     if (panel === 'inbox') {
       f.filter.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.f === flt));
-      const list = inbox.filter(r => flt === 'all' || r.status === flt);
+      const list = inbox.filter(r => flt === 'all' || statusOf(r) === flt);
       f.inList.innerHTML = list.length ? list.map(r => card(r, true)).join('') : '<p class="note">Nothing here.</p>';
     }
+    Object.keys(drafts).forEach(id => { const t = document.querySelector(`#homeMsg [data-reply="${CSS.escape(id)}"]`); if (t) t.value = drafts[id]; });
   }
   function open(){ panel = 'new'; setMsg(''); loadPeople(); load(); paint(); }
   async function sendNew(){
@@ -6027,17 +6049,18 @@ const Msg = (() => {
     finally { busy = false; f.send.disabled = false; }
   }
   async function sendReply(btn){
-    if (busy) return; const id = btn.dataset.send, ta = f.inList.querySelector(`[data-reply="${CSS.escape(id)}"]`), text = ta ? ta.value.trim() : '';
-    if (!text) { setMsg('Write your reply first.'); return; }
+    if (busy) return; const id = btn.dataset.send, ta = document.querySelector(`#homeMsg [data-reply="${CSS.escape(id)}"]`), text = ta ? ta.value.trim() : '';
+    if (!text) { setMsg('Write your message first.'); return; }
     busy = true; btn.disabled = true;
     try {
-      const r = await sb.from('feedback_msgs').update({ reply: text.slice(0, 1000), status: 'answered', replied_by_name: me.name, replied_at: new Date().toISOString() }).eq('id', id);
+      const r = await sb.from('feedback_thread').insert({ msg_id: id, from_id: me.id, from_name: me.name, body: text.slice(0, 1000) });
       if (r.error) throw r.error;
-      setMsg('Reply sent.', true); await load();
-    } catch (e) { btn.disabled = false; setMsg(errorText(e)); }
+      if (ta) ta.value = ''; openRb.delete(id); setMsg('Sent.', true); await load(); markSeen(); paintTile();
+    } catch (e) { btn.disabled = false; setMsg(/feedback_thread|relation|schema cache/i.test(String((e && e.message) || '')) ? 'Run the Step 42 SQL in Supabase first.' : errorText(e)); }
     finally { busy = false; }
   }
-  f.tabs.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; panel = b.dataset.p; setMsg(''); if (panel === 'mine') { markSeen(); paintTile(); } paint(); });
+  const onRp = e => { const b = e.target.closest('[data-rp]'); if (!b) return; openRb.add(b.dataset.rp); paint(); const t = document.querySelector(`#homeMsg [data-reply="${CSS.escape(b.dataset.rp)}"]`); if (t) t.focus(); };
+  f.tabs.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; panel = b.dataset.p; setMsg(''); paint(); if (panel === 'mine') markSeen(mine); if (panel === 'inbox') markSeen(inbox); paintTile(); });
   f.kind.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; kind = b.dataset.k; f.kind.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
   f.filter.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { flt = b.dataset.f; paint(); } });
   f.send.addEventListener('click', sendNew);
@@ -6055,11 +6078,12 @@ const Msg = (() => {
     finally { busy = false; }
   }
   const onDel = e => { const b = e.target.closest('[data-mdel]'); if (b) delMsg(b); };
-  f.inList.addEventListener('click', e => { const b = e.target.closest('[data-send]'); if (b) sendReply(b); onDel(e); });
-  f.pMine.addEventListener('click', onDel);
+  const onClick = e => { const b = e.target.closest('[data-send]'); if (b) sendReply(b); onRp(e); onDel(e); };
+  f.inList.addEventListener('click', onClick);
+  f.pMine.addEventListener('click', onClick);
   function init(person){
     me = person; staff = me.role === 'admin' || me.role === 'supervisor'; master = me.emp_id === OWNER;
-    mine = []; inbox = []; people = []; panel = 'new'; flt = 'open'; kind = 'feedback'; f.text.value = ''; setMsg('');
+    mine = []; inbox = []; th = {}; openRb = new Set(); people = []; panel = 'new'; flt = 'open'; kind = 'feedback'; f.text.value = ''; setMsg('');
     f.tabs.querySelector('[data-p=inbox]').hidden = !staff; f.kind.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.k === 'feedback'));
     load();
   }
@@ -7880,7 +7904,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-10.2';
+const BUILD = '2026-12-10.3';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
