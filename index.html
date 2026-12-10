@@ -3348,7 +3348,7 @@ const CardImage = (() => {
     y += 40;
     if (m.remarks) {
       ctx.font = `500 28px ${BODY}`;
-      const rl = wrap(ctx, 'Remarks: ' + m.remarks, IN).slice(0, 3);
+      const rl = wrap(ctx, 'Remarks: ' + m.remarks, IN).slice(0, 5);
       rl.forEach(l => { if (!dry) { ctx.fillStyle = C.white; ctx.font = `500 28px ${BODY}`; ctx.textAlign = 'left'; ctx.fillText(l, PAD, y + 24); } y += 38; });
       y += 10;
     }
@@ -3462,7 +3462,7 @@ const CardImage = (() => {
     if (m.remarks) {
       head('Remarks');
       ctx.font = `500 29px ${BODY}`;
-      wrap(ctx, m.remarks, IN).slice(0, 4).forEach(l => { if (!dry) { ctx.fillStyle = 'rgba(255,255,255,.86)'; ctx.font = `500 29px ${BODY}`; ctx.textAlign = 'left'; ctx.fillText(l, PAD, y + 26); } y += 40; });
+      wrap(ctx, m.remarks, IN).slice(0, 6).forEach(l => { if (!dry) { ctx.fillStyle = 'rgba(255,255,255,.86)'; ctx.font = `500 29px ${BODY}`; ctx.textAlign = 'left'; ctx.fillText(l, PAD, y + 26); } y += 40; });
       y += 14;
     }
     if (m.by) { if (!dry) { ctx.fillStyle = C.soft; ctx.font = `600 27px ${BODY}`; ctx.textAlign = 'left'; ctx.fillText('Posted by ' + m.by, PAD, y + 30); } y += 46; }
@@ -4189,7 +4189,10 @@ const Attendance = (() => {
   const key = id => `${slot}|${id}`;
   const marksFor = () => { const o = {}; Object.keys(absent).forEach(k => { if (k.startsWith(slot + '|')) o[k.slice(slot.length + 1)] = absent[k]; }); return o; };
   const grp = () => groups(people, rosterMap, slot);
-  const model = () => compute(grp(), marksFor(), remarks[slot], slot, voice);
+  const model = () => {
+    const mv = movedList(), auto = mv.length ? 'Moved to another shift: ' + mv.map(x => `${x.p.name} (${shortShift(x.cu)})`).join(', ') + '.' : '';
+    return compute(grp(), marksFor(), [auto, (remarks[slot] || '').trim()].filter(Boolean).join(' '), slot, voice);
+  };
   const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
 
   function defaultSlot(d){
@@ -4270,9 +4273,13 @@ const Attendance = (() => {
       `<input class="pp-in" data-other type="text" inputmode="numeric" maxlength="11" placeholder="HH:MM-HH:MM, like 11:00-20:00" hidden>` +
       `<div class="share-btns" style="margin-top:8px"><button type="button" class="btn-share" data-swsave="${esc(id)}">Save shift</button><button type="button" class="btn-copy" data-swno>Cancel</button>${planned !== cur ? `<button type="button" class="btn-copy" data-swreset="${esc(id)}">Back to roster shift</button>` : ''}</div></div>`;
   }
-  function movedAway(){
+  function movedList(){
     const out = [];
     people.forEach(p => { if (!p.active) return; const pl = plannedMap.get(p.id), cu = rosterMap.get(p.id); if (pl && cu && pl !== cu && slotOf(pl) === slot && slotOf(cu) !== slot) out.push({ p, cu }); });
+    return out.sort((a, b) => a.p.name.localeCompare(b.p.name));
+  }
+  function movedAway(){
+    const out = movedList();
     if (!out.length) return '';
     return '<h3 class="tl-h" style="margin-top:18px">Moved to another shift</h3><ul class="tl">' + out.sort((a, b) => a.p.name.localeCompare(b.p.name)).map(x =>
       `<li class="at-p on" data-id="${esc(x.p.id)}"><div class="at-t" style="cursor:default"><span class="n">${esc(x.p.name)}</span><span class="v">now ${esc(shortShift(x.cu))}</span></div><div class="at-x"><button type="button" class="linkbtn" data-swreset="${esc(x.p.id)}">Back to roster shift</button></div></li>`).join('') + '</ul>';
@@ -7857,7 +7864,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-09.2';
+const BUILD = '2026-12-10.1';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
