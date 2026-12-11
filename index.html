@@ -536,6 +536,8 @@
   .bd-today b{font-size:16.5px;color:#0D5C43}
   .bd-names{margin:8px 0 12px;font-size:19px;font-weight:700;line-height:1.35}
   .bd-m{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .ib{display:grid;grid-template-columns:minmax(90px,38%) 1fr 34px;gap:8px;align-items:center;margin-top:6px;font-size:14px}.ib i{display:block;height:10px;border-radius:99px;background:var(--ink);min-width:2px}.ib b{text-align:right}
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.kpis div{padding:12px;border:1.5px solid var(--line);border-radius:14px;background:#fff}.kpis b{display:block;font-size:22px}.kpis small{color:#6b6b7b}
   .bd-m button{padding:8px 13px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font-weight:600;font-size:14px}
   .bd-m button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
   .bd-g{display:flex;gap:12px;align-items:flex-start;padding:12px 2px;border-bottom:1px solid var(--line)}
@@ -803,6 +805,10 @@
         <span class="tbadge" id="brkBadge" hidden>0</span>
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg></span>
         <b>Break exceeded</b><small id="tileBrkSub">Report and reasons</small>
+      </button>
+      <button type="button" class="htile t-plum" id="tileInc" data-t="inc" hidden>
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg></span>
+        <b>Incident tracker</b><small id="tileIncSub">Log and review incidents</small>
       </button>
       <button type="button" class="htile t-plum" id="tileRec" data-t="rec">
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>
@@ -1095,6 +1101,50 @@
     </section>
     </div>
 
+    <div id="homeInc" class="sub-off">
+    <button type="button" class="backbtn" id="incBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
+    <section class="card admin-card" aria-labelledby="hInc" style="margin-top:12px">
+      <h2 id="hInc">Incident tracker</h2>
+      <div class="bd-m" id="incTabs" role="group" aria-label="View"><button type="button" data-tab="add" class="on">Add</button><button type="button" data-tab="list">List</button><button type="button" data-tab="assoc">People</button><button type="button" data-tab="dash">Dashboard</button></div>
+      <div id="incAdd">
+        <div class="prp-f">
+          <label class="hint" for="incDate">Date</label><input type="date" id="incDate">
+          <label class="hint" for="incFind">Associate</label><input type="search" id="incFind" placeholder="Search name or ID" autocomplete="off">
+          <div id="incPick" class="bd-m"></div>
+          <p class="hint" id="incWho"></p>
+          <label class="hint" for="incType">Incident type</label><select id="incType"></select>
+          <input type="text" id="incOther" maxlength="60" placeholder="Type the incident" hidden>
+          <label class="hint" for="incSS">Shift start / end</label>
+          <div style="display:flex;gap:8px"><input type="time" id="incSS" aria-label="Shift start"><input type="time" id="incSE" aria-label="Shift end"></div>
+          <label class="hint" for="incIn">In time / out time</label>
+          <div style="display:flex;gap:8px"><input type="time" id="incIn" aria-label="In time"><input type="time" id="incOut" aria-label="Out time"></div>
+          <label class="hint" for="incAdv">Advance notice (hours)</label><input type="number" id="incAdv" min="0" max="999" step="0.5" inputmode="decimal" placeholder="0 if none">
+          <label class="hint" for="incRem">Remarks or reason</label><textarea id="incRem" maxlength="500" placeholder="What happened"></textarea>
+          <div class="bd-m" id="incMail" role="group" aria-label="Mail marked to client"><button type="button" data-m="No" class="on">Mail to client: No</button><button type="button" data-m="Yes">Mail to client: Yes</button></div>
+          <button type="button" class="btn-share" id="incSave" style="padding:12px 22px;margin-top:12px">Save incident</button>
+        </div>
+      </div>
+      <div id="incListBox" hidden>
+        <div class="bd-m" id="incRange" role="group" aria-label="Period"></div>
+        <div class="prp-f"><input type="search" id="incQ" placeholder="Search name, ID or remarks" autocomplete="off"><select id="incTypeF" aria-label="Type"></select></div>
+        <p class="hint" id="incStat"></p>
+        <div id="incList"></div>
+        <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="incXl">Download Excel</button></div>
+      </div>
+      <div id="incAssocBox" hidden>
+        <div class="prp-f"><input type="search" id="incAQ" placeholder="Search name or ID" autocomplete="off"></div>
+        <div id="incAList"></div>
+        <div id="incProf" hidden></div>
+      </div>
+      <div id="incDashBox" hidden>
+        <div class="bd-m" id="incRange2" role="group" aria-label="Period"></div>
+        <div id="incDash"></div>
+        <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="incXl2">Download Excel</button></div>
+      </div>
+      <p class="upd-msg" id="incMsg" role="status" aria-live="polite"></p>
+    </section>
+    </div>
+
     <div id="homeRecord" class="sub-off">
     <button type="button" class="backbtn" id="recBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
     <section class="card admin-card" aria-labelledby="hRec" style="margin-top:12px">
@@ -1274,6 +1324,7 @@
       <div id="rosterPreview" hidden>
         <ul class="sum" id="rosterSummary"></ul>
         <details class="warn" id="rosterWarn" hidden></details>
+        <div id="rosterMissing" hidden></div>
         <label class="f" id="rosterPinWrap" style="margin-top:14px" hidden><span id="rosterPinLabel">First PIN for the new people (optional)</span>
           <input class="num" id="rosterPin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="6 digits" autocomplete="off"></label>
         <div class="share-btns" style="margin-top:14px">
@@ -1424,7 +1475,7 @@
   <nav class="tabbar" id="tabbar" aria-label="Main" hidden></nav>
 </section>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <script>
 /* =====================================================================
    CONFIG  - only these values change if the project ever moves
@@ -1600,6 +1651,7 @@ function showHome(me){
   Msg.init(me);
   Pend.init(me);
   Breaks.init(me);
+  Inc.init(me);
   Record.init(me);
   TeamRoster.init(me);
   AllRoster.init(me);
@@ -1620,7 +1672,7 @@ const Refresh = (() => {
     try {
       const { data } = await sb.auth.getSession();
       if (!data || !data.session) { pill.classList.remove('on'); showLogin('Your session ended. Sign in again.'); return; }
-      const jobs = [MyRoster, People, TeamRoster, AllRoster, Logins, TeamView, Attendance, Requests, Briefing, Handover, LeaveBalance, Audit, Birthday, Prp, Msg, Pend, Breaks, Record, Missed, Absence, RosterNudge].map(m => { try { return m.refresh && m.refresh(); } catch (e) { return null; } });
+      const jobs = [MyRoster, People, TeamRoster, AllRoster, Logins, TeamView, Attendance, Requests, Briefing, Handover, LeaveBalance, Audit, Birthday, Prp, Msg, Pend, Breaks, Inc, Record, Missed, Absence, RosterNudge].map(m => { try { return m.refresh && m.refresh(); } catch (e) { return null; } });
       try { jobs.push(Audit.loadMine()); jobs.push(LeaveBalance.loadMine()); } catch (e) {}
       await Promise.allSettled(jobs);
       last = Date.now();
@@ -2002,14 +2054,15 @@ const MyRoster = (() => {
 const RosterAdmin = (() => {
   const g = id => document.getElementById(id);
   const f = { sec: g('adminRoster'), file: g('rosterFile'), prev: g('rosterPreview'), sum: g('rosterSummary'),
-              warn: g('rosterWarn'), pinWrap: g('rosterPinWrap'), pinLabel: g('rosterPinLabel'), pin: g('rosterPin'), go: g('rosterGo'), cancel: g('rosterCancel'), msg: g('rosterMsg') };
-  let me = null, parsed = null, fileName = '', known = new Map(), locked = new Set(), busy = false;
+              warn: g('rosterWarn'), miss: g('rosterMissing'), pinWrap: g('rosterPinWrap'), pinLabel: g('rosterPinLabel'), pin: g('rosterPin'), go: g('rosterGo'), cancel: g('rosterCancel'), msg: g('rosterMsg') };
+  let me = null, parsed = null, fileName = '', known = new Map(), locked = new Set(), roster = [], busy = false;
 
   const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
+  const esc2 = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const dshort = d => fmtDay(d, { day: 'numeric', month: 'short' });
   const plural = (n, w) => w === 'person' ? `${n} ${n === 1 ? 'person' : 'people'}` : w === 'new person' ? `${n} new ${n === 1 ? 'person' : 'people'}` : `${n} ${w}${n === 1 ? '' : 's'}`;
 
-  function reset(){ parsed = null; f.prev.hidden = true; f.file.value = ''; }
+  function reset(){ parsed = null; f.prev.hidden = true; f.file.value = ''; f.miss.hidden = true; f.miss.innerHTML = ''; }
 
   async function onFile(){
     const file = f.file.files && f.file.files[0];
@@ -2019,8 +2072,9 @@ const RosterAdmin = (() => {
     try {
       parsed = await RosterFile.parse(await file.arrayBuffer());
       fileName = file.name;
-      const r = await sb.from('associates').select('id,emp_id,active,productivity_locked');
+      const r = await sb.from('associates').select('id,emp_id,name,team,role,active,productivity_locked');
       if (r.error) throw r.error;
+      roster = r.data || [];
       known = new Map((r.data || []).map(a => [a.emp_id, a.id]));
       locked = new Set((r.data || []).filter(a => a.productivity_locked).map(a => a.emp_id));
       showPreview();
@@ -2061,6 +2115,14 @@ const RosterAdmin = (() => {
       ? `<summary>${plural(parsed.warnings.length, 'thing')} to check</summary><ul>${parsed.warnings.slice(0, 30).map(w => `<li>${esc(w)}</li>`).join('')}</ul>`
       : '';
     f.warn.hidden = !parsed.warnings.length;
+    const inFile = new Set(P.map(p => p.emp_id));
+    const gone = roster.filter(a => a.active && a.role === 'associate' && !inFile.has(a.emp_id)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    if (gone.length) {
+      f.miss.innerHTML = `<p class="hint" style="margin:14px 0 4px"><b>${gone.length} active ${gone.length === 1 ? 'person is' : 'people are'} not in this file.</b> Tick the ones who have left. Untick or leave the rest: they stay as they are.</p>` +
+        (gone.length > 25 ? '<p class="note" style="margin:0 0 6px">That is a lot. Check that this is the full roster file before removing anyone.</p>' : '') +
+        gone.map(a => `<label class="chk" style="display:flex;gap:10px;align-items:center;padding:6px 0"><input type="checkbox" data-rm="${esc2(a.id)}"> <span>${esc2(a.name)} <small style="color:var(--muted)">${esc2(a.emp_id)}${a.team ? ' · ' + esc2(a.team) : ''}</small></span></label>`).join('');
+      f.miss.hidden = false;
+    } else { f.miss.hidden = true; f.miss.innerHTML = ''; }
     const needLogin = fresh.filter(wantsLogin).length;
     f.pinWrap.hidden = !(me.role === 'admin' && needLogin > 0);
     f.pinLabel.textContent = `First PIN for the ${needLogin} new ${needLogin === 1 ? 'person' : 'people'} with a login (optional)`;
@@ -2083,7 +2145,7 @@ const RosterAdmin = (() => {
       const people = parsed.people;
       const old = people.filter(p => ids.has(p.emp_id));
       const fresh = people.filter(p => !ids.has(p.emp_id) && p.active);
-      let added = 0, skippedNew = 0;
+      let added = 0;
 
       if (isAdmin) {
         const base = p => ({ emp_id: p.emp_id, name: p.name, team: p.team, lob: p.lob || null, does_audit: p.does_audit, does_crm: p.does_crm, active: p.active });
@@ -2105,7 +2167,19 @@ const RosterAdmin = (() => {
           added = (r.data || []).length;
         }
       } else {
-        skippedNew = fresh.length;
+        const rs = await sb.rpc('roster_sync_people', { p: people.map(p => ({ emp_id: p.emp_id, name: p.name, team: p.team, lob: p.lob || '', does_audit: p.does_audit, does_crm: p.does_crm, does_productivity: p.does_productivity, active: p.active, app_access: wantsLogin(p), default_target: p.does_productivity && !p.does_audit && !p.does_crm ? 100 : '' })) });
+        if (rs.error) throw rs.error;
+        added = (rs.data && rs.data.added) || 0;
+        const q = await sb.from('associates').select('id,emp_id');
+        if (q.error) throw q.error;
+        (q.data || []).forEach(a => ids.set(a.emp_id, a.id));
+      }
+      let removed = 0;
+      const rmIds = [...f.miss.querySelectorAll('[data-rm]:checked')].map(x => x.dataset.rm);
+      if (rmIds.length) {
+        const rr = await sb.rpc('roster_remove_people', { p_ids: rmIds });
+        if (rr.error) throw rr.error;
+        removed = Number(rr.data) || rmIds.length;
       }
 
       const up = await sb.from('roster_uploads').insert({
@@ -2138,7 +2212,7 @@ const RosterAdmin = (() => {
 
       let text = `Roster updated for ${plural(covered, 'person')}, ${plural(rows.length, 'day')} saved.`;
       if (added) text += ` ${plural(added, 'new person')} added.`;
-      if (skippedNew) text += ` ${plural(skippedNew, 'new person')} not added. Only an admin can add people.`;
+      if (removed) text += ` ${removed} removed (left the team).`;
       const needsLogin = fresh.filter(p => /^email$/i.test(p.team)).length;
       if (added && pin && needsLogin) {
         try { await Logins.call({ action: 'create', pin }); text += ` Sign-ins created. Set their targets under Admin, People.`; }
@@ -2150,7 +2224,7 @@ const RosterAdmin = (() => {
       MyRoster.refresh(); TeamRoster.refresh(); AllRoster.refresh(); TeamView.refresh(); People.refresh(); RosterNudge.refresh();
     } catch (e) {
       const rls = e && (e.code === '42501' || /row-level security/i.test(e.message || ''));
-      setMsg(rls ? "You don't have permission to update the roster." : (errorText(e).startsWith('Something went wrong') ? "Couldn't finish the update. Upload the same file again to complete it." : errorText(e)));
+      setMsg(/roster_sync_people|roster_remove_people|schema cache/i.test(String((e && e.message) || '')) ? 'Run the Step 44 SQL in Supabase first.' : rls ? "You don't have permission to update the roster." : (errorText(e).startsWith('Something went wrong') ? "Couldn't finish the update. Upload the same file again to complete it." : errorText(e)));
     } finally {
       busy = false; f.go.disabled = false; f.go.textContent = 'Update roster';
     }
@@ -2926,7 +3000,7 @@ const Logins = (() => {
     throw err;
   }
   function fnError(e){
-    const m = { bad_pin: 'Enter a 6-digit PIN first.', not_allowed: "You don't have permission to do this.", admin_only: 'Only an admin can create sign-ins.',
+    const m = { bad_pin: 'Enter a 6-digit PIN first.', not_allowed: "You don't have permission to do this.", owner_protected: 'Only the owner can reset this PIN.', admin_only: 'Only an admin can create sign-ins.',
       no_login_yet: 'This person has no sign-in yet. Create sign-ins first.', no_such_person: 'No one has that Employee ID.',
       bad_id: 'Enter the Employee ID like PRAXIS1234.', not_signed_in: 'Sign in again and retry.' }[e && e.fn];
     const more = e && e.detail ? ` (${e.detail})` : '';
@@ -6864,6 +6938,282 @@ const Breaks = (() => {
 })();
 
 /* =====================================================================
+   SPREADSHEET WRITER (plain .xlsx, any number of sheets)
+   ===================================================================== */
+const Xl = (() => {
+  const X = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+  const colName = n => { let s = ''; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  const HDR = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  function sheetXml(sh){
+    const rows = sh.rows, w = sh.widths || [];
+    const cell = (v, r, c, st) => typeof v === 'number' && isFinite(v) ? `<c r="${colName(c)}${r}" s="${st}"><v>${v}</v></c>` : `<c r="${colName(c)}${r}" t="inlineStr" s="${st}"><is><t xml:space="preserve">${X(v)}</t></is></c>`;
+    const body = rows.map((row, i) => `<row r="${i + 1}"${i === 0 && sh.header !== false ? ' ht="24" customHeight="1"' : ''}>` + row.map((v, c) => cell(v, i + 1, c, (i === 0 && sh.header !== false) ? 1 : 2)).join('') + '</row>').join('');
+    const cols = w.length ? `<cols>${w.map((x, i) => `<col min="${i + 1}" max="${i + 1}" width="${x}" customWidth="1"/>`).join('')}</cols>` : '';
+    const pane = sh.header !== false ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : '';
+    const lastCol = colName(Math.max(0, (rows[0] || ['']).length - 1));
+    const af = sh.filter && rows.length > 1 ? `<autoFilter ref="A1:${lastCol}${rows.length}"/>` : '';
+    return `${HDR}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${pane}${cols}<sheetData>${body}</sheetData>${af}</worksheet>`;
+  }
+  const styles = `${HDR}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1D1A4A"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  function book(sheets){
+    const n = sheets.length, idx = Array.from({ length: n }, (_, i) => i + 1);
+    const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    return Backup.zip([
+      { name: '[Content_Types].xml', data: `${HDR}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${idx.map(i => `<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
+      { name: '_rels/.rels', data: `${HDR}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+      { name: 'xl/workbook.xml', data: `${HDR}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${REL}"><sheets>${sheets.map((s, i) => `<sheet name="${X(String(s.name).replace(/[\\/?*\[\]:]/g, ' ').slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>` },
+      { name: 'xl/_rels/workbook.xml.rels', data: `${HDR}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${idx.map(i => `<Relationship Id="rId${i}" Type="${REL}/worksheet" Target="worksheets/sheet${i}.xml"/>`).join('')}<Relationship Id="rId${n + 1}" Type="${REL}/styles" Target="styles.xml"/></Relationships>` },
+      { name: 'xl/styles.xml', data: styles }
+    ].concat(sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: sheetXml(s) }))));
+  }
+  return { book, sheetXml };
+})();
+
+/* =====================================================================
+   INCIDENT TRACKER  (admin and supervisor only)
+   ===================================================================== */
+const Inc = (() => {
+  const g = id => document.getElementById(id);
+  const f = { tile: g('tileInc'), sub: g('tileIncSub'), tabs: g('incTabs'), add: g('incAdd'), listBox: g('incListBox'), assocBox: g('incAssocBox'), dashBox: g('incDashBox'),
+              date: g('incDate'), find: g('incFind'), pick: g('incPick'), who: g('incWho'), type: g('incType'), other: g('incOther'), ss: g('incSS'), se: g('incSE'), tin: g('incIn'), tout: g('incOut'), adv: g('incAdv'), rem: g('incRem'), mail: g('incMail'), save: g('incSave'),
+              range: g('incRange'), range2: g('incRange2'), q: g('incQ'), typeF: g('incTypeF'), stat: g('incStat'), list: g('incList'), xl: g('incXl'), xl2: g('incXl2'),
+              aq: g('incAQ'), alist: g('incAList'), prof: g('incProf'), dash: g('incDash'), msg: g('incMsg') };
+  const TYPES = ['Unplanned Leave', 'Late Coming', 'Absent / No Show', 'Early Leaving', 'Access card missing', 'Shift Change (not reported for actual shift)', 'System got logged out', 'Cab Delay', 'Improper attire / Casuals on Weekday', 'Sent to Sick room / Services removed'];
+  const OTHER = 'Other';
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const RE = /^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/;
+  const COLS = 'id,inc_date,associate_id,emp_id,name,lob,inc_type,shift_start,shift_end,in_time,out_time,advance_hours,remarks,mail_client,created_by_name,created_at';
+  let me = null, staff = false, isAdmin = false, people = [], rows = [], tab = 'add', range = 'month', picked = null, mail = 'No', seq = 0, dupOk = '', profId = '', loaded = false;
+
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
+  const toMs = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+  const dayName = s => WD[new Date(toMs(s)).getUTCDay()];
+  const isWeekend = s => { const d = new Date(toMs(s)).getUTCDay(); return d === 0 || d === 6; };
+  const dmy = s => `${+s.slice(8, 10)} ${MON[+s.slice(5, 7) - 1]} ${s.slice(0, 4)}`;
+  const monthKey = s => s.slice(0, 7);
+  const monthLabel = k => `${MON[+k.slice(5, 7) - 1]} ${k.slice(0, 4)}`;
+  const stamp = iso => { try { return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso)); } catch (e) { return ''; } };
+  const lowerOk = (a, b) => String(a || '').toLowerCase().indexOf(String(b || '').toLowerCase()) >= 0;
+
+  /* ----- pure helpers (also used by the tests) ----- */
+  function rangeStart(r, today){
+    if (r === 'all') return '';
+    const y = +today.slice(0, 4), m = +today.slice(5, 7);
+    const back = r === '3m' ? 2 : 0;
+    const d = new Date(Date.UTC(y, m - 1 - back, 1));
+    return d.toISOString().slice(0, 10);
+  }
+  const inRange = (all, r, today) => { const s = rangeStart(r, today); return all.filter(x => !s || x.inc_date >= s); };
+  function tally(list, key){ const m = new Map(); list.forEach(x => { const k = key(x) || 'Other'; m.set(k, (m.get(k) || 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))); }
+  function summarize(list, today){
+    const mk = monthKey(today);
+    const people = tally(list, x => x.emp_id + '|' + x.name).map(([k, n]) => ({ emp_id: k.split('|')[0], name: k.split('|').slice(1).join('|'), n }));
+    return {
+      total: list.length, month: list.filter(x => monthKey(x.inc_date) === mk).length, people: people.length,
+      weekend: list.filter(x => isWeekend(x.inc_date)).length, mailed: list.filter(x => x.mail_client === 'Yes').length,
+      byType: tally(list, x => x.inc_type), byLob: tally(list, x => x.lob), top: people.slice(0, 10),
+      byMonth: tally(list, x => monthKey(x.inc_date)).sort((a, b) => a[0] < b[0] ? -1 : 1)
+    };
+  }
+  const rowOut = x => [x.inc_date, dayName(x.inc_date), x.lob || '', x.name, x.emp_id, x.inc_type, x.shift_start || '', x.shift_end || '', x.in_time || '', x.out_time || '', x.advance_hours == null ? '' : Number(x.advance_hours), x.remarks || '', `${x.created_by_name || ''}${x.created_at ? ' · ' + stamp(x.created_at) : ''}`, x.mail_client || 'No'];
+  const HEAD = ['Date', 'Day', 'LOB', 'Employee Name', 'Emp ID', 'Incident Type', 'Shift Start', 'Shift End', 'In-Time', 'Out-Time', 'Advance notice (hours)', 'Remarks / Reason', 'Updated by', 'Mail marked to client'];
+  const WIDTHS = [12, 11, 12, 22, 14, 30, 11, 11, 10, 10, 12, 40, 26, 12];
+  function bookOf(list, title, today){
+    const s = summarize(list, today);
+    const sorted = list.slice().sort((a, b) => a.inc_date < b.inc_date ? 1 : a.inc_date > b.inc_date ? -1 : 0);
+    const sum = [[title, ''], ['Total incidents', s.total], ['This month', s.month], ['People affected', s.people], ['On Saturday or Sunday', s.weekend], ['Mail marked to client', s.mailed], ['', ''], ['By type', 'Count']]
+      .concat(s.byType.map(([k, n]) => [k, n])).concat([['', ''], ['By LOB', 'Count']]).concat(s.byLob.map(([k, n]) => [k, n])).concat([['', ''], ['By month', 'Count']]).concat(s.byMonth.map(([k, n]) => [monthLabel(k), n]));
+    const per = [['Employee Name', 'Emp ID', 'Incidents']].concat(tally(list, x => x.emp_id + '|' + x.name).map(([k, n]) => [k.split('|').slice(1).join('|'), k.split('|')[0], n]));
+    return Xl.book([{ name: 'Incidents', rows: [HEAD].concat(sorted.map(rowOut)), widths: WIDTHS, filter: true }, { name: 'Summary', rows: sum, widths: [42, 14], header: false }, { name: 'By person', rows: per, widths: [26, 16, 12] }]);
+  }
+  function download(blob, name){ const url = URL.createObjectURL(new Blob([blob], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(url), 4000); }
+
+  /* ----- loading ----- */
+  async function load(){
+    if (!staff) return;
+    const my = ++seq;
+    try {
+      const [r, p] = await Promise.all([
+        sb.from('incidents').select(COLS).order('inc_date', { ascending: false }).order('created_at', { ascending: false }).limit(5000),
+        sb.from('associates').select('id,emp_id,name,team,lob,role,active').eq('role', 'associate').eq('active', true).order('name').limit(1000)
+      ]);
+      if (my !== seq) return;
+      if (r.error) throw r.error; if (p.error) throw p.error;
+      rows = r.data || []; people = p.data || []; loaded = true; setMsg('');
+      f.sub.textContent = rows.length ? `${summarize(rows, istDate(0)).month} this month` : 'Log and review incidents';
+      paint();
+    } catch (e) {
+      const t = String((e && e.message) || '');
+      setMsg(/incidents|relation|schema cache|does not exist/i.test(t) ? 'Run the Step 45 SQL in Supabase first.' : "Couldn't load incidents. Check your internet and try again.");
+    }
+  }
+
+  /* ----- add form ----- */
+  function paintTypes(){
+    f.type.innerHTML = TYPES.concat([OTHER]).map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+    f.typeF.innerHTML = '<option value="">All types</option>' + TYPES.concat([OTHER]).map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+  }
+  function matches(q){ const s = String(q || '').trim().toLowerCase(); if (!s) return []; return people.filter(p => lowerOk(p.name, s) || lowerOk(p.emp_id, s)).slice(0, 6); }
+  function paintPick(){
+    const m = picked ? [] : matches(f.find.value);
+    f.pick.innerHTML = m.map(p => `<button type="button" data-id="${esc(p.id)}">${esc(p.name)} (${esc(p.emp_id)})</button>`).join('');
+    f.who.textContent = picked ? `${picked.name} (${picked.emp_id})${picked.lob ? ' · ' + picked.lob : ''}` : '';
+  }
+  async function fillShift(){
+    if (!picked || !f.date.value) return;
+    const id = picked.id, d = f.date.value;
+    try {
+      const r = await sb.from('roster_days').select('code').eq('associate_id', id).eq('roster_date', d).limit(1);
+      const ov = await Ovr.one(id, d);
+      if (!picked || picked.id !== id || f.date.value !== d) return;
+      const code = ov || (r.data && r.data[0] && r.data[0].code) || '', m = RE.exec(code);
+      f.ss.value = m ? `${m[1]}:${m[2]}` : ''; f.se.value = m ? `${m[3]}:${m[4]}` : '';
+    } catch (e) {}
+  }
+  function resetForm(){
+    picked = null; f.find.value = ''; f.rem.value = ''; f.adv.value = ''; f.ss.value = f.se.value = f.tin.value = f.tout.value = ''; f.other.value = ''; f.other.hidden = true; f.type.selectedIndex = 0;
+    mail = 'No'; [...f.mail.children].forEach(b => b.classList.toggle('on', b.dataset.m === mail)); dupOk = ''; paintPick();
+  }
+  async function save(){
+    if (!staff) return;
+    const date = f.date.value, today = istDate(0);
+    if (!picked) return setMsg('Choose the associate first.');
+    if (!date || date > today) return setMsg('Pick the incident date (today or earlier).');
+    const type = f.type.value === OTHER ? f.other.value.trim() : f.type.value;
+    if (!type) return setMsg('Type the incident.');
+    const key = `${picked.id}|${date}|${type}`;
+    if (rows.some(x => x.associate_id === picked.id && x.inc_date === date && x.inc_type === type) && dupOk !== key) { dupOk = key; return setMsg('This incident is already logged for this person and date. Tap Save again to add it anyway.'); }
+    f.save.disabled = true; setMsg('Saving…');
+    const adv = f.adv.value === '' ? null : Math.max(0, Math.min(999, Number(f.adv.value)));
+    const rec = { inc_date: date, associate_id: picked.id, emp_id: picked.emp_id, name: picked.name, lob: picked.lob || null, inc_type: type.slice(0, 60), shift_start: f.ss.value || null, shift_end: f.se.value || null, in_time: f.tin.value || null, out_time: f.tout.value || null, advance_hours: isFinite(adv) ? adv : null, remarks: f.rem.value.trim().slice(0, 500) || null, mail_client: mail, created_by: me.id, created_by_name: me.name };
+    try {
+      const r = await sb.from('incidents').insert(rec).select(COLS);
+      if (r.error) throw r.error;
+      rows.unshift((r.data && r.data[0]) || Object.assign({ created_at: new Date().toISOString() }, rec));
+      setMsg(`Saved: ${picked.name}, ${type}.`, true); resetForm(); f.sub.textContent = `${summarize(rows, today).month} this month`;
+    } catch (e) {
+      const t = String((e && e.message) || '');
+      setMsg(/incidents|relation|schema cache|does not exist/i.test(t) ? 'Run the Step 45 SQL in Supabase first.' : "Couldn't save. Check your internet and try again.");
+    }
+    f.save.disabled = false;
+  }
+
+  /* ----- list ----- */
+  function ranges(el){
+    el.innerHTML = [['month', 'This month'], ['3m', 'Last 3 months'], ['all', 'All']].map(([k, t]) => `<button type="button" data-r="${k}" class="${range === k ? 'on' : ''}">${t}</button>`).join('');
+  }
+  function listRows(){
+    const q = f.q.value.trim().toLowerCase(), t = f.typeF.value;
+    return inRange(rows, range, istDate(0)).filter(x => (!t || (t === OTHER ? TYPES.indexOf(x.inc_type) < 0 : x.inc_type === t)) && (!q || lowerOk(x.name, q) || lowerOk(x.emp_id, q) || lowerOk(x.remarks, q)));
+  }
+  function itemHtml(x, withDel){
+    const times = [x.shift_start && x.shift_end ? `Shift ${x.shift_start}-${x.shift_end}` : '', x.in_time ? `In ${x.in_time}` : '', x.out_time ? `Out ${x.out_time}` : '', x.advance_hours != null ? `Notice ${x.advance_hours} h` : ''].filter(Boolean).join(' · ');
+    return `<div class="prp-i" data-id="${esc(x.id)}"><div class="prp-h"><div><b>${esc(x.name)}</b><small>${esc(x.emp_id)}${x.lob ? ' · ' + esc(x.lob) : ''}</small></div></div><p style="margin:6px 0 0"><b>${esc(x.inc_type)}</b> · ${esc(dmy(x.inc_date))} (${esc(dayName(x.inc_date).slice(0, 3))})${x.mail_client === 'Yes' ? ' · Mailed to client' : ''}</p>${times ? `<p class="hint" style="margin:4px 0 0">${esc(times)}</p>` : ''}${x.remarks ? `<p style="margin:6px 0 0">${esc(x.remarks)}</p>` : ''}<p class="hint" style="margin:6px 0 0">${esc(x.created_by_name || '')}${x.created_at ? ' · ' + esc(stamp(x.created_at)) : ''}</p>${withDel && isAdmin ? `<button type="button" class="mini bad" data-del="${esc(x.id)}">Delete</button>` : ''}</div>`;
+  }
+  let delAsk = '';
+  function paintList(){
+    ranges(f.range); const l = listRows();
+    f.stat.textContent = l.length ? `${l.length} incident${l.length === 1 ? '' : 's'}` : 'No incidents for this filter.';
+    f.list.innerHTML = l.slice(0, 200).map(x => itemHtml(x, true).replace(`data-del="${esc(x.id)}">Delete`, delAsk === x.id ? `data-del="${esc(x.id)}" data-yes="1">Yes, delete` : `data-del="${esc(x.id)}">Delete`)).join('') + (l.length > 200 ? `<p class="hint">Showing the latest 200. Download Excel for all ${l.length}.</p>` : '');
+    f.xl.disabled = !l.length;
+  }
+
+  /* ----- people ----- */
+  function paintAssoc(){
+    const s = f.aq.value.trim().toLowerCase();
+    const by = new Map(); rows.forEach(x => { const e = by.get(x.associate_id) || { id: x.associate_id, name: x.name, emp_id: x.emp_id, n: 0, last: '' }; e.n++; if (x.inc_date > e.last) e.last = x.inc_date; by.set(x.associate_id, e); });
+    people.forEach(p => { if (s && (lowerOk(p.name, s) || lowerOk(p.emp_id, s)) && !by.has(p.id)) by.set(p.id, { id: p.id, name: p.name, emp_id: p.emp_id, n: 0, last: '' }); });
+    const l = [...by.values()].filter(e => !s || lowerOk(e.name, s) || lowerOk(e.emp_id, s)).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).slice(0, 60);
+    f.alist.innerHTML = l.length ? l.map(e => `<button type="button" class="prp-i" data-p="${esc(e.id)}" style="display:block;width:100%;text-align:left"><b>${esc(e.name)}</b> <small>${esc(e.emp_id)}</small><p class="hint" style="margin:4px 0 0">${e.n} incident${e.n === 1 ? '' : 's'}${e.last ? ' · last ' + esc(dmy(e.last)) : ''}</p></button>`).join('') : '<p class="hint">Nobody has an incident yet. Search a name to open anyone.</p>';
+  }
+  async function openProfile(id){
+    profId = id; f.alist.hidden = true; f.aq.parentNode.hidden = true; f.prof.hidden = false;
+    const p = people.find(x => x.id === id) || { id, name: (rows.find(x => x.associate_id === id) || {}).name || '', emp_id: (rows.find(x => x.associate_id === id) || {}).emp_id || '' };
+    const mine = rows.filter(x => x.associate_id === id).sort((a, b) => a.inc_date < b.inc_date ? 1 : -1);
+    const s = summarize(mine, istDate(0));
+    f.prof.innerHTML = `<button type="button" class="mini" data-back="1" style="margin-top:12px">All people</button><h3 style="margin:12px 0 0">${esc(p.name)}</h3><p class="hint">${esc(p.emp_id)}${p.lob ? ' · ' + esc(p.lob) : ''}</p>
+      <div class="kpis"><div><b>${s.total}</b><small>Incidents</small></div><div><b>${s.month}</b><small>This month</small></div></div>
+      ${s.byType.map(([k, n]) => `<div class="ib"><span>${esc(k)}</span><i style="width:${Math.max(4, Math.round(n / s.byType[0][1] * 100))}%"></i><b>${n}</b></div>`).join('')}
+      ${s.byMonth.length ? `<p class="hint" style="margin-top:10px">By month: ${s.byMonth.map(([k, n]) => `${esc(monthLabel(k))} ${n}`).join(', ')}</p>` : ''}
+      <p class="hint" id="incLinks" style="margin-top:10px">Attendance, breaks and leave (last 90 days): loading…</p>
+      ${mine.slice(0, 10).map(x => itemHtml(x, false)).join('')}
+      <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" data-pxl="1"${mine.length ? '' : ' disabled'}>Download Excel</button></div>`;
+    try {
+      const from = istDate(-90), digits = String(p.emp_id).replace(/\D/g, '');
+      const [a, b, l] = await Promise.all([
+        sb.from('attendance_marks').select('status').eq('associate_id', id).gte('att_date', from).limit(2000),
+        digits ? sb.from('break_log').select('login_date').eq('emp_no', digits).gte('login_date', from).limit(2000) : Promise.resolve({ data: [] }),
+        sb.from('leave_requests').select('kind,status').eq('associate_id', id).gte('from_date', from).limit(500)
+      ]);
+      if (profId !== id) return;
+      const st = k => (a.data || []).filter(x => x.status === k).length, lv = (l.data || []).filter(x => x.status !== 'cancelled');
+      const el = g('incLinks'); if (el) el.textContent = `Last 90 days: attendance marked ${(a.data || []).length} (awaited ${st('awaited')}, late ${st('late')}), breaks exceeded ${(b.data || []).length}, leave and off requests ${lv.length}.`;
+    } catch (e) { const el = g('incLinks'); if (el) el.textContent = 'Attendance, break and leave counts could not load.'; }
+  }
+  function closeProfile(){ profId = ''; f.prof.hidden = true; f.prof.innerHTML = ''; f.alist.hidden = false; f.aq.parentNode.hidden = false; paintAssoc(); }
+
+  /* ----- dashboard ----- */
+  function paintDash(){
+    ranges(f.range2); const l = inRange(rows, range, istDate(0)), s = summarize(l, istDate(0));
+    const bars = (arr, lab) => arr.length ? arr.map(([k, n]) => `<div class="ib"><span>${esc(lab ? lab(k) : k)}</span><i style="width:${Math.max(4, Math.round(n / arr[0][1] * 100))}%"></i><b>${n}</b></div>`).join('') : '<p class="hint">Nothing yet.</p>';
+    const mx = s.byMonth.reduce((m, x) => Math.max(m, x[1]), 1);
+    f.dash.innerHTML = `<div class="kpis"><div><b>${s.total}</b><small>Incidents</small></div><div><b>${s.month}</b><small>This month</small></div><div><b>${s.people}</b><small>People affected</small></div><div><b>${s.weekend}</b><small>On Sat or Sun</small></div></div>
+      <h3 style="margin:16px 0 0">By type</h3>${bars(s.byType)}<h3 style="margin:16px 0 0">By LOB</h3>${bars(s.byLob)}
+      <h3 style="margin:16px 0 0">Most incidents</h3>${s.top.length ? s.top.map(p => `<div class="ib"><span>${esc(p.name)}</span><i style="width:${Math.max(4, Math.round(p.n / s.top[0].n * 100))}%"></i><b>${p.n}</b></div>`).join('') : '<p class="hint">Nothing yet.</p>'}
+      <h3 style="margin:16px 0 0">By month</h3>${s.byMonth.length ? s.byMonth.map(([k, n]) => `<div class="ib"><span>${esc(monthLabel(k))}</span><i style="width:${Math.max(4, Math.round(n / mx * 100))}%"></i><b>${n}</b></div>`).join('') : '<p class="hint">Nothing yet.</p>'}`;
+    f.xl2.disabled = !l.length;
+  }
+
+  function paint(){
+    [...f.tabs.children].forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    f.add.hidden = tab !== 'add'; f.listBox.hidden = tab !== 'list'; f.assocBox.hidden = tab !== 'assoc'; f.dashBox.hidden = tab !== 'dash';
+    if (tab === 'list') paintList(); else if (tab === 'assoc') { if (!profId) paintAssoc(); } else if (tab === 'dash') paintDash();
+  }
+
+  /* ----- events ----- */
+  f.tabs.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; tab = b.dataset.tab; setMsg(''); paint(); });
+  f.find.addEventListener('input', () => { picked = null; dupOk = ''; paintPick(); });
+  f.pick.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; picked = people.find(p => p.id === b.dataset.id) || null; f.find.value = picked ? picked.name : ''; paintPick(); fillShift(); });
+  f.date.addEventListener('change', () => { dupOk = ''; fillShift(); });
+  f.type.addEventListener('change', () => { f.other.hidden = f.type.value !== OTHER; dupOk = ''; });
+  f.mail.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; mail = b.dataset.m; [...f.mail.children].forEach(x => x.classList.toggle('on', x === b)); });
+  f.save.addEventListener('click', save);
+  [f.range, f.range2].forEach(el => el.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; range = b.dataset.r; ranges(f.range); ranges(f.range2); if (tab === 'list') paintList(); else paintDash(); }));
+  f.q.addEventListener('input', paintList); f.typeF.addEventListener('change', paintList);
+  f.list.addEventListener('click', async e => {
+    const b = e.target.closest('[data-del]'); if (!b || !isAdmin) return;
+    const id = b.dataset.del;
+    if (!b.dataset.yes) { delAsk = id; paintList(); return; }
+    delAsk = '';
+    const r = await sb.from('incidents').delete().eq('id', id).select('id');
+    if (r.error || !(r.data && r.data.length)) { setMsg("Couldn't delete."); paintList(); return; }
+    rows = rows.filter(x => x.id !== id); setMsg('Deleted.', true); paintList();
+  });
+  f.aq.addEventListener('input', paintAssoc);
+  f.alist.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) openProfile(b.dataset.p); });
+  f.prof.addEventListener('click', e => {
+    if (e.target.closest('[data-back]')) return closeProfile();
+    if (e.target.closest('[data-pxl]')) {
+      const mine = rows.filter(x => x.associate_id === profId), p = mine[0] || {};
+      download(bookOf(mine, `Incidents: ${p.name || ''} (${p.emp_id || ''})`, istDate(0)), `incidents-${String(p.emp_id || 'person').replace(/[^\w-]/g, '')}-${istDate(0)}.xlsx`);
+    }
+  });
+  f.xl.addEventListener('click', () => { const l = listRows(); if (l.length) download(bookOf(l, 'Incident report', istDate(0)), `incidents-${istDate(0)}.xlsx`); });
+  f.xl2.addEventListener('click', () => { const l = inRange(rows, range, istDate(0)); if (l.length) download(bookOf(l, 'Incident report', istDate(0)), `incident-dashboard-${istDate(0)}.xlsx`); });
+
+  function init(person){
+    me = person; staff = !!person && (person.role === 'admin' || person.role === 'supervisor'); isAdmin = !!person && person.role === 'admin';
+    f.tile.hidden = !staff; rows = []; people = []; loaded = false; tab = 'add'; profId = ''; picked = null; delAsk = '';
+    paintTypes(); f.date.max = istDate(0); f.date.value = istDate(0); resetForm(); setMsg(''); f.prof.hidden = true; f.alist.hidden = false;
+    if (staff) load();
+  }
+  function open(){ if (!staff) return; tab = 'add'; f.date.value = istDate(0); f.date.max = istDate(0); paint(); load(); }
+  return { init, open, refresh: () => { if (staff && !g('homeInc').classList.contains('sub-off')) load(); }, TYPES, summarize, inRange, rangeStart, rowOut, HEAD, bookOf };
+})();
+
+/* =====================================================================
    RECORD CARD  (monthly: productivity, audit, breaks exceeded, leave requests)
    ===================================================================== */
 const Record = (() => {
@@ -7255,7 +7605,7 @@ const LeaveBalance = (() => {
    ===================================================================== */
 const Home = (() => {
   const g = id => document.getElementById(id);
-  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), bal: g('homeBalance'), balBack: g('balBack'), aud: g('homeAudit'), audBack: g('auBack'), bday: g('homeBirthday'), bdayBack: g('bdBack'), prp: g('homePrp'), prpBack: g('prpBack'), msg: g('homeMsg'), msgBack: g('msgBack'), pend: g('homePend'), pendBack: g('pendBack'), brk: g('homeBreaks'), brkBack: g('brkBack'), rec: g('homeRecord'), recBack: g('recBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
+  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), bal: g('homeBalance'), balBack: g('balBack'), aud: g('homeAudit'), audBack: g('auBack'), bday: g('homeBirthday'), bdayBack: g('bdBack'), prp: g('homePrp'), prpBack: g('prpBack'), msg: g('homeMsg'), msgBack: g('msgBack'), pend: g('homePend'), pendBack: g('pendBack'), brk: g('homeBreaks'), brkBack: g('brkBack'), inc: g('homeInc'), incBack: g('incBack'), rec: g('homeRecord'), recBack: g('recBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
   const QUOTES = [
     ['Small steps every day add up to big results.', ''],
     ['You have the right to do your work, not to the fruits of it. So do it well and let go.', 'Bhagavad Gita'],
@@ -7343,7 +7693,7 @@ const Home = (() => {
       f.shift.textContent = shiftText(ov0 || (r.data && r.data[0] && r.data[0].code));
     } catch (e) { f.shift.textContent = 'Check your roster'; }
   }
-  const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal, audit: f.aud, birthday: f.bday, prp: f.prp, msg: f.msg, pend: f.pend, brk: f.brk, rec: f.rec });
+  const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal, audit: f.aud, birthday: f.bday, prp: f.prp, msg: f.msg, pend: f.pend, brk: f.brk, inc: f.inc, rec: f.rec });
   function open(which){ f.main.classList.add('sub-off'); const all = subs(); Object.keys(all).forEach(k => all[k].classList.toggle('sub-off', k !== which)); toTop(); }
   function close(){ const all = subs(); Object.keys(all).forEach(k => all[k].classList.add('sub-off')); f.main.classList.remove('sub-off'); }
 
@@ -7359,6 +7709,7 @@ const Home = (() => {
     else if (t === 'msg') { open('msg'); Msg.open(); }
     else if (t === 'pend') { open('pend'); Pend.paint(); }
     else if (t === 'brk') { open('brk'); Breaks.open(); }
+    else if (t === 'inc') { open('inc'); Inc.open(); }
     else if (t === 'rec') { open('rec'); Record.open(); }
     else if (t === 'shift') { Nav.go('roster'); Nav.pick('roster', 'myRoster'); }
     else if (t === 'leave') { Nav.go('roster'); Nav.pick('roster', 'myReq'); }
@@ -7373,6 +7724,7 @@ const Home = (() => {
   f.pendBack.addEventListener('click', close);
   f.brkBack.addEventListener('click', close);
   f.recBack.addEventListener('click', close);
+  f.incBack.addEventListener('click', close);
 
   function init(me){
     close(); paintQuote(); loadShift(me);
@@ -7904,7 +8256,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-10.3';
+const BUILD = '2026-12-11.1';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
