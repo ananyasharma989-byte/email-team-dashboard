@@ -1105,8 +1105,9 @@
     <button type="button" class="backbtn" id="incBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
     <section class="card admin-card" aria-labelledby="hInc" style="margin-top:12px">
       <h2 id="hInc">Incident tracker</h2>
-      <div class="bd-m" id="incTabs" role="group" aria-label="View"><button type="button" data-tab="add" class="on">Add</button><button type="button" data-tab="list">List</button><button type="button" data-tab="assoc">People</button><button type="button" data-tab="dash">Dashboard</button></div>
+      <div class="bd-m" id="incTabs" role="group" aria-label="View"><button type="button" data-tab="add" class="on">Add</button><button type="button" data-tab="sug">Suggest</button><button type="button" data-tab="list">List</button><button type="button" data-tab="assoc">People</button><button type="button" data-tab="dash">Dashboard</button></div>
       <div id="incAdd">
+        <div class="note" id="incEditBar" hidden style="margin-top:10px">Editing: <b id="incEditWho"></b> <button type="button" class="mini" id="incEditCancel">Cancel edit</button></div>
         <div class="prp-f">
           <label class="hint" for="incDate">Date</label><input type="date" id="incDate">
           <label class="hint" for="incFind">Associate</label><input type="search" id="incFind" placeholder="Search name or ID" autocomplete="off">
@@ -1123,6 +1124,13 @@
           <div class="bd-m" id="incMail" role="group" aria-label="Mail marked to client"><button type="button" data-m="No" class="on">Mail to client: No</button><button type="button" data-m="Yes">Mail to client: Yes</button></div>
           <button type="button" class="btn-share" id="incSave" style="padding:12px 22px;margin-top:12px">Save incident</button>
         </div>
+      </div>
+      <div id="incSugBox" hidden>
+        <p class="hint">Found from attendance, absence replies, leave requests, the roster and shift changes. Nothing is saved until you add it.</p>
+        <div class="bd-m" id="incSugDays" role="group" aria-label="Day"></div>
+        <p class="hint" id="incSugStat"></p>
+        <div id="incSugList"></div>
+        <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="incSugAll" hidden>Add all</button></div>
       </div>
       <div id="incListBox" hidden>
         <div class="bd-m" id="incRange" role="group" aria-label="Period"></div>
@@ -6938,35 +6946,97 @@ const Breaks = (() => {
 })();
 
 /* =====================================================================
-   SPREADSHEET WRITER (plain .xlsx, any number of sheets)
+   SPREADSHEET WRITER (plain .xlsx: colours, merged cells, data bars, charts)
    ===================================================================== */
 const Xl = (() => {
-  const X = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+  const X = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
   const colName = n => { let s = ''; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
   const HDR = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-  function sheetXml(sh){
-    const rows = sh.rows, w = sh.widths || [];
-    const cell = (v, r, c, st) => typeof v === 'number' && isFinite(v) ? `<c r="${colName(c)}${r}" s="${st}"><v>${v}</v></c>` : `<c r="${colName(c)}${r}" t="inlineStr" s="${st}"><is><t xml:space="preserve">${X(v)}</t></is></c>`;
-    const body = rows.map((row, i) => `<row r="${i + 1}"${i === 0 && sh.header !== false ? ' ht="24" customHeight="1"' : ''}>` + row.map((v, c) => cell(v, i + 1, c, (i === 0 && sh.header !== false) ? 1 : 2)).join('') + '</row>').join('');
+  const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const argb = c => (c ? String(c).replace('#', '').toUpperCase() : '').padStart(8, 'F').slice(-8);
+
+  /* a style table: st({ b, sz, color, bg, al, va, wrap, bd, fmt }) gives the style number for a cell */
+  function styler(){
+    const fonts = ['<font><sz val="11"/><name val="Calibri"/></font>'], fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>'];
+    const borders = ['<border><left/><right/><top/><bottom/><diagonal/></border>'], fmts = [], xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'], seen = new Map();
+    const idx = (arr, x) => { let i = arr.indexOf(x); if (i < 0) { arr.push(x); i = arr.length - 1; } return i; };
+    function st(o){
+      o = o || {}; const key = JSON.stringify(o); if (seen.has(key)) return seen.get(key);
+      const font = idx(fonts, `<font>${o.b ? '<b/>' : ''}${o.i ? '<i/>' : ''}<sz val="${o.sz || 11}"/><color rgb="${argb(o.color || '000000')}"/><name val="Calibri"/></font>`);
+      const fill = o.bg ? idx(fills, `<fill><patternFill patternType="solid"><fgColor rgb="${argb(o.bg)}"/><bgColor indexed="64"/></patternFill></fill>`) : 0;
+      const bc = o.bd ? argb(o.bd === true ? 'D0D0D8' : o.bd) : '';
+      const border = bc ? idx(borders, `<border>${['left', 'right', 'top', 'bottom'].map(s => `<${s} style="thin"><color rgb="${bc}"/></${s}>`).join('')}<diagonal/></border>`) : 0;
+      let nf = 0; if (o.fmt === 'pct') nf = 9; else if (o.fmt) { let k = fmts.indexOf(o.fmt); if (k < 0) { fmts.push(o.fmt); k = fmts.length - 1; } nf = 164 + k; }
+      const x = `<xf numFmtId="${nf}" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0" applyFont="1"${fill ? ' applyFill="1"' : ''}${border ? ' applyBorder="1"' : ''}${nf ? ' applyNumberFormat="1"' : ''} applyAlignment="1"><alignment horizontal="${o.al === 'c' ? 'center' : o.al === 'r' ? 'right' : 'left'}" vertical="${o.va === 't' ? 'top' : 'center'}"${o.wrap ? ' wrapText="1"' : ''}/></xf>`;
+      xfs.push(x); const n = xfs.length - 1; seen.set(key, n); return n;
+    }
+    const xml = () => `${HDR}<styleSheet xmlns="${NS}">${fmts.length ? `<numFmts count="${fmts.length}">${fmts.map((f, i) => `<numFmt numFmtId="${164 + i}" formatCode="${X(f)}"/>`).join('')}</numFmts>` : ''}<fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="${borders.length}">${borders.join('')}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    return { st, xml };
+  }
+
+  /* cells are plain values, or { v, s } with s from st() */
+  function sheetXml(sh, hasDrawing){
+    const rows = sh.rows, w = sh.widths || [], hts = sh.heights || {};
+    const cell = (c, r, ci) => {
+      const o = c && typeof c === 'object' && !Array.isArray(c) ? c : { v: c }, v = o.v, s = o.s || 0, ref = `${colName(ci)}${r}`;
+      if (v === '' || v == null) return s ? `<c r="${ref}" s="${s}"/>` : '';
+      return typeof v === 'number' && isFinite(v) ? `<c r="${ref}" s="${s}"><v>${v}</v></c>` : `<c r="${ref}" t="inlineStr" s="${s}"><is><t xml:space="preserve">${X(v)}</t></is></c>`;
+    };
+    const body = rows.map((row, i) => `<row r="${i + 1}"${hts[i + 1] ? ` ht="${hts[i + 1]}" customHeight="1"` : ''}>${(row || []).map((c, ci) => cell(c, i + 1, ci)).join('')}</row>`).join('');
     const cols = w.length ? `<cols>${w.map((x, i) => `<col min="${i + 1}" max="${i + 1}" width="${x}" customWidth="1"/>`).join('')}</cols>` : '';
-    const pane = sh.header !== false ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : '';
-    const lastCol = colName(Math.max(0, (rows[0] || ['']).length - 1));
-    const af = sh.filter && rows.length > 1 ? `<autoFilter ref="A1:${lastCol}${rows.length}"/>` : '';
-    return `${HDR}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${pane}${cols}<sheetData>${body}</sheetData>${af}</worksheet>`;
+    const view = `<sheetViews><sheetView workbookViewId="0"${sh.grid === false ? ' showGridLines="0"' : ''}>${sh.freeze ? `<pane ySplit="${sh.freeze}" topLeftCell="A${sh.freeze + 1}" activePane="bottomLeft" state="frozen"/>` : ''}</sheetView></sheetViews>`;
+    const lastCol = colName(Math.max(0, Math.max.apply(null, rows.map(r => (r || []).length).concat([1])) - 1));
+    const af = sh.filter && rows.length > 1 ? `<autoFilter ref="A${sh.freeze || 1}:${lastCol}${rows.length}"/>` : '';
+    const mg = (sh.merges || []).length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '';
+    const cf = (sh.bars || []).map((b, i) => `<conditionalFormatting sqref="${b.ref}"><cfRule type="dataBar" priority="${i + 1}"><dataBar><cfvo type="num" val="0"/><cfvo type="max"/><color rgb="${argb(b.color || '638EC6')}"/></dataBar></cfRule></conditionalFormatting>`).join('');
+    return `${HDR}<worksheet xmlns="${NS}" xmlns:r="${REL}">${sh.tab || sh.fit ? `<sheetPr>${sh.tab ? `<tabColor rgb="${argb(sh.tab)}"/>` : ''}${sh.fit ? '<pageSetUpPr fitToPage="1"/>' : ''}</sheetPr>` : ''}${view}${cols ? '' : ''}<sheetFormatPr defaultRowHeight="15"/>${cols}<sheetData>${body}</sheetData>${af}${mg}${cf}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="landscape"${sh.fit ? ' fitToWidth="1" fitToHeight="0"' : ''}/>${hasDrawing ? '<drawing r:id="rId1"/>' : ''}</worksheet>`;
   }
-  const styles = `${HDR}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1D1A4A"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
-  function book(sheets){
-    const n = sheets.length, idx = Array.from({ length: n }, (_, i) => i + 1);
-    const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+
+  /* charts: { type: 'col'|'bar'|'line'|'pie', title, cat: "'Sheet'!$A$2:$A$8", val: "...", name, color, at: [col0, row0, col1, row1] } */
+  function chartXml(c){
+    const pal = ['4472C4', 'ED7D31', 'A5A5A5', 'FFC000', '5B9BD5', '70AD47', '9E480E', '997300', '264478', '636363'];
+    const ser = `<c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:v>${X(c.name || '')}</c:v></c:tx>${c.type === 'pie' ? pal.map((p, i) => `<c:dPt><c:idx val="${i}"/><c:bubble3D val="0"/><c:spPr><a:solidFill><a:srgbClr val="${p}"/></a:solidFill></c:spPr></c:dPt>`).join('') : `<c:spPr>${c.type === 'line' ? `<a:ln w="31750"><a:solidFill><a:srgbClr val="${argb(c.color || '4472C4').slice(2)}"/></a:solidFill></a:ln>` : `<a:solidFill><a:srgbClr val="${argb(c.color || '4472C4').slice(2)}"/></a:solidFill>`}</c:spPr>`}${c.type === 'line' || c.type === 'pie' ? '' : '<c:invertIfNegative val="0"/>'}<c:dLbls><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls><c:cat><c:strRef><c:f>${X(c.cat)}</c:f></c:strRef></c:cat><c:val><c:numRef><c:f>${X(c.val)}</c:f></c:numRef></c:val>${c.type === 'line' ? '<c:smooth val="0"/>' : ''}</c:ser>`;
+    const ax = '<c:axId val="111"/><c:axId val="222"/>';
+    const plot = c.type === 'pie' ? `<c:pieChart><c:varyColors val="1"/>${ser}<c:firstSliceAng val="0"/></c:pieChart>`
+      : c.type === 'line' ? `<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${ser}<c:marker val="1"/>${ax}</c:lineChart>`
+      : `<c:barChart><c:barDir val="${c.type === 'bar' ? 'bar' : 'col'}"/><c:grouping val="clustered"/><c:varyColors val="0"/>${ser}<c:gapWidth val="60"/>${ax}</c:barChart>`;
+    const axes = c.type === 'pie' ? '' : `<c:catAx><c:axId val="111"/><c:scaling><c:orientation val="${c.type === 'bar' ? 'maxMin' : 'minMax'}"/></c:scaling><c:delete val="0"/><c:axPos val="${c.type === 'bar' ? 'l' : 'b'}"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="222"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx><c:valAx><c:axId val="222"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="${c.type === 'bar' ? 't' : 'l'}"/><c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="E0E0E0"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="111"/><c:crosses val="${c.type === 'bar' ? 'max' : 'autoZero'}"/><c:crossBetween val="between"/></c:valAx>`;
+    return `${HDR}<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${REL}"><c:roundedCorners val="0"/><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:p><a:pPr><a:defRPr sz="1300" b="1"/></a:pPr><a:r><a:rPr lang="en-US" sz="1300" b="1"/><a:t>${X(c.title || '')}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/><c:plotArea><c:layout/>${plot}${axes}</c:plotArea>${c.type === 'pie' ? '<c:legend><c:legendPos val="r"/><c:overlay val="0"/></c:legend>' : ''}<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>`;
+  }
+  function drawingXml(list, firstRid){
+    return `${HDR}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">${list.map((c, i) => `<xdr:twoCellAnchor><xdr:from><xdr:col>${c.at[0]}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${c.at[1]}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>${c.at[2]}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${c.at[3]}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${i + 2}" name="Chart ${i + 1}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="${REL}" r:id="rId${i + 1}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>`).join('')}</xdr:wsDr>`;
+  }
+
+  /* sheets: [{ name, rows, widths, heights, merges, freeze, filter, grid, tab, bars, charts }], sty from styler() */
+  function book(sheets, sty){
+    sty = sty || styler();
+    const n = sheets.length, files = [], over = [], wbRels = [], sheetsXml = [];
+    let chartNo = 0, drawNo = 0;
+    sheets.forEach((s, i) => {
+      const k = i + 1, charts = s.charts || [];
+      files.push({ name: `xl/worksheets/sheet${k}.xml`, data: sheetXml(s, charts.length > 0) });
+      over.push(`<Override PartName="/xl/worksheets/sheet${k}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`);
+      wbRels.push(`<Relationship Id="rId${k}" Type="${REL}/worksheet" Target="worksheets/sheet${k}.xml"/>`);
+      sheetsXml.push(`<sheet name="${X(String(s.name).replace(/[\\/?*\[\]:]/g, ' ').slice(0, 31))}" sheetId="${k}" r:id="rId${k}"/>`);
+      if (charts.length) {
+        drawNo++;
+        files.push({ name: `xl/worksheets/_rels/sheet${k}.xml.rels`, data: `${HDR}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/drawing" Target="../drawings/drawing${drawNo}.xml"/></Relationships>` });
+        files.push({ name: `xl/drawings/drawing${drawNo}.xml`, data: drawingXml(charts) });
+        over.push(`<Override PartName="/xl/drawings/drawing${drawNo}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`);
+        const rel = charts.map((c, j) => { chartNo++; files.push({ name: `xl/charts/chart${chartNo}.xml`, data: chartXml(c) }); over.push(`<Override PartName="/xl/charts/chart${chartNo}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`); return `<Relationship Id="rId${j + 1}" Type="${REL}/chart" Target="../charts/chart${chartNo}.xml"/>`; }).join('');
+        files.push({ name: `xl/drawings/_rels/drawing${drawNo}.xml.rels`, data: `${HDR}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rel}</Relationships>` });
+      }
+    });
+    wbRels.push(`<Relationship Id="rId${n + 1}" Type="${REL}/styles" Target="styles.xml"/>`);
     return Backup.zip([
-      { name: '[Content_Types].xml', data: `${HDR}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${idx.map(i => `<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
+      { name: '[Content_Types].xml', data: `${HDR}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${over.join('')}</Types>` },
       { name: '_rels/.rels', data: `${HDR}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
-      { name: 'xl/workbook.xml', data: `${HDR}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${REL}"><sheets>${sheets.map((s, i) => `<sheet name="${X(String(s.name).replace(/[\\/?*\[\]:]/g, ' ').slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>` },
-      { name: 'xl/_rels/workbook.xml.rels', data: `${HDR}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${idx.map(i => `<Relationship Id="rId${i}" Type="${REL}/worksheet" Target="worksheets/sheet${i}.xml"/>`).join('')}<Relationship Id="rId${n + 1}" Type="${REL}/styles" Target="styles.xml"/></Relationships>` },
-      { name: 'xl/styles.xml', data: styles }
-    ].concat(sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: sheetXml(s) }))));
+      { name: 'xl/workbook.xml', data: `${HDR}<workbook xmlns="${NS}" xmlns:r="${REL}"><sheets>${sheetsXml.join('')}</sheets></workbook>` },
+      { name: 'xl/_rels/workbook.xml.rels', data: `${HDR}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${wbRels.join('')}</Relationships>` },
+      { name: 'xl/styles.xml', data: sty.xml() }
+    ].concat(files));
   }
-  return { book, sheetXml };
+  return { book, styler, sheetXml, colName };
 })();
 
 /* =====================================================================
@@ -6974,61 +7044,164 @@ const Xl = (() => {
    ===================================================================== */
 const Inc = (() => {
   const g = id => document.getElementById(id);
-  const f = { tile: g('tileInc'), sub: g('tileIncSub'), tabs: g('incTabs'), add: g('incAdd'), listBox: g('incListBox'), assocBox: g('incAssocBox'), dashBox: g('incDashBox'),
-              date: g('incDate'), find: g('incFind'), pick: g('incPick'), who: g('incWho'), type: g('incType'), other: g('incOther'), ss: g('incSS'), se: g('incSE'), tin: g('incIn'), tout: g('incOut'), adv: g('incAdv'), rem: g('incRem'), mail: g('incMail'), save: g('incSave'),
+  const f = { tile: g('tileInc'), sub: g('tileIncSub'), tabs: g('incTabs'), add: g('incAdd'), sugBox: g('incSugBox'), listBox: g('incListBox'), assocBox: g('incAssocBox'), dashBox: g('incDashBox'),
+              date: g('incDate'), find: g('incFind'), pick: g('incPick'), who: g('incWho'), type: g('incType'), other: g('incOther'), ss: g('incSS'), se: g('incSE'), tin: g('incIn'), tout: g('incOut'), adv: g('incAdv'), rem: g('incRem'), mail: g('incMail'), save: g('incSave'), editBar: g('incEditBar'), editWho: g('incEditWho'), editCancel: g('incEditCancel'),
+              sugDays: g('incSugDays'), sugStat: g('incSugStat'), sugList: g('incSugList'), sugAll: g('incSugAll'),
               range: g('incRange'), range2: g('incRange2'), q: g('incQ'), typeF: g('incTypeF'), stat: g('incStat'), list: g('incList'), xl: g('incXl'), xl2: g('incXl2'),
               aq: g('incAQ'), alist: g('incAList'), prof: g('incProf'), dash: g('incDash'), msg: g('incMsg') };
   const TYPES = ['Unplanned Leave', 'Late Coming', 'Absent / No Show', 'Early Leaving', 'Access card missing', 'Shift Change (not reported for actual shift)', 'System got logged out', 'Cab Delay', 'Improper attire / Casuals on Weekday', 'Sent to Sick room / Services removed'];
-  const OTHER = 'Other';
+  const OTHER = 'Other', SHIFT_CHANGE = TYPES[5];
+  const COLOR = { 'Unplanned Leave': 'F4B084', 'Late Coming': 'FFE699', 'Absent / No Show': 'FF9B9B', 'Early Leaving': 'CDB4DB', 'Access card missing': 'BDD7EE', [SHIFT_CHANGE]: 'C6E0B4', 'System got logged out': '9DC3E6', 'Cab Delay': 'F8CBAD', 'Improper attire / Casuals on Weekday': 'D9EAD3', 'Sent to Sick room / Services removed': 'F9C6D4', Other: 'D9D9D9' };
+  const colorOf = t => COLOR[t] || COLOR.Other;
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const WD3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const RE = /^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/;
   const COLS = 'id,inc_date,associate_id,emp_id,name,lob,inc_type,shift_start,shift_end,in_time,out_time,advance_hours,remarks,mail_client,created_by_name,created_at';
-  let me = null, staff = false, isAdmin = false, people = [], rows = [], tab = 'add', range = 'month', picked = null, mail = 'No', seq = 0, dupOk = '', profId = '', loaded = false;
+  let me = null, staff = false, isAdmin = false, people = [], rows = [], tab = 'add', range = 'month', picked = null, mail = 'No', seq = 0, dupOk = '', profId = '', editing = '', delAsk = '', sugDate = '', sugItems = [], sugSkip = new Set(), sugSeq = 0, sugBusy = false;
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
   const toMs = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
   const dayName = s => WD[new Date(toMs(s)).getUTCDay()];
-  const isWeekend = s => { const d = new Date(toMs(s)).getUTCDay(); return d === 0 || d === 6; };
+  const dowMon = s => (new Date(toMs(s)).getUTCDay() + 6) % 7;                 // Monday = 0
+  const isWeekend = s => dowMon(s) >= 5;
   const dmy = s => `${+s.slice(8, 10)} ${MON[+s.slice(5, 7) - 1]} ${s.slice(0, 4)}`;
   const monthKey = s => s.slice(0, 7);
   const monthLabel = k => `${MON[+k.slice(5, 7) - 1]} ${k.slice(0, 4)}`;
   const stamp = iso => { try { return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso)); } catch (e) { return ''; } };
   const lowerOk = (a, b) => String(a || '').toLowerCase().indexOf(String(b || '').toLowerCase()) >= 0;
+  const r1 = n => Math.round(n * 10) / 10;
 
   /* ----- pure helpers (also used by the tests) ----- */
   function rangeStart(r, today){
     if (r === 'all') return '';
-    const y = +today.slice(0, 4), m = +today.slice(5, 7);
-    const back = r === '3m' ? 2 : 0;
-    const d = new Date(Date.UTC(y, m - 1 - back, 1));
-    return d.toISOString().slice(0, 10);
+    const y = +today.slice(0, 4), m = +today.slice(5, 7), back = r === '3m' ? 2 : 0;
+    return new Date(Date.UTC(y, m - 1 - back, 1)).toISOString().slice(0, 10);
   }
   const inRange = (all, r, today) => { const s = rangeStart(r, today); return all.filter(x => !s || x.inc_date >= s); };
   function tally(list, key){ const m = new Map(); list.forEach(x => { const k = key(x) || 'Other'; m.set(k, (m.get(k) || 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))); }
+  const shiftOf = code => { const m = RE.exec(String(code || '')); return m ? { s: `${m[1]}:${m[2]}`, e: `${m[3]}:${m[4]}` } : null; };
+  const hourOf = t => { const m = /^(\d{1,2}):/.exec(String(t || '')); return m ? +m[1] : -1; };
+  const shiftBucket = t => { const h = hourOf(t); return h < 0 ? '' : h >= 4 && h < 12 ? 'Morning' : h >= 12 && h < 20 ? 'Evening' : 'Night'; };
+  const NOTICE = [['No Notice', '0 hours'], ['Short', 'under 2 hours'], ['Moderate', '2 to 8 hours'], ['Good', '8 to 24 hours'], ['Excellent', 'over 24 hours']];
+  const noticeCat = h => { const n = Number(h) || 0; return n <= 0 ? 'No Notice' : n < 2 ? 'Short' : n < 8 ? 'Moderate' : n <= 24 ? 'Good' : 'Excellent'; };
+  const NOTICE_COLOR = { 'No Notice': 'F4B6B6', Short: 'FFE699', Moderate: 'FFF2CC', Good: 'C6E0B4', Excellent: 'A9D08E' };
+  const rating = share => share >= 40 ? 'Critical' : share >= 15 ? 'High' : share >= 5 ? 'Medium' : 'Low';
   function summarize(list, today){
-    const mk = monthKey(today);
-    const people = tally(list, x => x.emp_id + '|' + x.name).map(([k, n]) => ({ emp_id: k.split('|')[0], name: k.split('|').slice(1).join('|'), n }));
+    const mk = monthKey(today), total = list.length;
+    const per = new Map();
+    list.forEach(x => { const k = x.associate_id || x.emp_id; const e = per.get(k) || { emp_id: x.emp_id, name: x.name, lob: x.lob || '', n: 0, adv: 0, advN: 0 }; e.n++; if (Number(x.advance_hours) > 0) { e.adv += Number(x.advance_hours); e.advN++; } per.set(k, e); });
+    const people = [...per.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+    const byDow = WD3.map((d, i) => [d, list.filter(x => dowMon(x.inc_date) === i).length]);
+    const shift = ['Morning', 'Evening', 'Night'].map(k => [k, list.filter(x => shiftBucket(x.shift_start) === k).length]);
+    const hours = tally(list.filter(x => hourOf(x.shift_start) >= 0), x => String(hourOf(x.shift_start)).padStart(2, '0') + ':00');
+    const notice = NOTICE.map(([k, d]) => [k, d, list.filter(x => noticeCat(x.advance_hours) === k).length]);
+    const months = []; for (let i = 5; i >= 0; i--) { const d = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1 - i, 1)); months.push(d.toISOString().slice(0, 7)); }
+    const trend = months.map((k, i) => { const n = list.filter(x => monthKey(x.inc_date) === k).length; return [k, n]; }).map((m, i, a) => [m[0], m[1], i === 0 ? '' : m[1] > a[i - 1][1] ? 'Up' : m[1] < a[i - 1][1] ? 'Down' : 'Same']);
+    const byLob = tally(list, x => x.lob).map(([k, n]) => [k, n, total ? n / total : 0, rating(total ? n * 100 / total : 0)]);
     return {
-      total: list.length, month: list.filter(x => monthKey(x.inc_date) === mk).length, people: people.length,
+      total, month: list.filter(x => monthKey(x.inc_date) === mk).length, people: people.length,
       weekend: list.filter(x => isWeekend(x.inc_date)).length, mailed: list.filter(x => x.mail_client === 'Yes').length,
-      byType: tally(list, x => x.inc_type), byLob: tally(list, x => x.lob), top: people.slice(0, 10),
-      byMonth: tally(list, x => monthKey(x.inc_date)).sort((a, b) => a[0] < b[0] ? -1 : 1)
+      avgPer: people.length ? r1(total / people.length) : 0, noNotice: list.filter(x => noticeCat(x.advance_hours) === 'No Notice').length,
+      byType: tally(list, x => x.inc_type), byLob, top: people.slice(0, 10), repeat: people.filter(p => p.n >= 2).slice(0, 10),
+      best: people.filter(p => p.advN > 0).map(p => Object.assign({ avg: r1(p.adv / p.advN) }, p)).sort((a, b) => b.avg - a.avg || b.n - a.n).slice(0, 5),
+      byMonth: tally(list, x => monthKey(x.inc_date)).sort((a, b) => a[0] < b[0] ? -1 : 1), byDow, shift, hours, notice, trend
     };
   }
-  const rowOut = x => [x.inc_date, dayName(x.inc_date), x.lob || '', x.name, x.emp_id, x.inc_type, x.shift_start || '', x.shift_end || '', x.in_time || '', x.out_time || '', x.advance_hours == null ? '' : Number(x.advance_hours), x.remarks || '', `${x.created_by_name || ''}${x.created_at ? ' · ' + stamp(x.created_at) : ''}`, x.mail_client || 'No'];
-  const HEAD = ['Date', 'Day', 'LOB', 'Employee Name', 'Emp ID', 'Incident Type', 'Shift Start', 'Shift End', 'In-Time', 'Out-Time', 'Advance notice (hours)', 'Remarks / Reason', 'Updated by', 'Mail marked to client'];
-  const WIDTHS = [12, 11, 12, 22, 14, 30, 11, 11, 10, 10, 12, 40, 26, 12];
-  function bookOf(list, title, today){
-    const s = summarize(list, today);
+
+  /* ----- pure: incidents the app can already see in its own data for one day ----- */
+  function startMs(date, code){ const s = shiftOf(code); return s ? Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10), +s.s.slice(0, 2), +s.s.slice(3, 5)) - 330 * 60000 : null; }
+  function suggest(c){
+    const out = [], have = new Set(c.existing.filter(x => x.inc_date === c.date).map(x => x.associate_id + '|' + x.inc_type));
+    c.people.forEach(p => {
+      const mk = c.marks.get(p.id), rp = c.replies.get(p.id), rc = c.roster.get(p.id) || '', ov = c.over.get(p.id) || '', code = ov || rc;
+      const put = (type, extra) => { if (have.has(p.id + '|' + type)) return true; const sh = shiftOf(code); out.push(Object.assign({ key: p.id + '|' + type, id: p.id, emp_id: p.emp_id, name: p.name, lob: p.lob || null, type, shift_start: sh ? sh.s : null, shift_end: sh ? sh.e : null, advance_hours: null, remarks: '', why: '' }, extra)); return true; };
+      let done = false;
+      if (mk && mk.status === 'late') done = put('Late Coming', { remarks: `Informed late${mk.note ? ', expected ' + mk.note : ''}`, why: 'Attendance: late, informed' });
+      else if (mk) {
+        const informed = mk.status === 'received' || !!(rp && rp.informed);
+        done = put(informed ? 'Unplanned Leave' : 'Absent / No Show', { remarks: rp ? `${rp.reason || ''}${rp.informed && rp.informed_to ? ` (informed ${rp.informed_to})` : ''}`.trim() : (mk.note || ''), why: `Attendance: not reported, ${informed ? 'informed' : 'no information'}` });
+      }
+      if (!done) {
+        const lv = (c.leaves || []).find(l => l.associate_id === p.id && l.kind === 'leave' && l.status !== 'cancelled' && l.from_date <= c.date && l.to_date >= c.date), st = startMs(c.date, code);
+        if (lv && st != null && lv.created_at) { const adv = Math.max(0, r1((st - Date.parse(lv.created_at)) / 3600000)); if (adv < 24) done = put('Unplanned Leave', { advance_hours: adv, remarks: lv.reason || '', why: `Leave request sent ${adv} h before the shift` }); }
+      }
+      if (!done && String(rc).toUpperCase() === 'ABS') done = put('Absent / No Show', { remarks: 'Marked absent in the roster', why: 'Roster: absent' });
+      if (ov && RE.test(ov) && RE.test(rc) && ov !== rc) { const sh = shiftOf(rc); put(SHIFT_CHANGE, { shift_start: sh.s, shift_end: sh.e, remarks: `Worked ${ov}, roster was ${rc}`, why: 'Came in a different shift' }); }
+    });
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /* ----- excel ----- */
+  const serial = s => Math.round(toMs(s) / 86400000) + 25569;
+  const NAVY = '0B1B2B', SEC = '16335B', HEAD = '25507F', TILE = '1E3A5F', BAND = 'D9E1F2';
+  function bookOf(list, title, today, active){
+    const sty = Xl.styler(), st = sty.st, s = summarize(list, today);
+    const per = new Map(); list.forEach(x => per.set(x.associate_id || x.emp_id, x));
+    /* --- Dashboard --- */
+    const D = []; const put = (r, c, v, style) => { while (D.length < r) D.push([]); const row = D[r - 1]; while (row.length <= c) row.push(''); row[c] = { v, s: style }; };
+    const merges = [], bars = [], hts = { 1: 34, 2: 20, 4: 20, 5: 40 };
+    const sBan = st({ b: 1, sz: 20, color: 'FFFFFF', bg: NAVY, al: 'c' }), sSub = st({ i: 1, sz: 10, color: '5B6B7B', al: 'c' }), sSec = st({ b: 1, sz: 12, color: 'FFFFFF', bg: SEC }), sHd = st({ b: 1, color: 'FFFFFF', bg: HEAD, al: 'c', bd: true });
+    const sKL = st({ b: 1, sz: 10, color: 'BFD3EA', bg: TILE, al: 'c' }), sKV = st({ b: 1, sz: 24, color: 'FFFFFF', bg: TILE, al: 'c' });
+    put(1, 0, 'INCIDENT TRACKER: ANALYTICS DASHBOARD', sBan); for (let c = 1; c < 14; c++) put(1, c, '', sBan); merges.push('A1:N1');
+    put(2, 0, `${title}  |  Generated ${dmy(today)}`, sSub); merges.push('A2:N2');
+    const tiles = [[0, 1, 'TOTAL INCIDENTS', s.total], [2, 3, 'EMPLOYEES AFFECTED', s.people], [5, 6, 'THIS MONTH', s.month], [7, 8, 'WEEKEND ISSUES', s.weekend], [10, 11, 'AVG PER EMPLOYEE', s.avgPer], [12, 13, 'NO NOTICE GIVEN', s.noNotice]];
+    tiles.forEach(([a, b, l, v]) => { put(4, a, l, sKL); put(4, b, '', sKL); put(5, a, v, sKV); put(5, b, '', sKV); merges.push(`${Xl.colName(a)}4:${Xl.colName(b)}4`, `${Xl.colName(a)}5:${Xl.colName(b)}5`); });
+    const cell = (i, o) => st(Object.assign({ bd: true, bg: i % 2 ? 'FFFFFF' : BAND, va: 'c' }, o || {}));
+    /* a block: title row, header row, data rows. returns [firstDataRow, lastDataRow] (1-based) */
+    function block(r, c, title, heads, data, o){
+      o = o || {}; const w = heads.length;
+      put(r, c, title, sSec); for (let k = 1; k < w; k++) put(r, c + k, '', sSec); merges.push(`${Xl.colName(c)}${r}:${Xl.colName(c + w - 1)}${r}`);
+      heads.forEach((h, k) => put(r + 1, c + k, h, sHd));
+      data.forEach((row, i) => row.forEach((v, k) => { const pct = o.pct && o.pct.indexOf(k) >= 0, ctr = k > 0; put(r + 2 + i, c + k, v, cell(i, Object.assign({ al: ctr ? 'c' : 'l' }, pct ? { fmt: 'pct' } : {}, o.color && o.color(row, k, i) ? { bg: o.color(row, k, i), b: 1 } : {}))); }));
+      return [r + 2, r + 1 + data.length];
+    }
+    const pctOf = n => s.total ? n / s.total : 0;
+    const b1 = block(7, 0, 'SHIFT TIMING (by shift start)', ['Shift', 'Count', '%'], s.shift.map(([k, n]) => [k, n, pctOf(n)]), { pct: [2] });
+    block(14, 0, 'NOTICE CATEGORIES', ['Category', 'Definition', 'Count', '%'], s.notice.map(([k, d, n]) => [k, d, n, pctOf(n)]), { pct: [3], color: (row, k) => k === 0 ? NOTICE_COLOR[row[0]] : '' });
+    const bl = block(23, 0, 'INCIDENTS BY LOB', ['LOB', 'Incidents', 'Share', 'Rating'], s.byLob.slice(0, 10), { pct: [2], color: (row, k) => k === 3 ? ({ Critical: 'FF9B9B', High: 'F8CBAD', Medium: 'FFE699', Low: 'C6E0B4' })[row[3]] : '' });
+    const bd = block(7, 5, 'DAY OF WEEK', ['Day', 'Count', '%'], s.byDow.map(([k, n]) => [k, n, pctOf(n)]), { pct: [2], color: (row, k, i) => k === 0 && i >= 5 ? 'F8CBAD' : '' });
+    block(18, 5, 'TOP 5: BEST ADVANCE NOTICE', ['Employee', 'Avg notice (h)', 'Incidents'], s.best.map(p => [p.name, p.avg, p.n]), { color: (row, k) => k === 0 ? 'E2EFDA' : '' });
+    const bt = block(27, 5, 'INCIDENTS BY TYPE', ['Incident type', 'Count', '%'], s.byType.map(([k, n]) => [k, n, pctOf(n)]), { pct: [2], color: (row, k) => k === 0 ? colorOf(row[0]) : '' });
+    const wk = s.total - s.weekend;
+    block(7, 10, 'WEEKDAY vs WEEKEND', ['Type', 'Count', '%'], [['Weekday', wk, pctOf(wk)], ['Weekend', s.weekend, pctOf(s.weekend)]], { pct: [2], color: (row, k) => k === 0 ? (row[0] === 'Weekend' ? 'F8CBAD' : 'DDEBF7') : '' });
+    block(13, 10, 'PEAK SHIFT START HOURS', ['Hour', 'Count'], s.hours.slice(0, 5).map(([k, n]) => [k, n]), { color: (row, k) => k === 0 ? 'CCECFF' : '' });
+    block(22, 10, 'REPEAT OFFENDERS', ['Employee', 'Incidents', 'LOB'], s.repeat.map(p => [p.name, p.n, p.lob]), { color: (row, k) => k === 0 ? 'FFE4C4' : '' });
+    const tr = block(35, 10, 'MONTHLY TREND (last 6 months)', ['Month', 'Incidents', 'Trend'], s.trend.map(([k, n, d]) => [monthLabel(k), n, d]), { color: (row, k) => k === 2 ? ({ Up: 'F8CBAD', Down: 'C6E0B4', Same: 'FFF2CC' })[row[2]] : '' });
+    bars.push({ ref: `B${b1[0]}:B${b1[1]}`, color: '5B9BD5' }, { ref: `G${bd[0]}:G${bd[1]}`, color: 'ED7D31' }, { ref: `G${bt[0]}:G${bt[1]}`, color: '70AD47' }, { ref: `L${tr[0]}:L${tr[1]}`, color: 'FFC000' }, { ref: `B${bl[0]}:B${Math.max(bl[0], bl[1])}`, color: 'A5A5A5' });
+    const dash = { name: 'Dashboard', rows: D, widths: [22, 15, 10, 10, 3, 40, 14, 10, 10, 3, 22, 13, 12, 10], heights: hts, merges, bars, grid: false, tab: '16335B', fit: true };
+    /* --- Charts --- */
+    const ref = (c, a, b) => `'Dashboard'!$${c}$${a}:$${c}$${b}`;
+    const ch = [];
+    if (s.total) {
+      ch.push({ type: 'col', title: 'Incidents by day of week', name: 'Incidents', cat: ref('F', bd[0], bd[1]), val: ref('G', bd[0], bd[1]), color: 'ED7D31', at: [0, 1, 8, 20] });
+      ch.push({ type: 'bar', title: 'Incidents by type', name: 'Incidents', cat: ref('F', bt[0], bt[1]), val: ref('G', bt[0], bt[1]), color: '70AD47', at: [8, 1, 18, 20] });
+      ch.push({ type: 'line', title: 'Monthly trend', name: 'Incidents', cat: ref('K', tr[0], tr[1]), val: ref('L', tr[0], tr[1]), color: 'C00000', at: [0, 21, 8, 40] });
+      ch.push({ type: 'pie', title: 'Shift timing', name: 'Incidents', cat: ref('A', b1[0], b1[1]), val: ref('B', b1[0], b1[1]), at: [8, 21, 18, 40] });
+    }
+    const chartSheet = { name: 'Charts', rows: [[{ v: 'VISUAL ANALYTICS: CHARTS', s: st({ b: 1, sz: 16, color: 'FFFFFF', bg: NAVY, al: 'c' }) }]], widths: [14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14], merges: ['A1:R1'], heights: { 1: 30 }, grid: false, tab: 'ED7D31', charts: ch, fit: true };
+    /* --- Incidents --- */
+    const sH = st({ b: 1, color: 'FFFFFF', bg: '4472C4', va: 'c', wrap: true, al: 'c', bd: true }), sB = st({ va: 't', wrap: true, bd: true }), sC = st({ va: 't', al: 'c', bd: true });
+    const sDate = st({ va: 't', al: 'c', bd: true, fmt: 'dd-mmm-yyyy' }), sDateW = st({ va: 't', al: 'c', bd: true, fmt: 'dd-mmm-yyyy', bg: 'FCE4EC' }), sDayW = st({ va: 't', al: 'c', bd: true, bg: 'FCE4EC', b: 1 });
+    const heads = ['Date', 'Day', 'LOB', 'Employee Name', 'Emp ID', 'Incident Type', 'Shift Start', 'Shift End', 'In-Time', 'Out-Time', 'Advance notice (hours)', 'Remarks / Reason', 'Updated by + Time stamp', 'Mail marked to client'];
     const sorted = list.slice().sort((a, b) => a.inc_date < b.inc_date ? 1 : a.inc_date > b.inc_date ? -1 : 0);
-    const sum = [[title, ''], ['Total incidents', s.total], ['This month', s.month], ['People affected', s.people], ['On Saturday or Sunday', s.weekend], ['Mail marked to client', s.mailed], ['', ''], ['By type', 'Count']]
-      .concat(s.byType.map(([k, n]) => [k, n])).concat([['', ''], ['By LOB', 'Count']]).concat(s.byLob.map(([k, n]) => [k, n])).concat([['', ''], ['By month', 'Count']]).concat(s.byMonth.map(([k, n]) => [monthLabel(k), n]));
-    const per = [['Employee Name', 'Emp ID', 'Incidents']].concat(tally(list, x => x.emp_id + '|' + x.name).map(([k, n]) => [k.split('|').slice(1).join('|'), k.split('|')[0], n]));
-    return Xl.book([{ name: 'Incidents', rows: [HEAD].concat(sorted.map(rowOut)), widths: WIDTHS, filter: true }, { name: 'Summary', rows: sum, widths: [42, 14], header: false }, { name: 'By person', rows: per, widths: [26, 16, 12] }]);
+    const I = [heads.map(h => ({ v: h, s: sH }))].concat(sorted.map(x => { const we = isWeekend(x.inc_date), nc = noticeCat(x.advance_hours); return [
+      { v: serial(x.inc_date), s: we ? sDateW : sDate }, { v: dayName(x.inc_date), s: we ? sDayW : sC }, { v: x.lob || '', s: sC }, { v: x.name, s: sB }, { v: x.emp_id, s: sC },
+      { v: x.inc_type, s: st({ va: 't', wrap: true, bd: true, bg: colorOf(x.inc_type), b: 1 }) }, { v: x.shift_start || '', s: sC }, { v: x.shift_end || '', s: sC }, { v: x.in_time || '', s: sC }, { v: x.out_time || '', s: sC },
+      { v: x.advance_hours == null || x.advance_hours === '' ? '' : Number(x.advance_hours), s: st({ va: 't', al: 'c', bd: true, bg: NOTICE_COLOR[nc] }) }, { v: x.remarks || '', s: sB },
+      { v: `${x.created_by_name || ''}${x.created_at ? ' | ' + stamp(x.created_at) : ''}`, s: sB }, { v: x.mail_client || 'No', s: x.mail_client === 'Yes' ? st({ va: 't', al: 'c', bd: true, bg: 'C6EFCE', b: 1 }) : sC }]; }));
+    const inc = { name: 'Incidents', rows: I, widths: [13, 12, 11, 24, 14, 32, 10, 10, 9, 9, 13, 44, 28, 12], heights: { 1: 34 }, freeze: 1, filter: true, tab: '4472C4', fit: true };
+    /* --- By person: a colour grid of who had what --- */
+    const used = TYPES.concat([OTHER]).filter(t => list.some(x => (TYPES.indexOf(x.inc_type) < 0 ? OTHER : x.inc_type) === t));
+    const pp = [...new Map(list.map(x => [x.associate_id || x.emp_id, x])).values()].map(x => { const mine = list.filter(y => (y.associate_id || y.emp_id) === (x.associate_id || x.emp_id)); return { x, mine, n: mine.length }; }).sort((a, b) => b.n - a.n || a.x.name.localeCompare(b.x.name));
+    const P = [['Employee Name', 'Emp ID', 'LOB', 'Total'].map(h => ({ v: h, s: sH })).concat(used.map(t => ({ v: t, s: st({ b: 1, va: 'c', wrap: true, al: 'c', bd: true, bg: colorOf(t) }) })))]
+      .concat(pp.map((o, i) => [{ v: o.x.name, s: cell(i) }, { v: o.x.emp_id, s: cell(i, { al: 'c' }) }, { v: o.x.lob || '', s: cell(i, { al: 'c' }) }, { v: o.n, s: cell(i, { al: 'c', b: 1 }) }].concat(used.map(t => { const n = o.mine.filter(y => (TYPES.indexOf(y.inc_type) < 0 ? OTHER : y.inc_type) === t).length; return { v: n || '', s: n ? st({ bd: true, al: 'c', b: 1, bg: colorOf(t) }) : cell(i, { al: 'c' }) }; }))));
+    const byp = { name: 'By person', rows: P, widths: [26, 14, 12, 9].concat(used.map(() => 15)), heights: { 1: 50 }, freeze: 1, filter: true, tab: '70AD47', bars: pp.length ? [{ ref: `D2:D${pp.length + 1}`, color: '5B9BD5' }] : [] };
+    return Xl.book([dash, chartSheet, inc, byp], sty);
   }
   function download(blob, name){ const url = URL.createObjectURL(new Blob([blob], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(url), 4000); }
+  const book = (list, title) => bookOf(list, title, istDate(0), people.length);
 
   /* ----- loading ----- */
   async function load(){
@@ -7041,7 +7214,7 @@ const Inc = (() => {
       ]);
       if (my !== seq) return;
       if (r.error) throw r.error; if (p.error) throw p.error;
-      rows = r.data || []; people = p.data || []; loaded = true; setMsg('');
+      rows = r.data || []; people = p.data || []; setMsg('');
       f.sub.textContent = rows.length ? `${summarize(rows, istDate(0)).month} this month` : 'Log and review incidents';
       paint();
     } catch (e) {
@@ -7050,7 +7223,7 @@ const Inc = (() => {
     }
   }
 
-  /* ----- add form ----- */
+  /* ----- add and edit form ----- */
   function paintTypes(){
     f.type.innerHTML = TYPES.concat([OTHER]).map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
     f.typeF.innerHTML = '<option value="">All types</option>' + TYPES.concat([OTHER]).map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
@@ -7062,7 +7235,7 @@ const Inc = (() => {
     f.who.textContent = picked ? `${picked.name} (${picked.emp_id})${picked.lob ? ' · ' + picked.lob : ''}` : '';
   }
   async function fillShift(){
-    if (!picked || !f.date.value) return;
+    if (!picked || !f.date.value || editing) return;
     const id = picked.id, d = f.date.value;
     try {
       const r = await sb.from('roster_days').select('code').eq('associate_id', id).eq('roster_date', d).limit(1);
@@ -7073,8 +7246,19 @@ const Inc = (() => {
     } catch (e) {}
   }
   function resetForm(){
-    picked = null; f.find.value = ''; f.rem.value = ''; f.adv.value = ''; f.ss.value = f.se.value = f.tin.value = f.tout.value = ''; f.other.value = ''; f.other.hidden = true; f.type.selectedIndex = 0;
+    editing = ''; f.editBar.hidden = true; f.save.textContent = 'Save incident';
+    picked = null; f.find.value = ''; f.find.disabled = false; f.rem.value = ''; f.adv.value = ''; f.ss.value = f.se.value = f.tin.value = f.tout.value = ''; f.other.value = ''; f.other.hidden = true; f.type.selectedIndex = 0;
     mail = 'No'; [...f.mail.children].forEach(b => b.classList.toggle('on', b.dataset.m === mail)); dupOk = ''; paintPick();
+  }
+  function startEdit(id){
+    const x = rows.find(r => r.id === id); if (!x) return;
+    resetForm(); editing = id; tab = 'add'; setMsg('');
+    picked = people.find(p => p.id === x.associate_id) || { id: x.associate_id, emp_id: x.emp_id, name: x.name, lob: x.lob };
+    f.find.value = x.name; f.find.disabled = true; f.date.value = x.inc_date;
+    if (TYPES.indexOf(x.inc_type) >= 0) f.type.value = x.inc_type; else { f.type.value = OTHER; f.other.hidden = false; f.other.value = x.inc_type; }
+    f.ss.value = x.shift_start || ''; f.se.value = x.shift_end || ''; f.tin.value = x.in_time || ''; f.tout.value = x.out_time || ''; f.adv.value = x.advance_hours == null ? '' : x.advance_hours; f.rem.value = x.remarks || '';
+    mail = x.mail_client === 'Yes' ? 'Yes' : 'No'; [...f.mail.children].forEach(b => b.classList.toggle('on', b.dataset.m === mail));
+    f.editBar.hidden = false; f.editWho.textContent = `${x.name}, ${x.inc_type}, ${dmy(x.inc_date)}`; f.save.textContent = 'Update incident'; paintPick(); paint(); toTop();
   }
   async function save(){
     if (!staff) return;
@@ -7084,41 +7268,101 @@ const Inc = (() => {
     const type = f.type.value === OTHER ? f.other.value.trim() : f.type.value;
     if (!type) return setMsg('Type the incident.');
     const key = `${picked.id}|${date}|${type}`;
-    if (rows.some(x => x.associate_id === picked.id && x.inc_date === date && x.inc_type === type) && dupOk !== key) { dupOk = key; return setMsg('This incident is already logged for this person and date. Tap Save again to add it anyway.'); }
+    if (!editing && rows.some(x => x.associate_id === picked.id && x.inc_date === date && x.inc_type === type) && dupOk !== key) { dupOk = key; return setMsg('This incident is already logged for this person and date. Tap Save again to add it anyway.'); }
     f.save.disabled = true; setMsg('Saving…');
     const adv = f.adv.value === '' ? null : Math.max(0, Math.min(999, Number(f.adv.value)));
-    const rec = { inc_date: date, associate_id: picked.id, emp_id: picked.emp_id, name: picked.name, lob: picked.lob || null, inc_type: type.slice(0, 60), shift_start: f.ss.value || null, shift_end: f.se.value || null, in_time: f.tin.value || null, out_time: f.tout.value || null, advance_hours: isFinite(adv) ? adv : null, remarks: f.rem.value.trim().slice(0, 500) || null, mail_client: mail, created_by: me.id, created_by_name: me.name };
+    const rec = { inc_date: date, associate_id: picked.id, emp_id: picked.emp_id, name: picked.name, lob: picked.lob || null, inc_type: type.slice(0, 60), shift_start: f.ss.value || null, shift_end: f.se.value || null, in_time: f.tin.value || null, out_time: f.tout.value || null, advance_hours: isFinite(adv) ? adv : null, remarks: f.rem.value.trim().slice(0, 500) || null, mail_client: mail };
     try {
-      const r = await sb.from('incidents').insert(rec).select(COLS);
-      if (r.error) throw r.error;
-      rows.unshift((r.data && r.data[0]) || Object.assign({ created_at: new Date().toISOString() }, rec));
-      setMsg(`Saved: ${picked.name}, ${type}.`, true); resetForm(); f.sub.textContent = `${summarize(rows, today).month} this month`;
+      if (editing) {
+        const r = await sb.from('incidents').update(rec).eq('id', editing).select(COLS);
+        if (r.error) throw r.error; if (!(r.data && r.data.length)) throw new Error('not saved');
+        rows = rows.map(x => x.id === editing ? Object.assign({}, x, r.data[0]) : x);
+        setMsg(`Updated: ${picked.name}, ${type}.`, true);
+      } else {
+        const r = await sb.from('incidents').insert(Object.assign({ created_by: me.id, created_by_name: me.name }, rec)).select(COLS);
+        if (r.error) throw r.error;
+        rows.unshift((r.data && r.data[0]) || Object.assign({ created_at: new Date().toISOString() }, rec));
+        setMsg(`Saved: ${picked.name}, ${type}.`, true);
+      }
+      resetForm(); f.sub.textContent = `${summarize(rows, today).month} this month`;
     } catch (e) {
       const t = String((e && e.message) || '');
       setMsg(/incidents|relation|schema cache|does not exist/i.test(t) ? 'Run the Step 45 SQL in Supabase first.' : "Couldn't save. Check your internet and try again.");
     }
     f.save.disabled = false;
   }
+  async function remove(id, repaint){
+    const r = await sb.from('incidents').delete().eq('id', id).select('id');
+    if (r.error || !(r.data && r.data.length)) { setMsg("Couldn't delete."); repaint(); return; }
+    rows = rows.filter(x => x.id !== id); setMsg('Deleted.', true); repaint();
+  }
+
+  /* ----- suggestions ----- */
+  async function loadSug(){
+    if (!staff || !people.length) { sugItems = []; paintSug(); return; }
+    const d = sugDate, my = ++sugSeq; f.sugStat.textContent = 'Checking…';
+    try {
+      const [rd, ov, mk, rp, lv] = await Promise.all([
+        sb.from('roster_days').select('associate_id,code').eq('roster_date', d).limit(3000),
+        sb.from('shift_overrides').select('associate_id,code').eq('work_date', d).limit(3000),
+        sb.from('attendance_marks').select('associate_id,status,note').eq('att_date', d).limit(3000),
+        sb.from('absence_replies').select('associate_id,informed,informed_to,reason').eq('att_date', d).limit(3000),
+        sb.from('leave_requests').select('associate_id,kind,status,from_date,to_date,reason,created_at').lte('from_date', d).gte('to_date', d).limit(3000)
+      ]);
+      if (my !== sugSeq) return;
+      const first = r => { if (r.error) throw r.error; return r.data || []; };
+      const mp = (arr, fn) => { const m = new Map(); arr.forEach(x => { if (!m.has(x.associate_id) || fn) m.set(x.associate_id, fn ? fn(m.get(x.associate_id), x) : x); }); return m; };
+      /* if a person has several marks, "not reported" beats "late" */
+      const marks = mp(first(mk), (a, b) => !a || (a.status === 'late' && b.status !== 'late') ? b : a);
+      sugItems = suggest({ date: d, people, roster: new Map(first(rd).map(x => [x.associate_id, x.code])), over: new Map(first(ov).map(x => [x.associate_id, x.code])), marks, replies: mp(first(rp)), leaves: first(lv), existing: rows });
+      paintSug();
+    } catch (e) { if (my === sugSeq) { sugItems = []; f.sugStat.textContent = "Couldn't check. Check your internet and try again."; f.sugList.innerHTML = ''; f.sugAll.hidden = true; } }
+  }
+  const sugVisible = () => sugItems.filter(s => !sugSkip.has(sugDate + '|' + s.key) && !rows.some(x => x.associate_id === s.id && x.inc_date === sugDate && x.inc_type === s.type));
+  const recOfSug = s => ({ inc_date: sugDate, associate_id: s.id, emp_id: s.emp_id, name: s.name, lob: s.lob, inc_type: s.type, shift_start: s.shift_start, shift_end: s.shift_end, in_time: null, out_time: null, advance_hours: s.advance_hours, remarks: (s.remarks || '').slice(0, 500) || null, mail_client: 'No', created_by: me.id, created_by_name: me.name });
+  function paintSug(){
+    f.sugDays.innerHTML = [0, -1, -2].map(n => { const d = istDate(n); return `<button type="button" data-d="${d}" class="${d === sugDate ? 'on' : ''}">${n === 0 ? 'Today' : n === -1 ? 'Yesterday' : dmy(d).slice(0, -5)}</button>`; }).join('');
+    const l = sugVisible();
+    f.sugStat.textContent = l.length ? `${l.length} to review. Check each one, change the type later if needed.` : 'Nothing to add for this day.';
+    f.sugAll.hidden = !l.length; f.sugAll.textContent = `Add all (${l.length})`;
+    f.sugList.innerHTML = l.map(s => `<div class="prp-i" style="border-left:6px solid #${colorOf(s.type)}"><div class="prp-h"><div><b>${esc(s.name)}</b><small>${esc(s.emp_id)}${s.lob ? ' · ' + esc(s.lob) : ''}</small></div></div><p style="margin:6px 0 0"><b>${esc(s.type)}</b>${s.shift_start ? ` · Shift ${esc(s.shift_start)}-${esc(s.shift_end)}` : ''}${s.advance_hours != null ? ` · Notice ${esc(s.advance_hours)} h` : ''}</p>${s.remarks ? `<p style="margin:4px 0 0">${esc(s.remarks)}</p>` : ''}<p class="hint" style="margin:4px 0 0">${esc(s.why)}</p><div class="share-btns" style="margin-top:8px"><button type="button" class="mini go" data-sadd="${esc(s.key)}">Add as incident</button><button type="button" class="mini" data-sskip="${esc(s.key)}">Skip</button></div></div>`).join('');
+  }
+  async function addSug(keys){
+    if (sugBusy) return; const list = sugVisible().filter(s => keys.indexOf(s.key) >= 0); if (!list.length) return;
+    sugBusy = true; setMsg('Saving…');
+    try {
+      const r = await sb.from('incidents').insert(list.map(recOfSug)).select(COLS);
+      if (r.error) throw r.error;
+      (r.data || []).forEach(x => rows.unshift(x)); setMsg(`${list.length} incident${list.length === 1 ? '' : 's'} added.`, true);
+      f.sub.textContent = `${summarize(rows, istDate(0)).month} this month`;
+    } catch (e) { setMsg(/incidents|relation|schema cache|does not exist/i.test(String((e && e.message) || '')) ? 'Run the Step 45 SQL in Supabase first.' : "Couldn't add. Check your internet and try again."); }
+    sugBusy = false; paintSug();
+  }
 
   /* ----- list ----- */
-  function ranges(el){
-    el.innerHTML = [['month', 'This month'], ['3m', 'Last 3 months'], ['all', 'All']].map(([k, t]) => `<button type="button" data-r="${k}" class="${range === k ? 'on' : ''}">${t}</button>`).join('');
-  }
+  function ranges(el){ el.innerHTML = [['month', 'This month'], ['3m', 'Last 3 months'], ['all', 'All']].map(([k, t]) => `<button type="button" data-r="${k}" class="${range === k ? 'on' : ''}">${t}</button>`).join(''); }
   function listRows(){
     const q = f.q.value.trim().toLowerCase(), t = f.typeF.value;
     return inRange(rows, range, istDate(0)).filter(x => (!t || (t === OTHER ? TYPES.indexOf(x.inc_type) < 0 : x.inc_type === t)) && (!q || lowerOk(x.name, q) || lowerOk(x.emp_id, q) || lowerOk(x.remarks, q)));
   }
-  function itemHtml(x, withDel){
+  function itemHtml(x){
     const times = [x.shift_start && x.shift_end ? `Shift ${x.shift_start}-${x.shift_end}` : '', x.in_time ? `In ${x.in_time}` : '', x.out_time ? `Out ${x.out_time}` : '', x.advance_hours != null ? `Notice ${x.advance_hours} h` : ''].filter(Boolean).join(' · ');
-    return `<div class="prp-i" data-id="${esc(x.id)}"><div class="prp-h"><div><b>${esc(x.name)}</b><small>${esc(x.emp_id)}${x.lob ? ' · ' + esc(x.lob) : ''}</small></div></div><p style="margin:6px 0 0"><b>${esc(x.inc_type)}</b> · ${esc(dmy(x.inc_date))} (${esc(dayName(x.inc_date).slice(0, 3))})${x.mail_client === 'Yes' ? ' · Mailed to client' : ''}</p>${times ? `<p class="hint" style="margin:4px 0 0">${esc(times)}</p>` : ''}${x.remarks ? `<p style="margin:6px 0 0">${esc(x.remarks)}</p>` : ''}<p class="hint" style="margin:6px 0 0">${esc(x.created_by_name || '')}${x.created_at ? ' · ' + esc(stamp(x.created_at)) : ''}</p>${withDel && isAdmin ? `<button type="button" class="mini bad" data-del="${esc(x.id)}">Delete</button>` : ''}</div>`;
+    const del = !isAdmin ? '' : delAsk === x.id ? `<button type="button" class="mini bad" data-del="${esc(x.id)}" data-yes="1">Yes, delete</button><button type="button" class="mini" data-nodel="1">Keep</button>` : `<button type="button" class="mini bad" data-del="${esc(x.id)}">Delete</button>`;
+    return `<div class="prp-i" data-id="${esc(x.id)}" style="border-left:6px solid #${colorOf(x.inc_type)}"><div class="prp-h"><div><b>${esc(x.name)}</b><small>${esc(x.emp_id)}${x.lob ? ' · ' + esc(x.lob) : ''}</small></div></div><p style="margin:6px 0 0"><b>${esc(x.inc_type)}</b> · ${esc(dmy(x.inc_date))} (${esc(dayName(x.inc_date).slice(0, 3))})${x.mail_client === 'Yes' ? ' · Mailed to client' : ''}</p>${times ? `<p class="hint" style="margin:4px 0 0">${esc(times)}</p>` : ''}${x.remarks ? `<p style="margin:6px 0 0">${esc(x.remarks)}</p>` : ''}<p class="hint" style="margin:6px 0 0">${esc(x.created_by_name || '')}${x.created_at ? ' · ' + esc(stamp(x.created_at)) : ''}</p><div class="share-btns" style="margin-top:8px"><button type="button" class="mini" data-edit="${esc(x.id)}">Edit</button>${del}</div></div>`;
   }
-  let delAsk = '';
   function paintList(){
     ranges(f.range); const l = listRows();
     f.stat.textContent = l.length ? `${l.length} incident${l.length === 1 ? '' : 's'}` : 'No incidents for this filter.';
-    f.list.innerHTML = l.slice(0, 200).map(x => itemHtml(x, true).replace(`data-del="${esc(x.id)}">Delete`, delAsk === x.id ? `data-del="${esc(x.id)}" data-yes="1">Yes, delete` : `data-del="${esc(x.id)}">Delete`)).join('') + (l.length > 200 ? `<p class="hint">Showing the latest 200. Download Excel for all ${l.length}.</p>` : '');
+    f.list.innerHTML = l.slice(0, 200).map(itemHtml).join('') + (l.length > 200 ? `<p class="hint">Showing the latest 200. Download Excel for all ${l.length}.</p>` : '');
     f.xl.disabled = !l.length;
   }
+  const rowAction = (e, repaint) => {
+    const ed = e.target.closest('[data-edit]'); if (ed) { startEdit(ed.dataset.edit); return; }
+    if (e.target.closest('[data-nodel]')) { delAsk = ''; repaint(); return; }
+    const b = e.target.closest('[data-del]'); if (!b || !isAdmin) return;
+    if (!b.dataset.yes) { delAsk = b.dataset.del; repaint(); return; }
+    delAsk = ''; remove(b.dataset.del, repaint);
+  };
 
   /* ----- people ----- */
   function paintAssoc(){
@@ -7128,18 +7372,21 @@ const Inc = (() => {
     const l = [...by.values()].filter(e => !s || lowerOk(e.name, s) || lowerOk(e.emp_id, s)).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).slice(0, 60);
     f.alist.innerHTML = l.length ? l.map(e => `<button type="button" class="prp-i" data-p="${esc(e.id)}" style="display:block;width:100%;text-align:left"><b>${esc(e.name)}</b> <small>${esc(e.emp_id)}</small><p class="hint" style="margin:4px 0 0">${e.n} incident${e.n === 1 ? '' : 's'}${e.last ? ' · last ' + esc(dmy(e.last)) : ''}</p></button>`).join('') : '<p class="hint">Nobody has an incident yet. Search a name to open anyone.</p>';
   }
-  async function openProfile(id){
-    profId = id; f.alist.hidden = true; f.aq.parentNode.hidden = true; f.prof.hidden = false;
-    const p = people.find(x => x.id === id) || { id, name: (rows.find(x => x.associate_id === id) || {}).name || '', emp_id: (rows.find(x => x.associate_id === id) || {}).emp_id || '' };
-    const mine = rows.filter(x => x.associate_id === id).sort((a, b) => a.inc_date < b.inc_date ? 1 : -1);
-    const s = summarize(mine, istDate(0));
+  function paintProfile(){
+    const id = profId, p = people.find(x => x.id === id) || { id, name: (rows.find(x => x.associate_id === id) || {}).name || '', emp_id: (rows.find(x => x.associate_id === id) || {}).emp_id || '' };
+    const mine = rows.filter(x => x.associate_id === id).sort((a, b) => a.inc_date < b.inc_date ? 1 : -1), s = summarize(mine, istDate(0));
+    const keep = g('incLinks') ? g('incLinks').textContent : 'Attendance, breaks and leave (last 90 days): loading…';
     f.prof.innerHTML = `<button type="button" class="mini" data-back="1" style="margin-top:12px">All people</button><h3 style="margin:12px 0 0">${esc(p.name)}</h3><p class="hint">${esc(p.emp_id)}${p.lob ? ' · ' + esc(p.lob) : ''}</p>
       <div class="kpis"><div><b>${s.total}</b><small>Incidents</small></div><div><b>${s.month}</b><small>This month</small></div></div>
-      ${s.byType.map(([k, n]) => `<div class="ib"><span>${esc(k)}</span><i style="width:${Math.max(4, Math.round(n / s.byType[0][1] * 100))}%"></i><b>${n}</b></div>`).join('')}
+      ${s.byType.map(([k, n]) => `<div class="ib"><span>${esc(k)}</span><i style="width:${Math.max(4, Math.round(n / s.byType[0][1] * 100))}%;background:#${colorOf(k)}"></i><b>${n}</b></div>`).join('')}
       ${s.byMonth.length ? `<p class="hint" style="margin-top:10px">By month: ${s.byMonth.map(([k, n]) => `${esc(monthLabel(k))} ${n}`).join(', ')}</p>` : ''}
-      <p class="hint" id="incLinks" style="margin-top:10px">Attendance, breaks and leave (last 90 days): loading…</p>
-      ${mine.slice(0, 10).map(x => itemHtml(x, false)).join('')}
+      <p class="hint" id="incLinks" style="margin-top:10px">${esc(keep)}</p>
+      ${mine.slice(0, 10).map(itemHtml).join('')}
       <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" data-pxl="1"${mine.length ? '' : ' disabled'}>Download Excel</button></div>`;
+  }
+  async function openProfile(id){
+    profId = id; f.alist.hidden = true; f.aq.parentNode.hidden = true; f.prof.hidden = false; paintProfile();
+    const p = people.find(x => x.id === id) || { emp_id: (rows.find(x => x.associate_id === id) || {}).emp_id || '' };
     try {
       const from = istDate(-90), digits = String(p.emp_id).replace(/\D/g, '');
       const [a, b, l] = await Promise.all([
@@ -7157,60 +7404,67 @@ const Inc = (() => {
   /* ----- dashboard ----- */
   function paintDash(){
     ranges(f.range2); const l = inRange(rows, range, istDate(0)), s = summarize(l, istDate(0));
-    const bars = (arr, lab) => arr.length ? arr.map(([k, n]) => `<div class="ib"><span>${esc(lab ? lab(k) : k)}</span><i style="width:${Math.max(4, Math.round(n / arr[0][1] * 100))}%"></i><b>${n}</b></div>`).join('') : '<p class="hint">Nothing yet.</p>';
-    const mx = s.byMonth.reduce((m, x) => Math.max(m, x[1]), 1);
-    f.dash.innerHTML = `<div class="kpis"><div><b>${s.total}</b><small>Incidents</small></div><div><b>${s.month}</b><small>This month</small></div><div><b>${s.people}</b><small>People affected</small></div><div><b>${s.weekend}</b><small>On Sat or Sun</small></div></div>
-      <h3 style="margin:16px 0 0">By type</h3>${bars(s.byType)}<h3 style="margin:16px 0 0">By LOB</h3>${bars(s.byLob)}
-      <h3 style="margin:16px 0 0">Most incidents</h3>${s.top.length ? s.top.map(p => `<div class="ib"><span>${esc(p.name)}</span><i style="width:${Math.max(4, Math.round(p.n / s.top[0].n * 100))}%"></i><b>${p.n}</b></div>`).join('') : '<p class="hint">Nothing yet.</p>'}
-      <h3 style="margin:16px 0 0">By month</h3>${s.byMonth.length ? s.byMonth.map(([k, n]) => `<div class="ib"><span>${esc(monthLabel(k))}</span><i style="width:${Math.max(4, Math.round(n / mx * 100))}%"></i><b>${n}</b></div>`).join('') : '<p class="hint">Nothing yet.</p>'}`;
+    const bar = (label, n, max, color) => `<div class="ib"><span>${esc(label)}</span><i style="width:${Math.max(n ? 4 : 0, Math.round(n / (max || 1) * 100))}%${color ? ';background:#' + color : ''}"></i><b>${n}</b></div>`;
+    const bars = (arr, color) => arr.length ? arr.map(([k, n]) => bar(k, n, arr[0][1], color ? color(k) : '')).join('') : '<p class="hint">Nothing yet.</p>';
+    const H = t => `<h3 style="margin:16px 0 0">${t}</h3>`;
+    const mxD = Math.max.apply(null, s.byDow.map(x => x[1]).concat([1])), mxT = Math.max.apply(null, s.trend.map(x => x[1]).concat([1]));
+    f.dash.innerHTML = `<div class="kpis"><div><b>${s.total}</b><small>Incidents</small></div><div><b>${s.month}</b><small>This month</small></div><div><b>${s.people}</b><small>People affected</small></div><div><b>${s.weekend}</b><small>On Sat or Sun</small></div><div><b>${s.avgPer}</b><small>Average per person</small></div><div><b>${s.noNotice}</b><small>No notice given</small></div></div>
+      ${H('By type')}${bars(s.byType, colorOf)}
+      ${H('Day of week')}${s.byDow.map(([k, n], i) => bar(k, n, mxD, i >= 5 ? 'F8CBAD' : '9DC3E6')).join('')}
+      ${H('Shift timing')}${s.shift.map(([k, n]) => bar(k, n, Math.max.apply(null, s.shift.map(x => x[1]).concat([1])), k === 'Morning' ? 'FFE699' : k === 'Evening' ? 'F4B084' : '9DC3E6')).join('')}
+      ${H('Advance notice')}${s.notice.map(([k, d, n]) => bar(`${k} (${d})`, n, Math.max.apply(null, s.notice.map(x => x[2]).concat([1])), NOTICE_COLOR[k])).join('')}
+      ${H('By LOB')}${s.byLob.length ? s.byLob.map(([k, n, , r]) => bar(`${k} · ${r}`, n, s.byLob[0][1], r === 'Critical' ? 'FF9B9B' : r === 'High' ? 'F8CBAD' : r === 'Medium' ? 'FFE699' : 'C6E0B4')).join('') : '<p class="hint">Nothing yet.</p>'}
+      ${H('Repeat offenders')}${s.repeat.length ? s.repeat.map(p => bar(p.name, p.n, s.repeat[0].n, 'FFE4C4')).join('') : '<p class="hint">Nobody has more than one yet.</p>'}
+      ${H('Best advance notice')}${s.best.length ? s.best.map(p => bar(p.name + ' (avg h)', p.avg, s.best[0].avg, 'C6E0B4')).join('') : '<p class="hint">Nothing yet.</p>'}
+      ${H('Monthly trend')}${s.trend.map(([k, n, d]) => bar(`${monthLabel(k)}${d === 'Up' ? ' ▲' : d === 'Down' ? ' ▼' : ''}`, n, mxT, d === 'Up' ? 'F8CBAD' : d === 'Down' ? 'C6E0B4' : 'DDEBF7')).join('')}`;
     f.xl2.disabled = !l.length;
   }
 
   function paint(){
     [...f.tabs.children].forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-    f.add.hidden = tab !== 'add'; f.listBox.hidden = tab !== 'list'; f.assocBox.hidden = tab !== 'assoc'; f.dashBox.hidden = tab !== 'dash';
-    if (tab === 'list') paintList(); else if (tab === 'assoc') { if (!profId) paintAssoc(); } else if (tab === 'dash') paintDash();
+    f.add.hidden = tab !== 'add'; f.sugBox.hidden = tab !== 'sug'; f.listBox.hidden = tab !== 'list'; f.assocBox.hidden = tab !== 'assoc'; f.dashBox.hidden = tab !== 'dash';
+    if (tab === 'sug') { if (!sugDate) sugDate = istDate(0); paintSug(); loadSug(); } else if (tab === 'list') paintList(); else if (tab === 'assoc') { if (profId) paintProfile(); else paintAssoc(); } else if (tab === 'dash') paintDash();
   }
 
   /* ----- events ----- */
-  f.tabs.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; tab = b.dataset.tab; setMsg(''); paint(); });
+  f.tabs.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; if (editing && b.dataset.tab !== 'add') resetForm(); tab = b.dataset.tab; setMsg(''); paint(); });
   f.find.addEventListener('input', () => { picked = null; dupOk = ''; paintPick(); });
   f.pick.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; picked = people.find(p => p.id === b.dataset.id) || null; f.find.value = picked ? picked.name : ''; paintPick(); fillShift(); });
   f.date.addEventListener('change', () => { dupOk = ''; fillShift(); });
   f.type.addEventListener('change', () => { f.other.hidden = f.type.value !== OTHER; dupOk = ''; });
   f.mail.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; mail = b.dataset.m; [...f.mail.children].forEach(x => x.classList.toggle('on', x === b)); });
   f.save.addEventListener('click', save);
+  f.editCancel.addEventListener('click', () => { resetForm(); setMsg(''); });
+  f.sugDays.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; sugDate = b.dataset.d; paintSug(); loadSug(); });
+  f.sugList.addEventListener('click', e => {
+    const a = e.target.closest('[data-sadd]'); if (a) return addSug([a.dataset.sadd]);
+    const k = e.target.closest('[data-sskip]'); if (k) { sugSkip.add(sugDate + '|' + k.dataset.sskip); paintSug(); }
+  });
+  f.sugAll.addEventListener('click', () => addSug(sugVisible().map(s => s.key)));
   [f.range, f.range2].forEach(el => el.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; range = b.dataset.r; ranges(f.range); ranges(f.range2); if (tab === 'list') paintList(); else paintDash(); }));
   f.q.addEventListener('input', paintList); f.typeF.addEventListener('change', paintList);
-  f.list.addEventListener('click', async e => {
-    const b = e.target.closest('[data-del]'); if (!b || !isAdmin) return;
-    const id = b.dataset.del;
-    if (!b.dataset.yes) { delAsk = id; paintList(); return; }
-    delAsk = '';
-    const r = await sb.from('incidents').delete().eq('id', id).select('id');
-    if (r.error || !(r.data && r.data.length)) { setMsg("Couldn't delete."); paintList(); return; }
-    rows = rows.filter(x => x.id !== id); setMsg('Deleted.', true); paintList();
-  });
+  f.list.addEventListener('click', e => rowAction(e, paintList));
   f.aq.addEventListener('input', paintAssoc);
   f.alist.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) openProfile(b.dataset.p); });
   f.prof.addEventListener('click', e => {
     if (e.target.closest('[data-back]')) return closeProfile();
     if (e.target.closest('[data-pxl]')) {
       const mine = rows.filter(x => x.associate_id === profId), p = mine[0] || {};
-      download(bookOf(mine, `Incidents: ${p.name || ''} (${p.emp_id || ''})`, istDate(0)), `incidents-${String(p.emp_id || 'person').replace(/[^\w-]/g, '')}-${istDate(0)}.xlsx`);
+      download(book(mine, `Incidents: ${p.name || ''} (${p.emp_id || ''})`), `incidents-${String(p.emp_id || 'person').replace(/[^\w-]/g, '')}-${istDate(0)}.xlsx`); return;
     }
+    rowAction(e, paintProfile);
   });
-  f.xl.addEventListener('click', () => { const l = listRows(); if (l.length) download(bookOf(l, 'Incident report', istDate(0)), `incidents-${istDate(0)}.xlsx`); });
-  f.xl2.addEventListener('click', () => { const l = inRange(rows, range, istDate(0)); if (l.length) download(bookOf(l, 'Incident report', istDate(0)), `incident-dashboard-${istDate(0)}.xlsx`); });
+  f.xl.addEventListener('click', () => { const l = listRows(); if (l.length) download(book(l, 'Incident report'), `incidents-${istDate(0)}.xlsx`); });
+  f.xl2.addEventListener('click', () => { const l = inRange(rows, range, istDate(0)); if (l.length) download(book(l, 'Incident report'), `incident-dashboard-${istDate(0)}.xlsx`); });
 
   function init(person){
     me = person; staff = !!person && (person.role === 'admin' || person.role === 'supervisor'); isAdmin = !!person && person.role === 'admin';
-    f.tile.hidden = !staff; rows = []; people = []; loaded = false; tab = 'add'; profId = ''; picked = null; delAsk = '';
+    f.tile.hidden = !staff; rows = []; people = []; tab = 'add'; profId = ''; picked = null; delAsk = ''; editing = ''; sugDate = istDate(0); sugItems = []; sugSkip = new Set();
     paintTypes(); f.date.max = istDate(0); f.date.value = istDate(0); resetForm(); setMsg(''); f.prof.hidden = true; f.alist.hidden = false;
     if (staff) load();
   }
-  function open(){ if (!staff) return; tab = 'add'; f.date.value = istDate(0); f.date.max = istDate(0); paint(); load(); }
-  return { init, open, refresh: () => { if (staff && !g('homeInc').classList.contains('sub-off')) load(); }, TYPES, summarize, inRange, rangeStart, rowOut, HEAD, bookOf };
+  function open(){ if (!staff) return; tab = 'add'; resetForm(); f.date.value = istDate(0); f.date.max = istDate(0); paint(); load(); }
+  return { init, open, refresh: () => { if (staff && !g('homeInc').classList.contains('sub-off')) load(); }, TYPES, summarize, inRange, rangeStart, bookOf, suggest, noticeCat, shiftBucket };
 })();
 
 /* =====================================================================
@@ -8256,7 +8510,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-11.1';
+const BUILD = '2026-12-12.1';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
