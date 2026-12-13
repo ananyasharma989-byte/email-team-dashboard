@@ -7260,7 +7260,7 @@ const Inc = (() => {
     try {
       const [r, p] = await Promise.all([
         sb.from('incidents').select(COLS).order('inc_date', { ascending: false }).order('created_at', { ascending: false }).limit(5000),
-        sb.from('associates').select('id,emp_id,name,team,lob,role,active').eq('role', 'associate').eq('active', true).order('name').limit(1000)
+        sb.from('associates').select('id,emp_id,name,team,lob,role,active').in('role', ['associate', 'supervisor']).eq('active', true).order('name').limit(1000)
       ]);
       if (my !== seq) return;
       if (r.error) throw r.error; if (p.error) throw p.error;
@@ -7277,7 +7277,7 @@ const Inc = (() => {
   function matches(q){ const s = String(q || '').trim().toLowerCase(); if (!s) return []; return people.filter(p => lowerOk(p.name, s) || lowerOk(p.emp_id, s)).slice(0, 6); }
   function paintPick(){
     const m = picked ? [] : matches(f.find.value);
-    f.pick.innerHTML = m.map(p => `<button type="button" data-id="${esc(p.id)}">${esc(p.name)} (${esc(p.emp_id)})</button>`).join('');
+    f.pick.innerHTML = m.map(p => `<button type="button" data-id="${esc(p.id)}">${esc(p.name)} (${esc(p.emp_id)})${p.role === 'supervisor' ? ' · Supervisor' : ''}</button>`).join('');
     f.who.textContent = picked ? `${picked.name} (${picked.emp_id})${picked.lob ? ' · ' + picked.lob : ''}` : '';
   }
   const codeOf = () => f.ss.value && f.se.value ? `${f.ss.value}-${f.se.value}` : '';
@@ -8651,7 +8651,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-13.1';
+const BUILD = '2026-12-13.2';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
