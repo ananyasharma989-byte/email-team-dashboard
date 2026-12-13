@@ -535,6 +535,25 @@
   .bd-today{margin-top:14px;padding:16px;border-radius:18px;background:#DDF6EC;border:1.5px solid #8FE3BF}
   .bd-today b{font-size:16.5px;color:#0D5C43}
   .bd-names{margin:8px 0 12px;font-size:19px;font-weight:700;line-height:1.35}
+  .inc-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 10px;margin-top:8px;scrollbar-width:none}.inc-tabs::-webkit-scrollbar{display:none}
+  .inc-tabs button{flex:0 0 auto;padding:9px 14px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:14px}
+  .inc-tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .inc-badge{display:inline-block;min-width:18px;margin-left:6px;padding:1px 6px;border-radius:99px;background:#E0452E;color:#fff;font-size:12px;line-height:16px;text-align:center}
+  .inc-sec{margin-top:18px}.inc-sec h3{margin:0 0 8px;font-size:15px}
+  .inc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .fld{display:flex;flex-direction:column;gap:5px;min-width:0}.fld span{font-size:13px;font-weight:600;color:#3a3a4a}.fld em{font-style:normal;font-weight:500;color:var(--muted)}
+  .fld input,.fld select,.fld textarea{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);font:inherit;font-size:16px;background:#fff;min-width:0}
+  .fld textarea{min-height:84px;resize:vertical}
+  .inc-picks{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.inc-picks button{padding:8px 13px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font-weight:600;font-size:14px}
+  .inc-who{margin:8px 0 0;font-weight:700}
+  .inc-seg{display:grid;grid-template-columns:1fr 1fr;margin-top:12px;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}.inc-seg button{padding:11px;border:0;background:#fff;font-weight:700;font-size:14px}.inc-seg button.on{background:var(--ink);color:#fff}
+  .inc-primary{width:100%;margin-top:18px;padding:14px;border:0;border-radius:12px;background:var(--ink);color:#fff;font-weight:800;font-size:16px}.inc-primary:disabled{opacity:.45}
+  .inc-btn{padding:8px 14px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:14px}.inc-btn.go{border-color:#2E9E6B;background:#E8F7EF;color:#14683F}.inc-btn.bad{color:#B4372A;border-color:#F0C4BE}
+  .inc-card{border:1.5px solid var(--line);border-left-width:6px;border-radius:14px;padding:12px;margin-top:10px;background:#fff;box-sizing:border-box}.inc-card h4{margin:0;font-size:16px}.sub{color:var(--muted);font-size:13.5px}
+  .inc-pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12.5px;font-weight:700;margin:0 6px 4px 0;color:#1d1a4a}
+  .inc-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .inc-note{margin:10px 0 0;padding:9px 11px;border-radius:10px;background:#FFF4E5;font-size:13.5px}
+  .inc-hist{border-left:4px solid var(--line);padding:9px 11px;margin-top:8px;background:#fafafd;border-radius:0 10px 10px 0}
   .bd-m{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
   .ib{display:grid;grid-template-columns:minmax(90px,38%) 1fr 34px;gap:8px;align-items:center;margin-top:6px;font-size:14px}.ib i{display:block;height:10px;border-radius:99px;background:var(--ink);min-width:2px}.ib b{text-align:right}
   .kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.kpis div{padding:12px;border:1.5px solid var(--line);border-radius:14px;background:#fff}.kpis b{display:block;font-size:22px}.kpis small{color:#6b6b7b}
@@ -1103,51 +1122,57 @@
 
     <div id="homeInc" class="sub-off">
     <button type="button" class="backbtn" id="incBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
-    <section class="card admin-card" aria-labelledby="hInc" style="margin-top:12px">
+    <section class="card admin-card inc" aria-labelledby="hInc" style="margin-top:12px">
       <h2 id="hInc">Incident tracker</h2>
-      <div class="bd-m" id="incTabs" role="group" aria-label="View"><button type="button" data-tab="add" class="on">Add</button><button type="button" data-tab="sug">Suggest</button><button type="button" data-tab="list">List</button><button type="button" data-tab="assoc">People</button><button type="button" data-tab="dash">Dashboard</button></div>
+      <div class="inc-tabs" id="incTabs" role="group" aria-label="Incident views"><button type="button" data-tab="add" class="on">Add</button><button type="button" data-tab="sug">Suggest<span class="inc-badge" id="incBadge" hidden></span></button><button type="button" data-tab="list">List</button><button type="button" data-tab="assoc">People</button><button type="button" data-tab="dash">Dashboard</button><button type="button" data-tab="hist">History</button></div>
       <div id="incAdd">
-        <div class="note" id="incEditBar" hidden style="margin-top:10px">Editing: <b id="incEditWho"></b> <button type="button" class="mini" id="incEditCancel">Cancel edit</button></div>
-        <div class="prp-f">
-          <label class="hint" for="incDate">Date</label><input type="date" id="incDate">
-          <label class="hint" for="incFind">Associate</label><input type="search" id="incFind" placeholder="Search name or ID" autocomplete="off">
-          <div id="incPick" class="bd-m"></div>
-          <p class="hint" id="incWho"></p>
-          <label class="hint" for="incType">Incident type</label><select id="incType"></select>
-          <input type="text" id="incOther" maxlength="60" placeholder="Type the incident" hidden>
-          <label class="hint" for="incSS">Shift start / end</label>
-          <div style="display:flex;gap:8px"><input type="time" id="incSS" aria-label="Shift start"><input type="time" id="incSE" aria-label="Shift end"></div>
-          <label class="hint" for="incIn">In time / out time</label>
-          <div style="display:flex;gap:8px"><input type="time" id="incIn" aria-label="In time"><input type="time" id="incOut" aria-label="Out time"></div>
-          <label class="hint" for="incAdv">Advance notice (hours)</label><input type="number" id="incAdv" min="0" max="999" step="0.5" inputmode="decimal" placeholder="0 if none">
-          <label class="hint" for="incRem">Remarks or reason</label><textarea id="incRem" maxlength="500" placeholder="What happened"></textarea>
-          <div class="bd-m" id="incMail" role="group" aria-label="Mail marked to client"><button type="button" data-m="No" class="on">Mail to client: No</button><button type="button" data-m="Yes">Mail to client: Yes</button></div>
-          <button type="button" class="btn-share" id="incSave" style="padding:12px 22px;margin-top:12px">Save incident</button>
-        </div>
+        <div class="inc-note" id="incEditBar" hidden>Editing <b id="incEditWho"></b><div class="inc-actions"><button type="button" class="inc-btn" id="incEditCancel">Cancel edit</button></div></div>
+        <div class="inc-sec"><h3>Who and when</h3>
+          <div class="inc-grid"><label class="fld"><span>Date</span><input type="date" id="incDate"></label><label class="fld"><span>Associate</span><input type="search" id="incFind" placeholder="Name or ID" autocomplete="off"></label></div>
+          <div id="incPick" class="inc-picks"></div><p class="inc-who" id="incWho"></p></div>
+        <div class="inc-sec"><h3>What happened</h3>
+          <label class="fld"><span>Incident type</span><select id="incType"></select></label>
+          <label class="fld" style="margin-top:8px"><input type="text" id="incOther" maxlength="60" placeholder="Type the incident" hidden></label></div>
+        <div class="inc-sec"><h3>Timing</h3>
+          <div class="inc-grid">
+            <label class="fld"><span>Shift start</span><input type="time" id="incSS"></label><label class="fld"><span>Shift end</span><input type="time" id="incSE"></label>
+            <label class="fld"><span>In time</span><input type="time" id="incIn"></label><label class="fld"><span>Out time</span><input type="time" id="incOut"></label>
+            <label class="fld"><span>Informed on <em>(optional)</em></span><input type="datetime-local" id="incInf"></label><label class="fld"><span>Advance notice (hours)</span><input type="number" id="incAdv" min="0" max="999" step="0.5" inputmode="decimal" placeholder="Fills from informed time"></label>
+          </div></div>
+        <div class="inc-sec"><h3>Details</h3>
+          <label class="fld"><span>Remarks or reason <em>(required)</em></span><textarea id="incRem" maxlength="500" placeholder="What happened"></textarea></label>
+          <div class="inc-seg" id="incMail" role="group" aria-label="Mail marked to client"><button type="button" data-m="No" class="on">Mail to client: No</button><button type="button" data-m="Yes">Mail to client: Yes</button></div></div>
+        <button type="button" class="inc-primary" id="incSave">Save incident</button>
       </div>
       <div id="incSugBox" hidden>
-        <p class="hint">Found from attendance, absence replies, leave requests, the roster and shift changes. Nothing is saved until you add it.</p>
+        <p class="sub" style="margin:12px 0 0">Found from attendance, absence replies, leave requests, the roster and shift changes. Nothing is saved until you add it.</p>
         <div class="bd-m" id="incSugDays" role="group" aria-label="Day"></div>
-        <p class="hint" id="incSugStat"></p>
+        <p class="sub" id="incSugStat" style="margin-top:10px"></p>
         <div id="incSugList"></div>
-        <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="incSugAll" hidden>Add all</button></div>
+        <button type="button" class="inc-primary" id="incSugAll" hidden>Add all</button>
       </div>
       <div id="incListBox" hidden>
         <div class="bd-m" id="incRange" role="group" aria-label="Period"></div>
-        <div class="prp-f"><input type="search" id="incQ" placeholder="Search name, ID or remarks" autocomplete="off"><select id="incTypeF" aria-label="Type"></select></div>
-        <p class="hint" id="incStat"></p>
+        <div class="inc-grid" style="margin-top:10px"><label class="fld"><span>Search</span><input type="search" id="incQ" placeholder="Name, ID or remarks" autocomplete="off"></label><label class="fld"><span>Type</span><select id="incTypeF"></select></label></div>
+        <p class="sub" id="incStat" style="margin-top:10px"></p>
         <div id="incList"></div>
-        <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="incXl">Download Excel</button></div>
+        <button type="button" class="inc-primary" id="incXl">Download Excel</button>
       </div>
       <div id="incAssocBox" hidden>
-        <div class="prp-f"><input type="search" id="incAQ" placeholder="Search name or ID" autocomplete="off"></div>
+        <div style="margin-top:12px"><label class="fld"><span>Find a person</span><input type="search" id="incAQ" placeholder="Name or ID" autocomplete="off"></label></div>
         <div id="incAList"></div>
         <div id="incProf" hidden></div>
       </div>
       <div id="incDashBox" hidden>
         <div class="bd-m" id="incRange2" role="group" aria-label="Period"></div>
         <div id="incDash"></div>
-        <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" id="incXl2">Download Excel</button></div>
+        <button type="button" class="inc-primary" id="incXl2">Download Excel</button>
+      </div>
+      <div id="incHistBox" hidden>
+        <p class="sub" style="margin:12px 0 0">Every add, edit, removal and restore is recorded here with who did it and when. Nobody can change this record.</p>
+        <div class="bd-m" id="incHistSub" role="group" aria-label="History view"></div>
+        <div class="inc-grid" id="incHistFilter" style="margin-top:10px"><label class="fld"><span>Action</span><select id="incHistAct"><option value="">All</option><option value="added">Added</option><option value="edited">Edited</option><option value="removed">Removed</option><option value="restored">Brought back</option><option value="deleted">Deleted for good</option></select></label><label class="fld"><span>Search</span><input type="search" id="incHistQ" placeholder="Person or who did it" autocomplete="off"></label></div>
+        <div id="incHistList"></div>
       </div>
       <p class="upd-msg" id="incMsg" role="status" aria-live="polite"></p>
     </section>
@@ -4327,9 +4352,22 @@ const Attendance = (() => {
           (mk ? `<div class="at-x"><div class="at-st"><button type="button" data-st="awaited" aria-pressed="${mk.status !== 'received' && mk.status !== 'late'}">Information awaited</button><button type="button" data-st="received" aria-pressed="${mk.status === 'received'}">Information received</button><button type="button" data-st="late" aria-pressed="${mk.status === 'late'}">Late – informed</button></div>${replyHtml(r.id, mk)}<input class="at-note" type="text" maxlength="120" autocomplete="off" placeholder="${mk.status === 'late' ? 'Expected time, e.g. 11:30 (optional)' : 'Remark (optional)'}" value="${esc(mk.note || '')}">${mk.status === 'late' ? `<div class="share-btns" style="margin-top:8px"><button type="button" class="btn-share" data-rep="${esc(r.id)}">Reported now – share</button></div>` : ''}${pickHtml(r.id, r.code)}</div>` : '') + '</li>';
       }).join('') + '</ul>';
     }).join('');
-    f.lists.innerHTML += movedAway() + voiceHtml();
+    f.lists.innerHTML += movedAway() + voiceHtml() + supHtml();
     f.rem.value = remarks[slot] || '';
     scheduleImage();
+  }
+
+  /* supervisors: marked here only so they must give their reason; never counted in team numbers, text or picture */
+  function supers(){
+    const ids = new Set(); procsIn(slot).forEach(p => (grp()[p.team] || []).forEach(r => ids.add(r.id)));
+    return people.filter(p => p.active && p.role === 'supervisor' && p.id !== (me && me.id) && !ids.has(p.id)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  }
+  function supHtml(){
+    const l = supers(); if (!l.length) return '';
+    const marks = marksFor();
+    return `<h3 class="tl-h" style="margin-top:18px">Supervisors</h3><p class="note" style="margin-top:0">Not counted in team numbers, the text or the picture. If a supervisor has not reported, mark them. They must write their reason before they can use the app.</p><ul class="tl" id="suplist">` + l.map(r => { const mk = marks[r.id];
+      return `<li class="at-p ${mk ? 'off' : 'on'}" data-id="${esc(r.id)}"><button type="button" class="at-t" aria-pressed="${!mk}"><span class="at-box"></span><span class="n">${esc(r.name)}</span></button>` +
+        (mk ? `<div class="at-x"><div class="at-st"><button type="button" data-st="awaited" aria-pressed="${mk.status !== 'received' && mk.status !== 'late'}">Information awaited</button><button type="button" data-st="received" aria-pressed="${mk.status === 'received'}">Information received</button><button type="button" data-st="late" aria-pressed="${mk.status === 'late'}">Late – informed</button></div>${replyHtml(r.id, mk)}<input class="at-note" type="text" maxlength="120" autocomplete="off" placeholder="Remark (optional)" value="${esc(mk.note || '')}"></div>` : '') + '</li>'; }).join('') + '</ul>';
   }
 
   function voiceHtml(){
@@ -4420,7 +4458,7 @@ const Attendance = (() => {
     setMsg(''); f.tiles.innerHTML = ''; f.lists.innerHTML = '<p class="note">Loading…</p>'; f.bottom.hidden = true;
     try {
       let [a, r, p, k, q] = await Promise.all([
-        sb.from('associates').select('id,name,team,active'),
+        sb.from('associates').select('id,name,team,active,role'),
         sb.from('roster_days').select('associate_id,code').eq('roster_date', date).limit(2000),
         sb.from('attendance_posts').select('slot,remarks,voice').eq('att_date', date),
         sb.from('attendance_marks').select('slot,associate_id,status,note').eq('att_date', date).limit(2000),
@@ -4456,6 +4494,7 @@ const Attendance = (() => {
     try {
       const marks = marksFor(), gr = grp();
       const ids = new Set(); procsIn(sl).forEach(p => gr[p.team].forEach(r => ids.add(r.id)));
+      supers().forEach(r => ids.add(r.id));
       const rows = Object.keys(marks).filter(id => ids.has(id)).map(id => ({ att_date: d, slot: sl, associate_id: id, status: marks[id].status || 'awaited', note: (marks[id].note || '').trim() || null }));
       const del = await sb.from('attendance_marks').delete().eq('att_date', d).eq('slot', sl);
       if (del.error) throw del.error;
@@ -7044,11 +7083,12 @@ const Xl = (() => {
    ===================================================================== */
 const Inc = (() => {
   const g = id => document.getElementById(id);
-  const f = { tile: g('tileInc'), sub: g('tileIncSub'), tabs: g('incTabs'), add: g('incAdd'), sugBox: g('incSugBox'), listBox: g('incListBox'), assocBox: g('incAssocBox'), dashBox: g('incDashBox'),
-              date: g('incDate'), find: g('incFind'), pick: g('incPick'), who: g('incWho'), type: g('incType'), other: g('incOther'), ss: g('incSS'), se: g('incSE'), tin: g('incIn'), tout: g('incOut'), adv: g('incAdv'), rem: g('incRem'), mail: g('incMail'), save: g('incSave'), editBar: g('incEditBar'), editWho: g('incEditWho'), editCancel: g('incEditCancel'),
+  const f = { tile: g('tileInc'), sub: g('tileIncSub'), tabs: g('incTabs'), badge: g('incBadge'), add: g('incAdd'), sugBox: g('incSugBox'), listBox: g('incListBox'), assocBox: g('incAssocBox'), dashBox: g('incDashBox'), histBox: g('incHistBox'),
+              date: g('incDate'), find: g('incFind'), pick: g('incPick'), who: g('incWho'), type: g('incType'), other: g('incOther'), ss: g('incSS'), se: g('incSE'), tin: g('incIn'), tout: g('incOut'), inf: g('incInf'), adv: g('incAdv'), rem: g('incRem'), mail: g('incMail'), save: g('incSave'), editBar: g('incEditBar'), editWho: g('incEditWho'), editCancel: g('incEditCancel'),
               sugDays: g('incSugDays'), sugStat: g('incSugStat'), sugList: g('incSugList'), sugAll: g('incSugAll'),
               range: g('incRange'), range2: g('incRange2'), q: g('incQ'), typeF: g('incTypeF'), stat: g('incStat'), list: g('incList'), xl: g('incXl'), xl2: g('incXl2'),
-              aq: g('incAQ'), alist: g('incAList'), prof: g('incProf'), dash: g('incDash'), msg: g('incMsg') };
+              aq: g('incAQ'), alist: g('incAList'), prof: g('incProf'), dash: g('incDash'), msg: g('incMsg'),
+              histSub: g('incHistSub'), histFilter: g('incHistFilter'), histAct: g('incHistAct'), histQ: g('incHistQ'), histList: g('incHistList') };
   const TYPES = ['Unplanned Leave', 'Late Coming', 'Absent / No Show', 'Early Leaving', 'Access card missing', 'Shift Change (not reported for actual shift)', 'System got logged out', 'Cab Delay', 'Improper attire / Casuals on Weekday', 'Sent to Sick room / Services removed'];
   const OTHER = 'Other', SHIFT_CHANGE = TYPES[5];
   const COLOR = { 'Unplanned Leave': 'F4B084', 'Late Coming': 'FFE699', 'Absent / No Show': 'FF9B9B', 'Early Leaving': 'CDB4DB', 'Access card missing': 'BDD7EE', [SHIFT_CHANGE]: 'C6E0B4', 'System got logged out': '9DC3E6', 'Cab Delay': 'F8CBAD', 'Improper attire / Casuals on Weekday': 'D9EAD3', 'Sent to Sick room / Services removed': 'F9C6D4', Other: 'D9D9D9' };
@@ -7057,8 +7097,8 @@ const Inc = (() => {
   const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const WD3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const RE = /^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/;
-  const COLS = 'id,inc_date,associate_id,emp_id,name,lob,inc_type,shift_start,shift_end,in_time,out_time,advance_hours,remarks,mail_client,created_by_name,created_at';
-  let me = null, staff = false, isAdmin = false, people = [], rows = [], tab = 'add', range = 'month', picked = null, mail = 'No', seq = 0, dupOk = '', profId = '', editing = '', delAsk = '', sugDate = '', sugItems = [], sugSkip = new Set(), sugSeq = 0, sugBusy = false;
+  const COLS = 'id,inc_date,associate_id,emp_id,name,lob,inc_type,shift_start,shift_end,in_time,out_time,advance_hours,remarks,mail_client,created_by_name,created_at,voided_at,voided_by_name,void_reason';
+  let me = null, staff = false, isAdmin = false, people = [], rows = [], removed = [], hist = [], tab = 'add', range = 'month', picked = null, mail = 'No', seq = 0, histSeq = 0, dupOk = '', profId = '', editing = '', delAsk = '', remAsk = '', remText = '', histView = 'log', sugDate = '', sugItems = [], sugSkip = new Set(), sugSeq = 0, sugBusy = false, todayN = 0;
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
@@ -7112,16 +7152,23 @@ const Inc = (() => {
 
   /* ----- pure: incidents the app can already see in its own data for one day ----- */
   function startMs(date, code){ const s = shiftOf(code); return s ? Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10), +s.s.slice(0, 2), +s.s.slice(3, 5)) - 330 * 60000 : null; }
+  /* hours between the time the person informed (IST, 'YYYY-MM-DDTHH:MM') and the shift start; null if either is missing */
+  function adviceFrom(date, code, informed){
+    const st = startMs(date, code); if (st == null || !informed) return null;
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(informed); if (!m) return null;
+    const inf = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - 330 * 60000;
+    return Math.max(0, r1((st - inf) / 3600000));
+  }
   function suggest(c){
     const out = [], have = new Set(c.existing.filter(x => x.inc_date === c.date).map(x => x.associate_id + '|' + x.inc_type));
     c.people.forEach(p => {
       const mk = c.marks.get(p.id), rp = c.replies.get(p.id), rc = c.roster.get(p.id) || '', ov = c.over.get(p.id) || '', code = ov || rc;
-      const put = (type, extra) => { if (have.has(p.id + '|' + type)) return true; const sh = shiftOf(code); out.push(Object.assign({ key: p.id + '|' + type, id: p.id, emp_id: p.emp_id, name: p.name, lob: p.lob || null, type, shift_start: sh ? sh.s : null, shift_end: sh ? sh.e : null, advance_hours: null, remarks: '', why: '' }, extra)); return true; };
+      const put = (type, extra) => { if (have.has(p.id + '|' + type)) return true; const sh = shiftOf(code); const o = Object.assign({ key: p.id + '|' + type, id: p.id, emp_id: p.emp_id, name: p.name, lob: p.lob || null, type, shift_start: sh ? sh.s : null, shift_end: sh ? sh.e : null, advance_hours: null, remarks: '', why: '' }, extra); if (!String(o.remarks || '').trim()) o.remarks = o.why || type; out.push(o); return true; };
       let done = false;
-      if (mk && mk.status === 'late') done = put('Late Coming', { remarks: `Informed late${mk.note ? ', expected ' + mk.note : ''}`, why: 'Attendance: late, informed' });
+      if (mk && mk.status === 'late') done = put('Late Coming', { remarks: `Informed late${mk.note ? ', expected ' + mk.note : ''}`, why: 'Late at attendance; informed' });
       else if (mk) {
         const informed = mk.status === 'received' || !!(rp && rp.informed);
-        done = put(informed ? 'Unplanned Leave' : 'Absent / No Show', { remarks: rp ? `${rp.reason || ''}${rp.informed && rp.informed_to ? ` (informed ${rp.informed_to})` : ''}`.trim() : (mk.note || ''), why: `Attendance: not reported, ${informed ? 'informed' : 'no information'}` });
+        done = put(informed ? 'Unplanned Leave' : 'Absent / No Show', { remarks: [rp ? `${rp.reason || ''}${rp.informed && rp.informed_to ? ` (informed ${rp.informed_to})` : ''}`.trim() : '', mk.note || ''].filter(Boolean).join('. '), why: informed ? 'Not reported at attendance; information received' : 'Not reported at attendance; no information received' });
       }
       if (!done) {
         const lv = (c.leaves || []).find(l => l.associate_id === p.id && l.kind === 'leave' && l.status !== 'cancelled' && l.from_date <= c.date && l.to_date >= c.date), st = startMs(c.date, code);
@@ -7204,6 +7251,9 @@ const Inc = (() => {
   const book = (list, title) => bookOf(list, title, istDate(0), people.length);
 
   /* ----- loading ----- */
+  const needSql = t => /incidents|incident_log|voided|void_reason|relation|schema cache|does not exist/i.test(String(t || ''));
+  const sqlMsg = e => needSql(e && e.message) ? 'Run the Step 45 and Step 46 SQL in Supabase first.' : null;
+  const fresh = () => { f.sub.textContent = rows.length ? `${summarize(rows, istDate(0)).month} this month` : 'Log and review incidents'; };
   async function load(){
     if (!staff) return;
     const my = ++seq;
@@ -7214,25 +7264,26 @@ const Inc = (() => {
       ]);
       if (my !== seq) return;
       if (r.error) throw r.error; if (p.error) throw p.error;
-      rows = r.data || []; people = p.data || []; setMsg('');
-      f.sub.textContent = rows.length ? `${summarize(rows, istDate(0)).month} this month` : 'Log and review incidents';
-      paint();
-    } catch (e) {
-      const t = String((e && e.message) || '');
-      setMsg(/incidents|relation|schema cache|does not exist/i.test(t) ? 'Run the Step 45 SQL in Supabase first.' : "Couldn't load incidents. Check your internet and try again.");
-    }
+      const all = r.data || []; rows = all.filter(x => !x.voided_at); removed = all.filter(x => x.voided_at); people = p.data || []; setMsg('');
+      fresh(); paint(); badge();
+    } catch (e) { setMsg(sqlMsg(e) || "Couldn't load incidents. Check your internet and try again."); }
   }
 
   /* ----- add and edit form ----- */
   function paintTypes(){
-    f.type.innerHTML = TYPES.concat([OTHER]).map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
-    f.typeF.innerHTML = '<option value="">All types</option>' + TYPES.concat([OTHER]).map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+    const o = TYPES.concat([OTHER]).map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+    f.type.innerHTML = o; f.typeF.innerHTML = '<option value="">All types</option>' + o;
   }
   function matches(q){ const s = String(q || '').trim().toLowerCase(); if (!s) return []; return people.filter(p => lowerOk(p.name, s) || lowerOk(p.emp_id, s)).slice(0, 6); }
   function paintPick(){
     const m = picked ? [] : matches(f.find.value);
     f.pick.innerHTML = m.map(p => `<button type="button" data-id="${esc(p.id)}">${esc(p.name)} (${esc(p.emp_id)})</button>`).join('');
     f.who.textContent = picked ? `${picked.name} (${picked.emp_id})${picked.lob ? ' · ' + picked.lob : ''}` : '';
+  }
+  const codeOf = () => f.ss.value && f.se.value ? `${f.ss.value}-${f.se.value}` : '';
+  function autoAdv(){
+    if (f.type.value === 'Absent / No Show' && f.adv.value === '' && !f.inf.value) { f.adv.value = 0; return; }
+    const h = adviceFrom(f.date.value, codeOf(), f.inf.value); if (h != null) f.adv.value = h;
   }
   async function fillShift(){
     if (!picked || !f.date.value || editing) return;
@@ -7242,12 +7293,12 @@ const Inc = (() => {
       const ov = await Ovr.one(id, d);
       if (!picked || picked.id !== id || f.date.value !== d) return;
       const code = ov || (r.data && r.data[0] && r.data[0].code) || '', m = RE.exec(code);
-      f.ss.value = m ? `${m[1]}:${m[2]}` : ''; f.se.value = m ? `${m[3]}:${m[4]}` : '';
+      f.ss.value = m ? `${m[1]}:${m[2]}` : ''; f.se.value = m ? `${m[3]}:${m[4]}` : ''; autoAdv();
     } catch (e) {}
   }
   function resetForm(){
     editing = ''; f.editBar.hidden = true; f.save.textContent = 'Save incident';
-    picked = null; f.find.value = ''; f.find.disabled = false; f.rem.value = ''; f.adv.value = ''; f.ss.value = f.se.value = f.tin.value = f.tout.value = ''; f.other.value = ''; f.other.hidden = true; f.type.selectedIndex = 0;
+    picked = null; f.find.value = ''; f.find.disabled = false; f.rem.value = ''; f.adv.value = ''; f.inf.value = ''; f.ss.value = f.se.value = f.tin.value = f.tout.value = ''; f.other.value = ''; f.other.hidden = true; f.type.selectedIndex = 0;
     mail = 'No'; [...f.mail.children].forEach(b => b.classList.toggle('on', b.dataset.m === mail)); dupOk = ''; paintPick();
   }
   function startEdit(id){
@@ -7267,11 +7318,12 @@ const Inc = (() => {
     if (!date || date > today) return setMsg('Pick the incident date (today or earlier).');
     const type = f.type.value === OTHER ? f.other.value.trim() : f.type.value;
     if (!type) return setMsg('Type the incident.');
+    if (f.rem.value.trim().length < 3) return setMsg('Remarks are required. Write what happened.');
     const key = `${picked.id}|${date}|${type}`;
     if (!editing && rows.some(x => x.associate_id === picked.id && x.inc_date === date && x.inc_type === type) && dupOk !== key) { dupOk = key; return setMsg('This incident is already logged for this person and date. Tap Save again to add it anyway.'); }
     f.save.disabled = true; setMsg('Saving…');
     const adv = f.adv.value === '' ? null : Math.max(0, Math.min(999, Number(f.adv.value)));
-    const rec = { inc_date: date, associate_id: picked.id, emp_id: picked.emp_id, name: picked.name, lob: picked.lob || null, inc_type: type.slice(0, 60), shift_start: f.ss.value || null, shift_end: f.se.value || null, in_time: f.tin.value || null, out_time: f.tout.value || null, advance_hours: isFinite(adv) ? adv : null, remarks: f.rem.value.trim().slice(0, 500) || null, mail_client: mail };
+    const rec = { inc_date: date, associate_id: picked.id, emp_id: picked.emp_id, name: picked.name, lob: picked.lob || null, inc_type: type.slice(0, 60), shift_start: f.ss.value || null, shift_end: f.se.value || null, in_time: f.tin.value || null, out_time: f.tout.value || null, advance_hours: isFinite(adv) ? adv : null, remarks: f.rem.value.trim().slice(0, 500), mail_client: mail };
     try {
       if (editing) {
         const r = await sb.from('incidents').update(rec).eq('id', editing).select(COLS);
@@ -7284,23 +7336,41 @@ const Inc = (() => {
         rows.unshift((r.data && r.data[0]) || Object.assign({ created_at: new Date().toISOString() }, rec));
         setMsg(`Saved: ${picked.name}, ${type}.`, true);
       }
-      resetForm(); f.sub.textContent = `${summarize(rows, today).month} this month`;
-    } catch (e) {
-      const t = String((e && e.message) || '');
-      setMsg(/incidents|relation|schema cache|does not exist/i.test(t) ? 'Run the Step 45 SQL in Supabase first.' : "Couldn't save. Check your internet and try again.");
-    }
+      resetForm(); fresh();
+    } catch (e) { setMsg(sqlMsg(e) || "Couldn't save. Check your internet and try again."); }
     f.save.disabled = false;
   }
-  async function remove(id, repaint){
+
+  /* ----- remove, restore, delete for good ----- */
+  async function removeOne(id, reason){
+    const stamp0 = new Date().toISOString();
+    const r = await sb.from('incidents').update({ voided_at: stamp0, voided_by: me.id, voided_by_name: me.name, void_reason: reason }).eq('id', id).select(COLS);
+    if (r.error || !(r.data && r.data.length)) { setMsg(sqlMsg(r.error) || "Couldn't remove. Try again."); return false; }
+    const x = rows.find(y => y.id === id); rows = rows.filter(y => y.id !== id); removed.unshift(Object.assign({}, x, r.data[0])); fresh(); setMsg('Removed. It stays in History.', true); return true;
+  }
+  async function restoreOne(id){
+    const r = await sb.from('incidents').update({ voided_at: null, voided_by: null, voided_by_name: null, void_reason: null }).eq('id', id).select(COLS);
+    if (r.error || !(r.data && r.data.length)) { setMsg('Only an admin can bring an incident back.'); return; }
+    const x = removed.find(y => y.id === id); removed = removed.filter(y => y.id !== id); rows.unshift(Object.assign({}, x, r.data[0])); fresh(); setMsg('Brought back.', true);
+  }
+  async function purgeOne(id){
     const r = await sb.from('incidents').delete().eq('id', id).select('id');
-    if (r.error || !(r.data && r.data.length)) { setMsg("Couldn't delete."); repaint(); return; }
-    rows = rows.filter(x => x.id !== id); setMsg('Deleted.', true); repaint();
+    if (r.error || !(r.data && r.data.length)) { setMsg("Couldn't delete."); return; }
+    removed = removed.filter(y => y.id !== id); setMsg('Deleted for good. The history keeps a record.', true);
   }
 
   /* ----- suggestions ----- */
-  async function loadSug(){
-    if (!staff || !people.length) { sugItems = []; paintSug(); return; }
-    const d = sugDate, my = ++sugSeq; f.sugStat.textContent = 'Checking…';
+  const sugState = new Map();   // key -> { type, remarks, inf }
+  const sugOf = s => { const k = sugDate + '|' + s.key; if (!sugState.has(k)) sugState.set(k, { type: s.type, remarks: s.remarks, inf: '' }); return sugState.get(k); };
+  function sugAdv(s){
+    const st = sugOf(s), code = s.shift_start && s.shift_end ? `${s.shift_start}-${s.shift_end}` : '';
+    if (st.type === 'Absent / No Show') return 0;
+    const h = adviceFrom(sugDate, code, st.inf); if (h != null) return h;
+    return s.advance_hours;
+  }
+  async function loadSug(date, quiet){
+    if (!staff || !people.length) { sugItems = []; if (!quiet) paintSug(); badge(); return; }
+    const d = date || sugDate, my = ++sugSeq; if (!quiet) f.sugStat.textContent = 'Checking…';
     try {
       const [rd, ov, mk, rp, lv] = await Promise.all([
         sb.from('roster_days').select('associate_id,code').eq('roster_date', d).limit(3000),
@@ -7312,56 +7382,92 @@ const Inc = (() => {
       if (my !== sugSeq) return;
       const first = r => { if (r.error) throw r.error; return r.data || []; };
       const mp = (arr, fn) => { const m = new Map(); arr.forEach(x => { if (!m.has(x.associate_id) || fn) m.set(x.associate_id, fn ? fn(m.get(x.associate_id), x) : x); }); return m; };
-      /* if a person has several marks, "not reported" beats "late" */
       const marks = mp(first(mk), (a, b) => !a || (a.status === 'late' && b.status !== 'late') ? b : a);
-      sugItems = suggest({ date: d, people, roster: new Map(first(rd).map(x => [x.associate_id, x.code])), over: new Map(first(ov).map(x => [x.associate_id, x.code])), marks, replies: mp(first(rp)), leaves: first(lv), existing: rows });
-      paintSug();
-    } catch (e) { if (my === sugSeq) { sugItems = []; f.sugStat.textContent = "Couldn't check. Check your internet and try again."; f.sugList.innerHTML = ''; f.sugAll.hidden = true; } }
+      const list = suggest({ date: d, people, roster: new Map(first(rd).map(x => [x.associate_id, x.code])), over: new Map(first(ov).map(x => [x.associate_id, x.code])), marks, replies: mp(first(rp)), leaves: first(lv), existing: rows });
+      if (d === sugDate) sugItems = list;
+      if (d === istDate(0)) todayN = list.length;
+      if (!quiet) paintSug(); badge();
+    } catch (e) { if (my === sugSeq && !quiet) { sugItems = []; f.sugStat.textContent = "Couldn't check. Check your internet and try again."; f.sugList.innerHTML = ''; f.sugAll.hidden = true; } }
   }
-  const sugVisible = () => sugItems.filter(s => !sugSkip.has(sugDate + '|' + s.key) && !rows.some(x => x.associate_id === s.id && x.inc_date === sugDate && x.inc_type === s.type));
-  const recOfSug = s => ({ inc_date: sugDate, associate_id: s.id, emp_id: s.emp_id, name: s.name, lob: s.lob, inc_type: s.type, shift_start: s.shift_start, shift_end: s.shift_end, in_time: null, out_time: null, advance_hours: s.advance_hours, remarks: (s.remarks || '').slice(0, 500) || null, mail_client: 'No', created_by: me.id, created_by_name: me.name });
+  function badge(){
+    const n = sugVisible().length + (sugDate === istDate(0) ? 0 : 0);
+    const c = tab === 'sug' || sugDate === istDate(0) ? n : todayN;
+    f.badge.hidden = !c; f.badge.textContent = c;
+  }
+  const sugVisible = () => sugItems.filter(s => !sugSkip.has(sugDate + '|' + s.key) && !rows.some(x => x.associate_id === s.id && x.inc_date === sugDate && x.inc_type === sugOf(s).type));
+  function recOfSug(s){
+    const st = sugOf(s), adv = sugAdv(s);
+    return { inc_date: sugDate, associate_id: s.id, emp_id: s.emp_id, name: s.name, lob: s.lob, inc_type: st.type, shift_start: s.shift_start, shift_end: s.shift_end, in_time: null, out_time: null, advance_hours: adv == null ? null : adv, remarks: (st.remarks || '').trim().slice(0, 500) || s.why || 'Added from suggestion', mail_client: 'No', created_by: me.id, created_by_name: me.name };
+  }
   function paintSug(){
     f.sugDays.innerHTML = [0, -1, -2].map(n => { const d = istDate(n); return `<button type="button" data-d="${d}" class="${d === sugDate ? 'on' : ''}">${n === 0 ? 'Today' : n === -1 ? 'Yesterday' : dmy(d).slice(0, -5)}</button>`; }).join('');
     const l = sugVisible();
-    f.sugStat.textContent = l.length ? `${l.length} to review. Check each one, change the type later if needed.` : 'Nothing to add for this day.';
+    f.sugStat.textContent = l.length ? `${l.length} to review. Check the type and remarks, then add.` : 'Nothing to add for this day.';
     f.sugAll.hidden = !l.length; f.sugAll.textContent = `Add all (${l.length})`;
-    f.sugList.innerHTML = l.map(s => `<div class="prp-i" style="border-left:6px solid #${colorOf(s.type)}"><div class="prp-h"><div><b>${esc(s.name)}</b><small>${esc(s.emp_id)}${s.lob ? ' · ' + esc(s.lob) : ''}</small></div></div><p style="margin:6px 0 0"><b>${esc(s.type)}</b>${s.shift_start ? ` · Shift ${esc(s.shift_start)}-${esc(s.shift_end)}` : ''}${s.advance_hours != null ? ` · Notice ${esc(s.advance_hours)} h` : ''}</p>${s.remarks ? `<p style="margin:4px 0 0">${esc(s.remarks)}</p>` : ''}<p class="hint" style="margin:4px 0 0">${esc(s.why)}</p><div class="share-btns" style="margin-top:8px"><button type="button" class="mini go" data-sadd="${esc(s.key)}">Add as incident</button><button type="button" class="mini" data-sskip="${esc(s.key)}">Skip</button></div></div>`).join('');
+    f.sugList.innerHTML = l.map(s => { const st = sugOf(s), adv = sugAdv(s), k = esc(s.key);
+      const needsInf = st.type !== 'Absent / No Show' && adv == null;
+      return `<div class="inc-card" data-k="${k}" style="border-left-color:#${colorOf(st.type)}"><h4>${esc(s.name)}</h4><div class="sub">${esc(s.emp_id)}${s.lob ? ' · ' + esc(s.lob) : ''}${s.shift_start ? ` · Shift ${esc(s.shift_start)}-${esc(s.shift_end)}` : ''}</div>
+        <div class="sub" style="margin-top:4px">${esc(s.why)}</div>
+        <label class="fld" style="margin-top:10px"><span>Incident type</span><select data-stype>${TYPES.map(t => `<option value="${esc(t)}"${t === st.type ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+        <label class="fld" style="margin-top:8px"><span>Remarks <em>(required)</em></span><textarea data-srem rows="2" maxlength="500">${esc(st.remarks)}</textarea></label>
+        <div class="inc-grid" style="margin-top:8px"><label class="fld"><span>Informed on <em>(optional)</em></span><input type="datetime-local" data-sinf value="${esc(st.inf)}"></label><div class="fld"><span>Advance notice</span><b data-sadv style="padding:11px 0">${adv == null ? 'Not known' : adv + ' h'}</b></div></div>
+        ${needsInf ? '<p class="sub" data-sneed style="margin:6px 0 0">Add the informed time to fill the advance notice.</p>' : ''}
+        <div class="inc-actions"><button type="button" class="inc-btn go" data-sadd="${k}">Add as incident</button><button type="button" class="inc-btn" data-sskip="${k}">Skip</button></div></div>`; }).join('');
   }
   async function addSug(keys){
     if (sugBusy) return; const list = sugVisible().filter(s => keys.indexOf(s.key) >= 0); if (!list.length) return;
+    const bad = list.find(s => (sugOf(s).remarks || '').trim().length < 3); if (bad) { setMsg(`Write the remarks for ${bad.name}.`); return; }
     sugBusy = true; setMsg('Saving…');
     try {
       const r = await sb.from('incidents').insert(list.map(recOfSug)).select(COLS);
       if (r.error) throw r.error;
-      (r.data || []).forEach(x => rows.unshift(x)); setMsg(`${list.length} incident${list.length === 1 ? '' : 's'} added.`, true);
-      f.sub.textContent = `${summarize(rows, istDate(0)).month} this month`;
-    } catch (e) { setMsg(/incidents|relation|schema cache|does not exist/i.test(String((e && e.message) || '')) ? 'Run the Step 45 SQL in Supabase first.' : "Couldn't add. Check your internet and try again."); }
-    sugBusy = false; paintSug();
+      (r.data || []).forEach(x => rows.unshift(x)); setMsg(`${list.length} incident${list.length === 1 ? '' : 's'} added.`, true); fresh();
+    } catch (e) { setMsg(sqlMsg(e) || "Couldn't add. Check your internet and try again."); }
+    sugBusy = false; paintSug(); badge();
   }
 
-  /* ----- list ----- */
+  /* ----- cards, list ----- */
   function ranges(el){ el.innerHTML = [['month', 'This month'], ['3m', 'Last 3 months'], ['all', 'All']].map(([k, t]) => `<button type="button" data-r="${k}" class="${range === k ? 'on' : ''}">${t}</button>`).join(''); }
   function listRows(){
     const q = f.q.value.trim().toLowerCase(), t = f.typeF.value;
     return inRange(rows, range, istDate(0)).filter(x => (!t || (t === OTHER ? TYPES.indexOf(x.inc_type) < 0 : x.inc_type === t)) && (!q || lowerOk(x.name, q) || lowerOk(x.emp_id, q) || lowerOk(x.remarks, q)));
   }
-  function itemHtml(x){
+  function itemHtml(x, mode){
+    const pill = (t, bg) => `<span class="inc-pill" style="background:#${bg}">${esc(t)}</span>`;
     const times = [x.shift_start && x.shift_end ? `Shift ${x.shift_start}-${x.shift_end}` : '', x.in_time ? `In ${x.in_time}` : '', x.out_time ? `Out ${x.out_time}` : '', x.advance_hours != null ? `Notice ${x.advance_hours} h` : ''].filter(Boolean).join(' · ');
-    const del = !isAdmin ? '' : delAsk === x.id ? `<button type="button" class="mini bad" data-del="${esc(x.id)}" data-yes="1">Yes, delete</button><button type="button" class="mini" data-nodel="1">Keep</button>` : `<button type="button" class="mini bad" data-del="${esc(x.id)}">Delete</button>`;
-    return `<div class="prp-i" data-id="${esc(x.id)}" style="border-left:6px solid #${colorOf(x.inc_type)}"><div class="prp-h"><div><b>${esc(x.name)}</b><small>${esc(x.emp_id)}${x.lob ? ' · ' + esc(x.lob) : ''}</small></div></div><p style="margin:6px 0 0"><b>${esc(x.inc_type)}</b> · ${esc(dmy(x.inc_date))} (${esc(dayName(x.inc_date).slice(0, 3))})${x.mail_client === 'Yes' ? ' · Mailed to client' : ''}</p>${times ? `<p class="hint" style="margin:4px 0 0">${esc(times)}</p>` : ''}${x.remarks ? `<p style="margin:6px 0 0">${esc(x.remarks)}</p>` : ''}<p class="hint" style="margin:6px 0 0">${esc(x.created_by_name || '')}${x.created_at ? ' · ' + esc(stamp(x.created_at)) : ''}</p><div class="share-btns" style="margin-top:8px"><button type="button" class="mini" data-edit="${esc(x.id)}">Edit</button>${del}</div></div>`;
+    let acts = '';
+    if (mode === 'removed') {
+      acts = isAdmin ? (delAsk === x.id ? `<button type="button" class="inc-btn bad" data-purge="${esc(x.id)}">Yes, delete for good</button><button type="button" class="inc-btn" data-nodel="1">Keep it</button>` : `<button type="button" class="inc-btn go" data-restore="${esc(x.id)}">Bring back</button><button type="button" class="inc-btn bad" data-del="${esc(x.id)}">Delete for good</button>`) : '';
+    } else if (remAsk === x.id) {
+      acts = `<div style="width:100%"><label class="fld"><span>Why remove this incident? <em>(required)</em></span><textarea data-rmwhy rows="2" maxlength="200" placeholder="For example: entered for the wrong person">${esc(remText)}</textarea></label><div class="inc-actions"><button type="button" class="inc-btn bad" data-rmgo="${esc(x.id)}">Remove incident</button><button type="button" class="inc-btn" data-rmno="1">Cancel</button></div></div>`;
+    } else acts = `<button type="button" class="inc-btn" data-edit="${esc(x.id)}">Edit</button><button type="button" class="inc-btn bad" data-rm="${esc(x.id)}">Remove</button>`;
+    return `<div class="inc-card" data-id="${esc(x.id)}" style="border-left-color:#${colorOf(x.inc_type)}"><div style="display:flex;justify-content:space-between;gap:8px"><h4>${esc(x.name)}</h4><span class="sub">${esc(dmy(x.inc_date))} · ${esc(dayName(x.inc_date).slice(0, 3))}</span></div><div class="sub">${esc(x.emp_id)}${x.lob ? ' · ' + esc(x.lob) : ''}</div>
+      <div style="margin-top:8px">${pill(x.inc_type, colorOf(x.inc_type))}${isWeekend(x.inc_date) ? pill('Weekend', 'F8CBAD') : ''}${x.mail_client === 'Yes' ? pill('Mailed to client', 'C6EFCE') : ''}</div>
+      ${times ? `<div class="sub" style="margin-top:6px">${esc(times)}</div>` : ''}${x.remarks ? `<p style="margin:8px 0 0">${esc(x.remarks)}</p>` : '<p class="inc-note">No remarks yet. Tap Edit and add them.</p>'}
+      <div class="sub" style="margin-top:8px">Added by ${esc(x.created_by_name || 'unknown')}${x.created_at ? ' · ' + esc(stamp(x.created_at)) : ''}</div>
+      ${mode === 'removed' ? `<p class="inc-note"><b>Removed by ${esc(x.voided_by_name || 'unknown')}</b>${x.voided_at ? ' · ' + esc(stamp(x.voided_at)) : ''}<br>${esc(x.void_reason || '')}</p>` : ''}
+      ${acts ? `<div class="inc-actions">${acts}</div>` : ''}</div>`;
   }
   function paintList(){
     ranges(f.range); const l = listRows();
     f.stat.textContent = l.length ? `${l.length} incident${l.length === 1 ? '' : 's'}` : 'No incidents for this filter.';
-    f.list.innerHTML = l.slice(0, 200).map(itemHtml).join('') + (l.length > 200 ? `<p class="hint">Showing the latest 200. Download Excel for all ${l.length}.</p>` : '');
+    f.list.innerHTML = l.slice(0, 200).map(x => itemHtml(x)).join('') + (l.length > 200 ? `<p class="sub">Showing the latest 200. Download Excel for all ${l.length}.</p>` : '');
     f.xl.disabled = !l.length;
   }
   const rowAction = (e, repaint) => {
     const ed = e.target.closest('[data-edit]'); if (ed) { startEdit(ed.dataset.edit); return; }
+    const rm = e.target.closest('[data-rm]'); if (rm) { remAsk = rm.dataset.rm; remText = ''; repaint(); return; }
+    if (e.target.closest('[data-rmno]')) { remAsk = ''; remText = ''; repaint(); return; }
+    const go = e.target.closest('[data-rmgo]');
+    if (go) {
+      const ta = go.closest('.inc-card').querySelector('[data-rmwhy]'), why = ta ? ta.value.trim() : '';
+      if (why.length < 5) { setMsg('Write the reason for removing it (at least 5 letters).'); return; }
+      remAsk = ''; remText = ''; removeOne(go.dataset.rmgo, why).then(repaint); return;
+    }
+    const rs = e.target.closest('[data-restore]'); if (rs) { restoreOne(rs.dataset.restore).then(repaint); return; }
+    const dl = e.target.closest('[data-del]'); if (dl) { delAsk = dl.dataset.del; repaint(); return; }
     if (e.target.closest('[data-nodel]')) { delAsk = ''; repaint(); return; }
-    const b = e.target.closest('[data-del]'); if (!b || !isAdmin) return;
-    if (!b.dataset.yes) { delAsk = b.dataset.del; repaint(); return; }
-    delAsk = ''; remove(b.dataset.del, repaint);
+    const pg = e.target.closest('[data-purge]'); if (pg) { delAsk = ''; purgeOne(pg.dataset.purge).then(repaint); }
   };
 
   /* ----- people ----- */
@@ -7370,19 +7476,19 @@ const Inc = (() => {
     const by = new Map(); rows.forEach(x => { const e = by.get(x.associate_id) || { id: x.associate_id, name: x.name, emp_id: x.emp_id, n: 0, last: '' }; e.n++; if (x.inc_date > e.last) e.last = x.inc_date; by.set(x.associate_id, e); });
     people.forEach(p => { if (s && (lowerOk(p.name, s) || lowerOk(p.emp_id, s)) && !by.has(p.id)) by.set(p.id, { id: p.id, name: p.name, emp_id: p.emp_id, n: 0, last: '' }); });
     const l = [...by.values()].filter(e => !s || lowerOk(e.name, s) || lowerOk(e.emp_id, s)).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)).slice(0, 60);
-    f.alist.innerHTML = l.length ? l.map(e => `<button type="button" class="prp-i" data-p="${esc(e.id)}" style="display:block;width:100%;text-align:left"><b>${esc(e.name)}</b> <small>${esc(e.emp_id)}</small><p class="hint" style="margin:4px 0 0">${e.n} incident${e.n === 1 ? '' : 's'}${e.last ? ' · last ' + esc(dmy(e.last)) : ''}</p></button>`).join('') : '<p class="hint">Nobody has an incident yet. Search a name to open anyone.</p>';
+    f.alist.innerHTML = l.length ? l.map(e => `<button type="button" class="inc-card" data-p="${esc(e.id)}" style="display:block;width:100%;text-align:left;border-left-color:var(--line)"><h4>${esc(e.name)} <span class="sub">${esc(e.emp_id)}</span></h4><div class="sub" style="margin-top:4px">${e.n} incident${e.n === 1 ? '' : 's'}${e.last ? ' · last ' + esc(dmy(e.last)) : ''}</div></button>`).join('') : '<p class="sub">Nobody has an incident yet. Search a name to open anyone.</p>';
   }
   function paintProfile(){
     const id = profId, p = people.find(x => x.id === id) || { id, name: (rows.find(x => x.associate_id === id) || {}).name || '', emp_id: (rows.find(x => x.associate_id === id) || {}).emp_id || '' };
     const mine = rows.filter(x => x.associate_id === id).sort((a, b) => a.inc_date < b.inc_date ? 1 : -1), s = summarize(mine, istDate(0));
     const keep = g('incLinks') ? g('incLinks').textContent : 'Attendance, breaks and leave (last 90 days): loading…';
-    f.prof.innerHTML = `<button type="button" class="mini" data-back="1" style="margin-top:12px">All people</button><h3 style="margin:12px 0 0">${esc(p.name)}</h3><p class="hint">${esc(p.emp_id)}${p.lob ? ' · ' + esc(p.lob) : ''}</p>
+    f.prof.innerHTML = `<button type="button" class="inc-btn" data-back="1" style="margin-top:12px">All people</button><h3 style="margin:12px 0 0">${esc(p.name)}</h3><div class="sub">${esc(p.emp_id)}${p.lob ? ' · ' + esc(p.lob) : ''}</div>
       <div class="kpis"><div><b>${s.total}</b><small>Incidents</small></div><div><b>${s.month}</b><small>This month</small></div></div>
       ${s.byType.map(([k, n]) => `<div class="ib"><span>${esc(k)}</span><i style="width:${Math.max(4, Math.round(n / s.byType[0][1] * 100))}%;background:#${colorOf(k)}"></i><b>${n}</b></div>`).join('')}
-      ${s.byMonth.length ? `<p class="hint" style="margin-top:10px">By month: ${s.byMonth.map(([k, n]) => `${esc(monthLabel(k))} ${n}`).join(', ')}</p>` : ''}
-      <p class="hint" id="incLinks" style="margin-top:10px">${esc(keep)}</p>
-      ${mine.slice(0, 10).map(itemHtml).join('')}
-      <div class="share-btns" style="margin-top:12px"><button type="button" class="btn-share" data-pxl="1"${mine.length ? '' : ' disabled'}>Download Excel</button></div>`;
+      ${s.byMonth.length ? `<p class="sub" style="margin-top:10px">By month: ${s.byMonth.map(([k, n]) => `${esc(monthLabel(k))} ${n}`).join(', ')}</p>` : ''}
+      <p class="sub" id="incLinks" style="margin-top:10px">${esc(keep)}</p>
+      ${mine.slice(0, 10).map(x => itemHtml(x)).join('')}
+      <div class="inc-actions"><button type="button" class="inc-primary" data-pxl="1" style="margin-top:12px"${mine.length ? '' : ' disabled'}>Download Excel</button></div>`;
   }
   async function openProfile(id){
     profId = id; f.alist.hidden = true; f.aq.parentNode.hidden = true; f.prof.hidden = false; paintProfile();
@@ -7405,25 +7511,47 @@ const Inc = (() => {
   function paintDash(){
     ranges(f.range2); const l = inRange(rows, range, istDate(0)), s = summarize(l, istDate(0));
     const bar = (label, n, max, color) => `<div class="ib"><span>${esc(label)}</span><i style="width:${Math.max(n ? 4 : 0, Math.round(n / (max || 1) * 100))}%${color ? ';background:#' + color : ''}"></i><b>${n}</b></div>`;
-    const bars = (arr, color) => arr.length ? arr.map(([k, n]) => bar(k, n, arr[0][1], color ? color(k) : '')).join('') : '<p class="hint">Nothing yet.</p>';
-    const H = t => `<h3 style="margin:16px 0 0">${t}</h3>`;
+    const bars = (arr, color) => arr.length ? arr.map(([k, n]) => bar(k, n, arr[0][1], color ? color(k) : '')).join('') : '<p class="sub">Nothing yet.</p>';
+    const H = t => `<h3 style="margin:18px 0 0">${t}</h3>`;
     const mxD = Math.max.apply(null, s.byDow.map(x => x[1]).concat([1])), mxT = Math.max.apply(null, s.trend.map(x => x[1]).concat([1]));
     f.dash.innerHTML = `<div class="kpis"><div><b>${s.total}</b><small>Incidents</small></div><div><b>${s.month}</b><small>This month</small></div><div><b>${s.people}</b><small>People affected</small></div><div><b>${s.weekend}</b><small>On Sat or Sun</small></div><div><b>${s.avgPer}</b><small>Average per person</small></div><div><b>${s.noNotice}</b><small>No notice given</small></div></div>
       ${H('By type')}${bars(s.byType, colorOf)}
       ${H('Day of week')}${s.byDow.map(([k, n], i) => bar(k, n, mxD, i >= 5 ? 'F8CBAD' : '9DC3E6')).join('')}
       ${H('Shift timing')}${s.shift.map(([k, n]) => bar(k, n, Math.max.apply(null, s.shift.map(x => x[1]).concat([1])), k === 'Morning' ? 'FFE699' : k === 'Evening' ? 'F4B084' : '9DC3E6')).join('')}
       ${H('Advance notice')}${s.notice.map(([k, d, n]) => bar(`${k} (${d})`, n, Math.max.apply(null, s.notice.map(x => x[2]).concat([1])), NOTICE_COLOR[k])).join('')}
-      ${H('By LOB')}${s.byLob.length ? s.byLob.map(([k, n, , r]) => bar(`${k} · ${r}`, n, s.byLob[0][1], r === 'Critical' ? 'FF9B9B' : r === 'High' ? 'F8CBAD' : r === 'Medium' ? 'FFE699' : 'C6E0B4')).join('') : '<p class="hint">Nothing yet.</p>'}
-      ${H('Repeat offenders')}${s.repeat.length ? s.repeat.map(p => bar(p.name, p.n, s.repeat[0].n, 'FFE4C4')).join('') : '<p class="hint">Nobody has more than one yet.</p>'}
-      ${H('Best advance notice')}${s.best.length ? s.best.map(p => bar(p.name + ' (avg h)', p.avg, s.best[0].avg, 'C6E0B4')).join('') : '<p class="hint">Nothing yet.</p>'}
+      ${H('By LOB')}${s.byLob.length ? s.byLob.map(([k, n, , r]) => bar(`${k} · ${r}`, n, s.byLob[0][1], r === 'Critical' ? 'FF9B9B' : r === 'High' ? 'F8CBAD' : r === 'Medium' ? 'FFE699' : 'C6E0B4')).join('') : '<p class="sub">Nothing yet.</p>'}
+      ${H('Repeat offenders')}${s.repeat.length ? s.repeat.map(p => bar(p.name, p.n, s.repeat[0].n, 'FFE4C4')).join('') : '<p class="sub">Nobody has more than one yet.</p>'}
+      ${H('Best advance notice')}${s.best.length ? s.best.map(p => bar(p.name + ' (avg h)', p.avg, s.best[0].avg, 'C6E0B4')).join('') : '<p class="sub">Nothing yet.</p>'}
       ${H('Monthly trend')}${s.trend.map(([k, n, d]) => bar(`${monthLabel(k)}${d === 'Up' ? ' ▲' : d === 'Down' ? ' ▼' : ''}`, n, mxT, d === 'Up' ? 'F8CBAD' : d === 'Down' ? 'C6E0B4' : 'DDEBF7')).join('')}`;
     f.xl2.disabled = !l.length;
   }
 
+  /* ----- history ----- */
+  const ACT = { added: ['Added', 'C6E0B4'], edited: ['Edited', 'FFE699'], removed: ['Removed', 'F4B6B6'], restored: ['Brought back', 'BDD7EE'], deleted: ['Deleted for good', 'D9D9D9'] };
+  async function loadHist(){
+    const my = ++histSeq; f.histList.innerHTML = '<p class="sub">Loading…</p>';
+    try {
+      const r = await sb.from('incident_log').select('id,incident_id,action,by_name,at,person,emp_id,inc_type,inc_date,summary').order('at', { ascending: false }).limit(300);
+      if (my !== histSeq) return; if (r.error) throw r.error;
+      hist = r.data || []; paintHist();
+    } catch (e) { if (my === histSeq) f.histList.innerHTML = `<p class="sub">${esc(sqlMsg(e) || "Couldn't load the history. Check your internet and try again.")}</p>`; }
+  }
+  function paintHist(){
+    f.histSub.innerHTML = [['log', 'Activity'], ['gone', `Removed (${removed.length})`]].map(([k, t]) => `<button type="button" data-h="${k}" class="${histView === k ? 'on' : ''}">${t}</button>`).join('');
+    f.histFilter.hidden = histView !== 'log';
+    if (histView === 'gone') {
+      f.histList.innerHTML = removed.length ? removed.map(x => itemHtml(x, 'removed')).join('') : '<p class="sub">Nothing has been removed.</p>'; return;
+    }
+    const a = f.histAct.value, q = f.histQ.value.trim().toLowerCase();
+    const l = hist.filter(x => (!a || x.action === a) && (!q || lowerOk(x.person, q) || lowerOk(x.emp_id, q) || lowerOk(x.by_name, q)));
+    f.histList.innerHTML = l.length ? l.map(x => { const [t, c] = ACT[x.action] || [x.action, 'D9D9D9']; return `<div class="inc-hist" style="border-left-color:#${c}"><span class="inc-pill" style="background:#${c}">${esc(t)}</span><b>${esc(x.person || '')}</b> <span class="sub">${esc(x.emp_id || '')} · ${esc(x.inc_type || '')}${x.inc_date ? ' · ' + esc(dmy(x.inc_date)) : ''}</span>${x.summary ? `<div style="margin-top:4px">${esc(x.summary)}</div>` : ''}<div class="sub" style="margin-top:4px">By ${esc(x.by_name || 'unknown')} · ${esc(stamp(x.at))}</div></div>`; }).join('') : '<p class="sub">No activity yet.</p>';
+  }
+
   function paint(){
     [...f.tabs.children].forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-    f.add.hidden = tab !== 'add'; f.sugBox.hidden = tab !== 'sug'; f.listBox.hidden = tab !== 'list'; f.assocBox.hidden = tab !== 'assoc'; f.dashBox.hidden = tab !== 'dash';
-    if (tab === 'sug') { if (!sugDate) sugDate = istDate(0); paintSug(); loadSug(); } else if (tab === 'list') paintList(); else if (tab === 'assoc') { if (profId) paintProfile(); else paintAssoc(); } else if (tab === 'dash') paintDash();
+    f.add.hidden = tab !== 'add'; f.sugBox.hidden = tab !== 'sug'; f.listBox.hidden = tab !== 'list'; f.assocBox.hidden = tab !== 'assoc'; f.dashBox.hidden = tab !== 'dash'; f.histBox.hidden = tab !== 'hist';
+    if (tab === 'sug') { if (!sugDate) sugDate = istDate(0); paintSug(); loadSug(); } else if (tab === 'list') paintList(); else if (tab === 'assoc') { if (profId) paintProfile(); else paintAssoc(); } else if (tab === 'dash') paintDash(); else if (tab === 'hist') { paintHist(); loadHist(); }
+    badge();
   }
 
   /* ----- events ----- */
@@ -7431,21 +7559,31 @@ const Inc = (() => {
   f.find.addEventListener('input', () => { picked = null; dupOk = ''; paintPick(); });
   f.pick.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; picked = people.find(p => p.id === b.dataset.id) || null; f.find.value = picked ? picked.name : ''; paintPick(); fillShift(); });
   f.date.addEventListener('change', () => { dupOk = ''; fillShift(); });
-  f.type.addEventListener('change', () => { f.other.hidden = f.type.value !== OTHER; dupOk = ''; });
+  f.type.addEventListener('change', () => { f.other.hidden = f.type.value !== OTHER; dupOk = ''; autoAdv(); });
+  [f.inf, f.ss, f.se].forEach(el => el.addEventListener('change', autoAdv));
   f.mail.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; mail = b.dataset.m; [...f.mail.children].forEach(x => x.classList.toggle('on', x === b)); });
   f.save.addEventListener('click', save);
   f.editCancel.addEventListener('click', () => { resetForm(); setMsg(''); });
   f.sugDays.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; sugDate = b.dataset.d; paintSug(); loadSug(); });
+  const sugFind = el => { const c = el.closest('[data-k]'); return c ? sugItems.find(s => s.key === c.dataset.k) : null; };
+  f.sugList.addEventListener('change', e => {
+    const s = sugFind(e.target); if (!s) return; const st = sugOf(s);
+    if (e.target.matches('[data-stype]')) { st.type = e.target.value; paintSug(); }
+    else if (e.target.matches('[data-sinf]')) { st.inf = e.target.value; paintSug(); }
+  });
+  f.sugList.addEventListener('input', e => { const s = sugFind(e.target); if (s && e.target.matches('[data-srem]')) sugOf(s).remarks = e.target.value; });
   f.sugList.addEventListener('click', e => {
     const a = e.target.closest('[data-sadd]'); if (a) return addSug([a.dataset.sadd]);
-    const k = e.target.closest('[data-sskip]'); if (k) { sugSkip.add(sugDate + '|' + k.dataset.sskip); paintSug(); }
+    const k = e.target.closest('[data-sskip]'); if (k) { sugSkip.add(sugDate + '|' + k.dataset.sskip); paintSug(); badge(); }
   });
   f.sugAll.addEventListener('click', () => addSug(sugVisible().map(s => s.key)));
   [f.range, f.range2].forEach(el => el.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; range = b.dataset.r; ranges(f.range); ranges(f.range2); if (tab === 'list') paintList(); else paintDash(); }));
   f.q.addEventListener('input', paintList); f.typeF.addEventListener('change', paintList);
   f.list.addEventListener('click', e => rowAction(e, paintList));
+  f.list.addEventListener('input', e => { if (e.target.matches('[data-rmwhy]')) remText = e.target.value; });
   f.aq.addEventListener('input', paintAssoc);
   f.alist.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) openProfile(b.dataset.p); });
+  f.prof.addEventListener('input', e => { if (e.target.matches('[data-rmwhy]')) remText = e.target.value; });
   f.prof.addEventListener('click', e => {
     if (e.target.closest('[data-back]')) return closeProfile();
     if (e.target.closest('[data-pxl]')) {
@@ -7454,17 +7592,20 @@ const Inc = (() => {
     }
     rowAction(e, paintProfile);
   });
+  f.histSub.addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (b) { histView = b.dataset.h; paintHist(); } });
+  f.histList.addEventListener('click', e => rowAction(e, paintHist));
+  f.histAct.addEventListener('change', paintHist); f.histQ.addEventListener('input', paintHist);
   f.xl.addEventListener('click', () => { const l = listRows(); if (l.length) download(book(l, 'Incident report'), `incidents-${istDate(0)}.xlsx`); });
   f.xl2.addEventListener('click', () => { const l = inRange(rows, range, istDate(0)); if (l.length) download(book(l, 'Incident report'), `incident-dashboard-${istDate(0)}.xlsx`); });
 
   function init(person){
     me = person; staff = !!person && (person.role === 'admin' || person.role === 'supervisor'); isAdmin = !!person && person.role === 'admin';
-    f.tile.hidden = !staff; rows = []; people = []; tab = 'add'; profId = ''; picked = null; delAsk = ''; editing = ''; sugDate = istDate(0); sugItems = []; sugSkip = new Set();
-    paintTypes(); f.date.max = istDate(0); f.date.value = istDate(0); resetForm(); setMsg(''); f.prof.hidden = true; f.alist.hidden = false;
-    if (staff) load();
+    f.tile.hidden = !staff; rows = []; removed = []; people = []; hist = []; tab = 'add'; profId = ''; picked = null; delAsk = ''; remAsk = ''; editing = ''; sugDate = istDate(0); sugItems = []; sugSkip = new Set(); sugState.clear(); todayN = 0;
+    paintTypes(); f.date.max = istDate(0); f.date.value = istDate(0); resetForm(); setMsg(''); f.prof.hidden = true; f.alist.hidden = false; f.badge.hidden = true;
+    if (staff) load().then(() => loadSug(istDate(0), true));
   }
   function open(){ if (!staff) return; tab = 'add'; resetForm(); f.date.value = istDate(0); f.date.max = istDate(0); paint(); load(); }
-  return { init, open, refresh: () => { if (staff && !g('homeInc').classList.contains('sub-off')) load(); }, TYPES, summarize, inRange, rangeStart, bookOf, suggest, noticeCat, shiftBucket };
+  return { init, open, refresh: () => { if (staff && !g('homeInc').classList.contains('sub-off')) load(); }, TYPES, summarize, inRange, rangeStart, bookOf, suggest, noticeCat, shiftBucket, adviceFrom };
 })();
 
 /* =====================================================================
@@ -8510,7 +8651,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-12.1';
+const BUILD = '2026-12-13.1';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
