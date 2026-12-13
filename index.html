@@ -665,6 +665,13 @@
   .br-i mark{background:#FFE08A;color:inherit;border-radius:3px;padding:0 1px}
   .ext-note{margin-top:10px;padding:10px 12px;border-radius:12px;background:#FFF1D1;color:#6B4600;font-size:14.5px;font-weight:500}
   .ext-note[hidden]{display:none}
+  .vf-bad{border-color:#D6453D!important;box-shadow:0 0 0 3px rgba(214,69,61,.18)!important}
+  .vf-hint{display:block;margin:6px 2px 0;font-size:13.5px;line-height:1.35;color:#C23B2E;font-weight:600}
+  #absGate .vf-hint{color:#FF8A7B}
+  .vf-msg{background:rgba(214,69,61,.12);border-radius:8px;padding:8px 10px;border-left:3px solid #D6453D;font-weight:600}
+  .vf-shake{animation:vfs .35s}
+  @keyframes vfs{20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+  @media (prefers-reduced-motion:reduce){.vf-shake{animation:none}}
 </style>
 </head>
 <body>
@@ -1876,6 +1883,70 @@ const Shift = (() => {
 /* =====================================================================
    EXCEL READER  (opens .xlsx / .xlsm in the browser, no outside library)
    ===================================================================== */
+/* ---------- Vf: shows clearly on screen why a field is not accepted ---------- */
+const Vf = (() => {
+  const norm = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+  const MINS = [['#absWhy', 3, 'reason'], ['#absTo', 2, 'name'], ['#incRem', 3, 'remarks'], ['[data-srem]', 3, 'remarks'], ['[data-rmwhy]', 5, 'reason'], ['#brkReasonText', 3, 'reason'], ['#incOther', 2, 'incident name'], ['#addName', 2, 'name'], ['[data-f=name]', 2, 'name'], ['#prpNote', 3, 'note'], ['#msgText', 2, 'message'], ['[data-reply]', 2, 'message'], ['#brTitle', 2, 'title'], ['#brBody', 3, 'message']];
+  function hintOf(el, make){
+    let h = el.nextElementSibling;
+    if (h && h.classList.contains('vf-hint')) return h;
+    if (!make) return null;
+    h = document.createElement('div'); h.className = 'vf-hint'; h.setAttribute('role', 'alert');
+    el.insertAdjacentElement('afterend', h); return h;
+  }
+  function clear(el){
+    if (!el) return; el.classList.remove('vf-bad');
+    const h = hintOf(el, false); if (h) h.remove();
+  }
+  function bad(el, msg, quiet){
+    if (!el) return false;
+    el.classList.add('vf-bad'); hintOf(el, true).textContent = msg;
+    if (!quiet) {
+      try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
+      try { el.focus({ preventScroll: true }); } catch (e) {}
+      el.classList.remove('vf-shake'); void el.offsetWidth; el.classList.add('vf-shake');
+    }
+    return false;
+  }
+  /* true when the field has at least n letters; otherwise shows why */
+  function check(el, n, what, quiet){
+    if (!el) return true;
+    const len = norm(el.value).length;
+    if (len >= n) { clear(el); return true; }
+    return bad(el, len ? `Write at least ${n} letters. You have written ${len}.` : `Please write the ${what || 'text'} (at least ${n} letters).`, quiet);
+  }
+  document.addEventListener('input', e => {
+    const el = e.target; if (!el || !el.matches) return;
+    for (const [sel, n, what] of MINS) {
+      if (!el.matches(sel)) continue;
+      const len = norm(el.value).length;
+      if (len === 0) { if (!el.classList.contains('vf-bad')) clear(el); else check(el, n, what, true); }
+      else check(el, n, what, true);
+      return;
+    }
+    if (el.classList.contains('vf-bad')) clear(el);
+  }, true);
+  /* any message line that shows an error (red text) is brought into view and flashed */
+  const MSG = '[id$="Msg"], #msg, [data-f="msg"], .upd-msg, .em';
+  const redText = el => { const m = (getComputedStyle(el).color || '').match(/\d+(\.\d+)?/g); if (!m) return false; const r = +m[0], g = +m[1], b = +m[2]; return r > g + 40 && r > b + 40; };
+  function flag(el){
+    requestAnimationFrame(() => {
+      const t = (el.textContent || '').trim();
+      if (!t || /(…|\.\.\.)$/.test(t) || el.classList.contains('ok') || el.classList.contains('info') || !redText(el)) { el.classList.remove('vf-msg'); return; }
+      el.classList.add('vf-msg'); el.setAttribute('role', 'alert');
+      el.classList.remove('vf-shake'); void el.offsetWidth; el.classList.add('vf-shake');
+      const r = el.getBoundingClientRect();
+      if (r.height && (r.top < 56 || r.bottom > window.innerHeight - 8)) { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }
+    });
+  }
+  new MutationObserver(ms => {
+    const seen = new Set();
+    for (const m of ms) { let n = m.target; if (n && n.nodeType === 3) n = n.parentElement; const el = n && n.closest ? n.closest(MSG) : null; if (el) seen.add(el); }
+    seen.forEach(flag);
+  }).observe(document.body, { childList: true, characterData: true, subtree: true });
+  return { bad, clear, check, norm };
+})();
+
 const Xlsx = (() => {
   const td = new TextDecoder('utf-8');
   async function inflateRaw(bytes){
@@ -2463,7 +2534,7 @@ const People = (() => {
   async function savePerson(p, el){
     if (busy) return;
     const name = val(el, 'name').replace(/\s+/g, ' ').trim();
-    if (name.length < 2) { pm(el, 'Enter the name.'); return; }
+    if (name.length < 2) { pm(el, 'Enter the name.'); Vf.check(el.querySelector('[data-f=name]'), 2, 'name'); return; }
     const patch = { name };
     if (usesTarget(p)) {
       const t = val(el, 'target').trim(), needed = targetNeeded(p);
@@ -2583,10 +2654,10 @@ const People = (() => {
     const id = normaliseId(a$('addId').value), name = a$('addName').value.replace(/\s+/g, ' ').trim();
     const team = a$('addTeam').value, lob = a$('addLob').value.trim(), noLogin = a$('addAccess').value === 'no', pin = noLogin ? '' : a$('addPin').value;
     const sh = addShape();
-    if (!id) { addMsg('Enter the Employee ID like PRAXIS1234.'); return; }
+    if (!id) { addMsg('Enter the Employee ID like PRAXIS1234.'); Vf.bad(a$('addId'), 'Enter the Employee ID like PRAXIS1234.'); return; }
     const dupe = all.find(p => p.emp_id === id);
     if (dupe) { addMsg(`${id} already exists (${dupe.name}${dupe.active ? '' : ', removed'}). Find them in the list${dupe.active ? '' : ' under Removed and press Restore'}.`); return; }
-    if (name.length < 2) { addMsg('Enter the name.'); return; }
+    if (name.length < 2) { addMsg('Enter the name.'); Vf.check(a$('addName'), 2, 'name'); return; }
     let target = null;
     if (sh.poster) {
       const t = a$('addTarget').value.trim();
@@ -5079,8 +5150,8 @@ const Briefing = (() => {
   async function post(){
     if (busy) return;
     const title = f.title.value.trim(), body = f.body.value.trim();
-    if (!title) return setMsg('Add a short title.');
-    if (!body) return setMsg('Write the message.');
+    if (!title) { Vf.check(f.title, 2, 'title'); return setMsg('Add a short title.'); }
+    if (!body) { Vf.check(f.body, 3, 'message'); return setMsg('Write the message.'); }
     busy = true; f.post.disabled = true; setMsg('Posting…');
     try {
       const r = await sb.from('briefings').insert({ title, body, created_by: me.id, author_name: me.name }).select().maybeSingle();
@@ -6017,7 +6088,7 @@ const Prp = (() => {
     if (busy) return;
     const d = f.date.value, n = +f.dn.value || days, note = f.note.value.trim();
     let who = parent ? { id: parent.associate_id, emp_id: parent.emp_id, name: parent.associate_name, team: parent.team } : people.find(p => p.id === f.pick.value);
-    if (!who) { setMsg('Choose the associate.'); return; }
+    if (!who) { Vf.bad(f.pick, 'Choose the associate.'); setMsg('Choose the associate.'); return; }
     if (!d) { setMsg('Choose the issue date.'); return; }
     if (!(n >= 1 && n <= 365)) { setMsg('Review days must be between 1 and 365.'); return; }
     busy = true; f.save.disabled = true;
@@ -6159,8 +6230,8 @@ const Msg = (() => {
   function open(){ panel = 'new'; setMsg(''); loadPeople(); load(); paint(); }
   async function sendNew(){
     if (busy) return; const text = f.text.value.trim(), to = people.find(x => x.id === f.to.value);
-    if (!to) { setMsg('Choose who to send it to.'); return; }
-    if (!text) { setMsg('Write your message first.'); return; }
+    if (!to) { Vf.bad(f.to, 'Choose who to send it to.'); setMsg('Choose who to send it to.'); return; }
+    if (!text) { Vf.check(f.text, 2, 'message'); setMsg('Write your message first.'); return; }
     busy = true; f.send.disabled = true;
     try {
       const r = await sb.from('feedback_msgs').insert({ from_id: me.id, from_name: me.name, from_emp: me.emp_id, to_id: to.id, to_name: to.name, kind, body: text.slice(0, 1000), status: 'open' });
@@ -6171,7 +6242,7 @@ const Msg = (() => {
   }
   async function sendReply(btn){
     if (busy) return; const id = btn.dataset.send, ta = document.querySelector(`#homeMsg [data-reply="${CSS.escape(id)}"]`), text = ta ? ta.value.trim() : '';
-    if (!text) { setMsg('Write your message first.'); return; }
+    if (!text) { if (ta) Vf.check(ta, 2, 'message'); setMsg('Write your message first.'); return; }
     busy = true; btn.disabled = true;
     try {
       const r = await sb.from('feedback_thread').insert({ msg_id: id, from_id: me.id, from_name: me.name, body: text.slice(0, 1000) });
@@ -6469,9 +6540,9 @@ const Absence = (() => {
   async function submit(){
     if (busy || !open.length) return;
     const to = g('absTo').value.trim(), why = g('absWhy').value.trim(), m = g('absMsg');
-    if (informed === null) { m.textContent = 'Please choose Yes or No.'; return; }
-    if (informed && to.length < 2) { m.textContent = 'Please write whom you informed.'; return; }
-    if (why.length < 3) { m.textContent = 'Please write the reason.'; return; }
+    if (informed === null) { m.textContent = 'Please choose Yes or No.'; Vf.bad(g('absYes').parentElement, 'Please choose Yes or No.'); return; }
+    if (informed && to.length < 2) { m.textContent = 'Please write whom you informed.'; Vf.check(g('absTo'), 2, 'name of the person you informed'); return; }
+    if (why.length < 3) { m.textContent = 'Please write the reason.'; Vf.check(g('absWhy'), 3, 'reason'); return; }
     busy = true; g('absGo').disabled = true; m.textContent = 'Saving…';
     try {
       const r = await sb.rpc('answer_absence', { p_date: open[0], p_informed: informed, p_to: informed ? to : null, p_reason: why });
@@ -6872,7 +6943,7 @@ const Breaks = (() => {
   function openReason(id){
     const r = rows.find(x => x.id === id); if (!r) return;
     target = r; f.who.textContent = `${r.name}, ${longD(r.login_date)} (over by ${fm(r.over_min)} min)`; f.rt.value = ''; f.box.hidden = false;
-    sharedText = ''; const gate = gated(); f.rnote.hidden = !gate; f.rrow.hidden = !gate; f.rsave.disabled = gate; f.rshare.disabled = true;
+    sharedText = ''; const gate = gated(); f.rnote.hidden = !gate; f.rrow.hidden = !gate; f.rsave.disabled = false; f.rshare.disabled = false; Vf.clear(f.rt);
     f.box.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => f.rt.focus(), 250);
   }
   /* the person must share the same reason on the WhatsApp group first (text), then save it here */
@@ -6880,9 +6951,9 @@ const Breaks = (() => {
   const gated = () => !!(target && myNo && target.emp_no === myNo);
   const reasonNow = () => f.rt.value.replace(/\s+/g, ' ').trim();
   const reasonMsg = t => `⏱️ *Break exceeded – ${longD(target.login_date)}*\n${target.name} – over by ${fm(target.over_min)} min (limit ${fm(target.limit_min)}).\nReason: ${t}`;
-  function syncReason(){ if (!target) return; const t = reasonNow(); f.rshare.disabled = t.length < 3; if (gated()) f.rsave.disabled = !(t.length >= 3 && sharedText === t); }
+  function syncReason(){ if (!target) return; const t = reasonNow(); if (t.length >= 3) Vf.clear(f.rt); }
   async function shareReason(){
-    const t = reasonNow(); if (!target || t.length < 3) return; const text = reasonMsg(t);
+    const t = reasonNow(); if (!target) return; if (!Vf.check(f.rt, 3, 'reason')) return; const text = reasonMsg(t);
     try {
       if (navigator.share) { await navigator.share({ text }); }
       else { window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); }
@@ -6894,8 +6965,8 @@ const Breaks = (() => {
   async function saveReason(){
     if (busy || !target) return;
     const t = f.rt.value.replace(/\s+/g, ' ').trim();
-    if (t.length < 3) { setMsg('Please write the reason.'); return; }
-    if (gated() && sharedText !== t) { setMsg('First share this reason on the WhatsApp group, then save it.'); return; }
+    if (!Vf.check(f.rt, 3, 'reason')) { setMsg('Please write the reason.'); return; }
+    if (gated() && sharedText !== t) { setMsg('First share this reason on the WhatsApp group, then save it.'); Vf.bad(f.rshare, 'Tap Share first. Then save.'); return; }
     busy = true; f.rsave.disabled = true; setMsg('Saving…', true);
     try {
       if (target.emp_no === myNo && myNo) { const r = await sb.rpc('submit_break_reason', { p_id: target.id, p_reason: t.slice(0, 300) }); if (r.error) throw r.error; }
@@ -7317,8 +7388,8 @@ const Inc = (() => {
     if (!picked) return setMsg('Choose the associate first.');
     if (!date || date > today) return setMsg('Pick the incident date (today or earlier).');
     const type = f.type.value === OTHER ? f.other.value.trim() : f.type.value;
-    if (!type) return setMsg('Type the incident.');
-    if (f.rem.value.trim().length < 3) return setMsg('Remarks are required. Write what happened.');
+    if (!type) { Vf.bad(f.other, 'Type the incident.'); return setMsg('Type the incident.'); }
+    if (f.rem.value.trim().length < 3) { Vf.check(f.rem, 3, 'remarks'); return setMsg('Remarks are required. Write what happened.'); }
     const key = `${picked.id}|${date}|${type}`;
     if (!editing && rows.some(x => x.associate_id === picked.id && x.inc_date === date && x.inc_type === type) && dupOk !== key) { dupOk = key; return setMsg('This incident is already logged for this person and date. Tap Save again to add it anyway.'); }
     f.save.disabled = true; setMsg('Saving…');
@@ -7416,7 +7487,7 @@ const Inc = (() => {
   }
   async function addSug(keys){
     if (sugBusy) return; const list = sugVisible().filter(s => keys.indexOf(s.key) >= 0); if (!list.length) return;
-    const bad = list.find(s => (sugOf(s).remarks || '').trim().length < 3); if (bad) { setMsg(`Write the remarks for ${bad.name}.`); return; }
+    const bad = list.find(s => (sugOf(s).remarks || '').trim().length < 3); if (bad) { const ta = f.sugList.querySelector(`[data-k="${CSS.escape(bad.key)}"] [data-srem]`); if (ta) Vf.check(ta, 3, 'remarks'); setMsg(`Write the remarks for ${bad.name}.`); return; }
     sugBusy = true; setMsg('Saving…');
     try {
       const r = await sb.from('incidents').insert(list.map(recOfSug)).select(COLS);
@@ -7461,7 +7532,7 @@ const Inc = (() => {
     const go = e.target.closest('[data-rmgo]');
     if (go) {
       const ta = go.closest('.inc-card').querySelector('[data-rmwhy]'), why = ta ? ta.value.trim() : '';
-      if (why.length < 5) { setMsg('Write the reason for removing it (at least 5 letters).'); return; }
+      if (why.length < 5) { if (ta) Vf.check(ta, 5, 'reason for removing'); setMsg('Write the reason for removing it (at least 5 letters).'); return; }
       remAsk = ''; remText = ''; removeOne(go.dataset.rmgo, why).then(repaint); return;
     }
     const rs = e.target.closest('[data-restore]'); if (rs) { restoreOne(rs.dataset.restore).then(repaint); return; }
@@ -8348,14 +8419,14 @@ const Entry = (() => {
   /* ----- read + check the form ----- */
   function collect(){
     const out = {payload: null, audits: [], error: ''};
-    if (showTarget() && f.target.value.trim() === '') { out.error = 'Enter your email target.'; return out; }
+    if (showTarget() && f.target.value.trim() === '') { out.error = 'Enter your email target.'; Vf.bad(f.target, 'Enter your email target.'); return out; }
     if (needReason() && f.reason.value.trim() === '') {
       f.fReason.hidden = false; f.reason.focus();
-      out.error = 'Write why the target was not met.'; return out;
+      out.error = 'Write why the target was not met.'; Vf.bad(f.reason, 'Write why the target was not met.'); return out;
     }
     if (f.reason.value.trim() !== '' && behind() && !goodReason(f.reason.value)) {
       f.fReason.hidden = false; f.reason.focus();
-      out.error = 'Write a proper reason in a sentence. Dots or one word will not work.'; return out;
+      out.error = 'Write a proper reason in a sentence. Dots or one word will not work.'; Vf.bad(f.reason, 'Write a proper sentence. Dots or one word will not work.'); return out;
     }
     const p = {
       associate_id: me.id, entry_date: date, entered_by: (realMe || me).id,
@@ -8651,7 +8722,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-13.2';
+const BUILD = '2026-12-13.3';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
