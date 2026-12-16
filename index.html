@@ -382,6 +382,17 @@
   .tr-grp summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:12px 0;font-weight:700;font-size:16px}
   .tr-grp summary::-webkit-details-marker{display:none}
   .tr-grp summary span{font-weight:600;font-size:14px;color:var(--muted)}
+  .sb-h{font-weight:600;font-size:12.5px;color:var(--muted);margin-left:6px}
+  .sb-t{font-weight:600;font-size:12.5px;color:var(--muted);margin-left:4px}
+  .sb-c{font-size:13.5px;color:var(--muted);white-space:nowrap}
+  .tr-grp summary.b-night .sb-h,.tr-grp summary.b-night span{color:#F1EEFF}
+  .rr-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid #ECE8F8;font-size:14.5px}
+  .rr-row:first-of-type{border-top:0}
+  .rr-h{font-size:15px;margin:18px 0 0}
+  .rr-n{min-width:0}
+  .rr-pill{font-weight:700;font-size:13px;padding:3px 10px;border-radius:99px;background:#ECE8F8;color:#4B3F8F}
+  .rr-pill.hot{background:#FFE1DC;color:#B8402E}
+  .rr-s{margin:2px 0 6px;font-size:14px;color:var(--muted)}
   .tr-grp ul{list-style:none;margin:0;padding:0 0 8px}
   .tr-grp li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid #ECE8F8;font-size:15.5px}
   .tr-chips{display:flex;gap:8px;margin-top:14px;overflow-x:auto;padding-bottom:4px}
@@ -832,6 +843,14 @@
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg></span>
         <b>Break exceeded</b><small id="tileBrkSub">Report and reasons</small>
       </button>
+      <button type="button" class="htile t-mint" id="tileSB" data-t="sb" hidden>
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+        <b>Shift board</b><small id="tileSBSub">Who works which shift</small>
+      </button>
+      <button type="button" class="htile t-coral" id="tileRR" data-t="rr" hidden>
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h12M4 12h16M4 17h10"/><path d="M19 5l2 2-2 2"/></svg></span>
+        <b>Repeat reasons</b><small id="tileRRSub">Same reason again and again</small>
+      </button>
       <button type="button" class="htile t-plum" id="tileInc" data-t="inc" hidden>
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg></span>
         <b>Incident tracker</b><small id="tileIncSub">Log and review incidents</small>
@@ -1124,6 +1143,34 @@
         <div class="share-btns"><button type="button" class="btn-share" id="brkReasonSave">Save reason</button><button type="button" class="btn-copy" id="brkReasonCancel">Cancel</button></div>
       </div>
       <p class="upd-msg" id="brkMsg" role="status" aria-live="polite"></p>
+    </section>
+    </div>
+
+    <div id="homeSB" class="sub-off">
+    <button type="button" class="backbtn" id="sbBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
+    <section class="card admin-card" aria-labelledby="hSB" style="margin-top:12px">
+      <div class="tv-head"><h2 id="hSB">Shift board</h2><button type="button" class="linkbtn" id="sbRefresh">Refresh</button></div>
+      <div class="tr-chips" id="sbChips" role="group" aria-label="Day"></div>
+      <div class="pp-chips" id="sbTeams" role="group" aria-label="Team"></div>
+      <div class="tr-tiles" id="sbTiles"></div>
+      <div id="sbList"></div>
+      <button type="button" class="inc-btn go" id="sbShare" hidden style="margin-top:14px">Share on WhatsApp</button>
+      <p class="upd-msg" id="sbMsg" role="status" aria-live="polite"></p>
+      <p class="note" id="sbNote" role="status" aria-live="polite"></p>
+    </section>
+    </div>
+
+    <div id="homeRR" class="sub-off">
+    <button type="button" class="backbtn" id="rrBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
+    <section class="card admin-card" aria-labelledby="hRR" style="margin-top:12px">
+      <div class="tv-head"><h2 id="hRR">Repeat reasons</h2><button type="button" class="linkbtn" id="rrRefresh">Refresh</button></div>
+      <p class="hint">Low productivity reasons that are written again and again.</p>
+      <div class="pp-chips" id="rrRange" role="group" aria-label="Days"><button type="button" class="pp-chip" data-r="7" aria-pressed="false">7 days</button><button type="button" class="pp-chip" data-r="15" aria-pressed="true">15 days</button><button type="button" class="pp-chip" data-r="30" aria-pressed="false">30 days</button></div>
+      <div class="pp-chips" id="rrTeams" role="group" aria-label="Team"></div>
+      <p class="note" id="rrStat"></p>
+      <div id="rrTop"></div>
+      <div id="rrList"></div>
+      <p class="note" id="rrNote" role="status" aria-live="polite"></p>
     </section>
     </div>
 
@@ -1692,6 +1739,8 @@ function showHome(me){
   Pend.init(me);
   Breaks.init(me);
   Inc.init(me);
+  ShiftBoard.init(me);
+  RepeatReasons.init(me);
   Record.init(me);
   TeamRoster.init(me);
   AllRoster.init(me);
@@ -2848,6 +2897,197 @@ const TeamRoster = (() => {
 /* =====================================================================
    ALL ROSTER  (everyone, one week at a time, filter by LOB)
    ===================================================================== */
+/* =====================================================================
+   SHIFT BOARD  (home tile for admin and supervisor: who works which shift on a day)
+   ===================================================================== */
+const ShiftBoard = (() => {
+  const g = id => document.getElementById(id);
+  const f = { tile: g('tileSB'), sub: g('tileSBSub'), teams: g('sbTeams'), chips: g('sbChips'), tiles: g('sbTiles'), list: g('sbList'), note: g('sbNote'), refresh: g('sbRefresh'), share: g('sbShare'), msg: g('sbMsg') };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const BANDS = [['morning', 'Morning', '5 AM to 11 AM start'], ['day', 'Day', '11 AM to 3 PM start'], ['evening', 'Evening', '3 PM to 8 PM start'], ['night', 'Night', '8 PM to 5 AM start']];
+  const OTHERS = [['wo', 'Week off'], ['leave', 'Leave'], ['holiday', 'Holiday'], ['compoff', 'Comp off'], ['absent', 'Absent'], ['other', 'Other']];
+  let me = null, date = '', team = 'All', seq = 0, last = null, cache = null;
+  const visible = () => !!me && !g('homeSB').classList.contains('sub-off');
+
+  /* Pure: people + that day's rows -> bands in display order */
+  function group(people, rows){
+    const code = new Map(rows.map(r => [r.associate_id, r.code]));
+    const by = new Map(), none = [];
+    people.forEach(p => {
+      const c = code.get(p.id);
+      if (!c) { none.push(p); return; }
+      const k = Shift.kind(c), key = k === 'shift' ? Shift.band(c) : k;
+      if (!by.has(key)) by.set(key, []);
+      by.get(key).push({ p, c });
+    });
+    const sort = a => a.sort((x, y) => String(x.c).localeCompare(String(y.c)) || x.p.name.localeCompare(y.p.name));
+    const bands = BANDS.map(([k, label, hint]) => ({ k, label, hint, items: sort(by.get(k) || []), shift: true })).filter(x => x.items.length);
+    const others = OTHERS.map(([k, label]) => ({ k, label, hint: '', items: sort(by.get(k) || []), shift: false })).filter(x => x.items.length);
+    none.sort((a, b) => a.name.localeCompare(b.name));
+    return { bands, others, none, working: bands.reduce((n, x) => n + x.items.length, 0) };
+  }
+  function teamChips(people){
+    const cnt = new Map(); people.forEach(p => cnt.set(p.team, (cnt.get(p.team) || 0) + 1));
+    const keys = ['All'].concat([...cnt.keys()].sort((a, b) => teamRank(a) - teamRank(b) || String(a).localeCompare(String(b))));
+    if (!keys.includes(team)) team = 'All';
+    f.teams.innerHTML = keys.map(k => `<button type="button" class="pp-chip" data-k="${esc(k)}" aria-pressed="${k === team}">${esc(k)} ${k === 'All' ? people.length : cnt.get(k)}</button>`).join('');
+  }
+  function buildChips(){
+    f.chips.innerHTML = '';
+    for (let i = -1; i <= 13; i++) {
+      const d = istDate(i), b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.dataset.d = d; b.innerHTML = '<b></b><small></small>';
+      b.querySelector('b').textContent = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : i === -1 ? 'Yesterday' : fmtDay(d, { weekday: 'short' });
+      b.querySelector('small').textContent = fmtDay(d, { day: 'numeric', month: 'short' });
+      f.chips.appendChild(b);
+    }
+    mark();
+  }
+  function mark(){
+    f.chips.querySelectorAll('.chip').forEach(b => {
+      const on = b.dataset.d === date; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+      if (on && b.scrollIntoView) { try { f.chips.scrollTo({ left: Math.max(0, b.offsetLeft - f.chips.offsetLeft - 110) }); } catch (e) {} }
+    });
+  }
+  const li = (x, showTeam) => `<li><span>${esc(x.p.name)}${showTeam && x.p.team ? ` <small class="sb-t">${esc(x.p.team)}</small>` : ''}</span><span class="sb-c">${esc(Shift.kind(x.c) === 'shift' ? Shift.label(x.c) : '')}${Shift.isExtended(x.c) ? ' · 12 hrs' : ''}${x.moved ? ' · changed' : ''}</span></li>`;
+  function draw(gr){
+    last = gr;
+    const n = k => (gr.others.find(x => x.k === k) || { items: [] }).items.length;
+    f.tiles.innerHTML = [['Working', gr.working], ['Week off', n('wo')], ['Leave', n('leave')]].map(([t, v]) => `<div class="tile"><b>${v}</b><span>${t}</span></div>`).join('');
+    const sec = (x, open) => `<details class="tr-grp"${open ? ' open' : ''}><summary${x.shift ? ` class="b-${x.k}"` : ''}>${esc(x.label)}${x.hint ? ` <small class="sb-h">${esc(x.hint)}</small>` : ''}<span>${x.items.length}</span></summary><ul>${x.items.map(i => li(i, team === 'All')).join('')}</ul></details>`;
+    f.list.innerHTML = gr.bands.map(x => sec(x, true)).join('') + gr.others.map(x => sec(x, false)).join('')
+      + (gr.none.length ? `<details class="tr-grp"><summary>No roster entry<span>${gr.none.length}</span></summary><ul>${gr.none.map(p => `<li><span>${esc(p.name)}</span></li>`).join('')}</ul></details>` : '');
+    f.share.hidden = !gr.working;
+  }
+  function textOf(gr){
+    const L = [`🗓 *SHIFT BOARD*, ${fmtDay(date, { weekday: 'long', day: 'numeric', month: 'short' })}${team === 'All' ? '' : ' (' + team + ')'}`];
+    gr.bands.forEach(x => { L.push('', `*${x.label}* (${x.items.length})`); x.items.forEach(i => L.push(`${i.p.name} - ${Shift.label(i.c)}`)); });
+    gr.others.forEach(x => { L.push('', `*${x.label}* (${x.items.length})`); L.push(x.items.map(i => i.p.name).join(', ')); });
+    return L.join('\n');
+  }
+  async function shareIt(){
+    if (!last) return; const t = textOf(last);
+    if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(t); f.msg.textContent = 'Copied. Paste it in WhatsApp.'; f.msg.classList.add('ok'); } catch (e) { f.msg.classList.remove('ok'); f.msg.textContent = 'Could not copy. Try again.'; }
+  }
+  async function load(){
+    if (!me || !date) return; const my = ++seq; f.msg.textContent = ''; f.msg.classList.remove('ok');
+    try {
+      const [a, r] = await Promise.all([
+        sb.from('associates').select('id,name,team,active,role').eq('active', true).eq('role', 'associate').order('name', { ascending: true }),
+        sb.from('roster_days').select('associate_id,code,roster_date').eq('roster_date', date).limit(2000)
+      ]);
+      if (my !== seq) return;
+      if (a.error) throw a.error; if (r.error) throw r.error;
+      await Ovr.fix(r, date);
+      const all = a.data || []; teamChips(all);
+      const people = all.filter(p => team === 'All' || p.team === team);
+      const rows = r.data || [];
+      f.sub.textContent = 'Who works which shift';
+      if (!rows.length) { last = null; f.tiles.innerHTML = ''; f.share.hidden = true; f.list.innerHTML = '<p class="hint" style="margin-top:14px">No roster has been uploaded for this day yet.</p>'; f.note.textContent = ''; return; }
+      const mv = new Map(rows.map(x => [x.associate_id, !!x.moved]));
+      const gr = group(people, rows);
+      [...gr.bands, ...gr.others].forEach(b => b.items.forEach(i => { i.moved = mv.get(i.p.id); }));
+      draw(gr); f.note.textContent = '';
+    } catch (e) { if (my === seq) { f.list.innerHTML = ''; f.note.textContent = "Couldn't load the shift board. Check your connection and try again."; } }
+  }
+  f.chips.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b && b.dataset.d !== date) { date = b.dataset.d; mark(); load(); } });
+  f.teams.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { team = b.dataset.k; load(); } });
+  f.refresh.addEventListener('click', load); f.share.addEventListener('click', shareIt);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && visible()) load(); });
+  function init(person){
+    me = person; const staff = me.role === 'admin' || me.role === 'supervisor';
+    f.tile.hidden = !staff; team = 'All'; if (!staff) return;
+    date = istDate(0); buildChips();
+  }
+  function open(){ date = istDate(0); team = 'All'; buildChips(); load(); }
+  return { init, open, group };
+})();
+
+/* =====================================================================
+   REPEAT REASONS  (home tile for admin and supervisor: who gives the same low productivity reason again and again)
+   ===================================================================== */
+const RepeatReasons = (() => {
+  const g = id => document.getElementById(id);
+  const f = { tile: g('tileRR'), sub: g('tileRRSub'), range: g('rrRange'), teams: g('rrTeams'), stat: g('rrStat'), top: g('rrTop'), list: g('rrList'), note: g('rrNote'), refresh: g('rrRefresh') };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const STOP = new Set(['the', 'a', 'an', 'is', 'was', 'were', 'am', 'are', 'to', 'of', 'in', 'on', 'and', 'for', 'it', 'my', 'i', 'we', 'due', 'because', 'so', 'that', 'this', 'with', 'at', 'hai', 'tha', 'thi', 'the', 'se', 'ka', 'ki', 'ke', 'me', 'ko', 'par', 'bhi', 'to', 'hua', 'hui']);
+  const REPEAT_MIN = 3;
+  let me = null, days = 15, team = 'All', seq = 0, people = new Map(), rows = [];
+  const visible = () => !!me && !g('homeRR').classList.contains('sub-off');
+
+  const words = t => String(t || '').toLowerCase().replace(/[^a-z0-9ऀ-ॿ\s]/g, ' ').split(/\s+/).filter(w => w && !STOP.has(w));
+  const sim = (a, b) => { if (!a.size || !b.size) return 0; let i = 0; a.forEach(w => { if (b.has(w)) i++; }); return i / (a.size + b.size - i); };
+  /* Pure: [{d, t}] -> clusters of similar reasons, biggest first. Each: { sample, items:[{d,t}] } */
+  function cluster(list){
+    const cl = [];
+    list.slice().sort((x, y) => String(y.d).localeCompare(String(x.d))).forEach(it => {
+      const ws = new Set(words(it.t)); if (!ws.size) return;
+      let best = null, bs = 0;
+      cl.forEach(c => { const s = sim(ws, c.ws); if (s > bs) { bs = s; best = c; } });
+      if (best && bs >= 0.6) best.items.push(it); else cl.push({ ws, sample: it.t, items: [it] });
+    });
+    return cl.sort((a, b) => b.items.length - a.items.length).map(c => ({ sample: c.sample, items: c.items }));
+  }
+  function build(){
+    const by = new Map();
+    rows.forEach(r => { if (!by.has(r.associate_id)) by.set(r.associate_id, []); by.get(r.associate_id).push({ d: r.entry_date, t: String(r.shortfall_reason || '').replace(/\s+/g, ' ').trim() }); });
+    const out = [];
+    by.forEach((list, id) => {
+      const p = people.get(id); if (!p || (team !== 'All' && p.team !== team)) return;
+      const cl = cluster(list); if (!cl.length) return;
+      const n = cl.reduce((s, c) => s + c.items.length, 0);
+      out.push({ p, n, top: cl[0], clusters: cl });
+    });
+    return out.sort((a, b) => b.top.items.length - a.top.items.length || b.n - a.n || a.p.name.localeCompare(b.p.name));
+  }
+  const dShort = d => fmtDay(d, { day: 'numeric', month: 'short' });
+  function draw(){
+    const res = build();
+    const rep = res.filter(x => x.top.items.length >= REPEAT_MIN), rest = res.filter(x => x.top.items.length < REPEAT_MIN);
+    const total = res.reduce((s, x) => s + x.n, 0);
+    f.stat.textContent = res.length ? `${rep.length} of ${res.length} associates gave the same reason ${REPEAT_MIN} or more times in the last ${days} days. ${total} reasons in all.` : '';
+    /* team wide: the same clustering over everybody's reasons */
+    const all = []; res.forEach(x => x.clusters.forEach(c => c.items.forEach(i => all.push({ d: i.d, t: i.t, who: x.p.id }))));
+    const tc = cluster(all).slice(0, 5).map(c => ({ sample: c.sample, n: c.items.length, who: new Set(c.items.map(i => i.who)).size }));
+    f.top.innerHTML = tc.length ? `<div class="inc-note"><b>Most common reasons</b>${tc.map(c => `<div class="rr-row"><span>${esc(c.sample)}</span><b>${c.n} times, ${c.who} ${c.who === 1 ? 'person' : 'people'}</b></div>`).join('')}</div>` : '';
+    const card = x => `<details class="tr-grp rr-p"><summary><span class="rr-n">${esc(x.p.name)}${x.p.team ? ` <small class="sb-t">${esc(x.p.team)}</small>` : ''}</span><span class="rr-pill${x.top.items.length >= REPEAT_MIN ? ' hot' : ''}">${x.top.items.length} of ${x.n}</span></summary>`
+      + `<p class="rr-s">Same reason ${x.top.items.length} of ${x.n} days: "${esc(x.top.sample)}"</p><ul>${x.clusters.map(c => c.items.map(i => `<li><span>${esc(i.t)}</span><span class="sb-c">${esc(dShort(i.d))}</span></li>`).join('')).join('')}</ul></details>`;
+    f.list.innerHTML = (rep.length ? '<h3 class="rr-h">Repeating the same reason</h3>' + rep.map(card).join('') : '')
+      + (rest.length ? '<h3 class="rr-h">Different reasons each time</h3>' + rest.map(card).join('') : '');
+    f.note.textContent = res.length ? '' : `No low productivity reasons in the last ${days} days.`;
+    f.sub.textContent = rep.length ? `${rep.length} repeating the same reason` : 'Same reason again and again';
+  }
+  function teamChips(){
+    const cnt = new Map(); people.forEach(p => cnt.set(p.team, (cnt.get(p.team) || 0) + 1));
+    const keys = ['All'].concat([...cnt.keys()].sort((a, b) => teamRank(a) - teamRank(b) || String(a).localeCompare(String(b))));
+    if (!keys.includes(team)) team = 'All';
+    f.teams.innerHTML = keys.map(k => `<button type="button" class="pp-chip" data-k="${esc(k)}" aria-pressed="${k === team}">${esc(k)}</button>`).join('');
+  }
+  function markRange(){ f.range.querySelectorAll('[data-r]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.r === days))); }
+  async function load(){
+    if (!me) return; const my = ++seq; markRange();
+    try {
+      const from = istDate(-(days - 1));
+      const [a, r] = await Promise.all([
+        sb.from('associates').select('id,name,team,active').eq('active', true).limit(2000),
+        sb.from('productivity_entries').select('associate_id,entry_date,shortfall_reason').gte('entry_date', from).not('shortfall_reason', 'is', null).limit(5000)
+      ]);
+      if (my !== seq) return;
+      if (a.error) throw a.error; if (r.error) throw r.error;
+      people = new Map((a.data || []).map(p => [p.id, p])); rows = (r.data || []).filter(x => String(x.shortfall_reason || '').trim());
+      teamChips(); draw();
+    } catch (e) { if (my === seq) { f.list.innerHTML = ''; f.top.innerHTML = ''; f.stat.textContent = ''; f.note.textContent = "Couldn't load the reasons. Check your connection and try again."; } }
+  }
+  f.range.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) { days = +b.dataset.r; load(); } });
+  f.teams.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { team = b.dataset.k; teamChips(); draw(); } });
+  f.refresh.addEventListener('click', load);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && visible()) load(); });
+  function init(person){ me = person; f.tile.hidden = !(me.role === 'admin' || me.role === 'supervisor'); team = 'All'; days = 15; }
+  function open(){ days = 15; team = 'All'; load(); }
+  return { init, open, cluster };
+})();
+
 /* caption sent with every shared photo, so group members see what the photo is */
 const Cap = (() => {
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -8071,7 +8311,7 @@ const LeaveBalance = (() => {
    ===================================================================== */
 const Home = (() => {
   const g = id => document.getElementById(id);
-  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), bal: g('homeBalance'), balBack: g('balBack'), aud: g('homeAudit'), audBack: g('auBack'), bday: g('homeBirthday'), bdayBack: g('bdBack'), prp: g('homePrp'), prpBack: g('prpBack'), msg: g('homeMsg'), msgBack: g('msgBack'), pend: g('homePend'), pendBack: g('pendBack'), brk: g('homeBreaks'), brkBack: g('brkBack'), inc: g('homeInc'), incBack: g('incBack'), rec: g('homeRecord'), recBack: g('recBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
+  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), bal: g('homeBalance'), balBack: g('balBack'), aud: g('homeAudit'), audBack: g('auBack'), bday: g('homeBirthday'), bdayBack: g('bdBack'), prp: g('homePrp'), prpBack: g('prpBack'), msg: g('homeMsg'), msgBack: g('msgBack'), pend: g('homePend'), pendBack: g('pendBack'), brk: g('homeBreaks'), brkBack: g('brkBack'), inc: g('homeInc'), incBack: g('incBack'), sb: g('homeSB'), sbBack: g('sbBack'), rr: g('homeRR'), rrBack: g('rrBack'), rec: g('homeRecord'), recBack: g('recBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
   const QUOTES = [
     ['Small steps every day add up to big results.', ''],
     ['You have the right to do your work, not to the fruits of it. So do it well and let go.', 'Bhagavad Gita'],
@@ -8159,7 +8399,7 @@ const Home = (() => {
       f.shift.textContent = shiftText(ov0 || (r.data && r.data[0] && r.data[0].code));
     } catch (e) { f.shift.textContent = 'Check your roster'; }
   }
-  const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal, audit: f.aud, birthday: f.bday, prp: f.prp, msg: f.msg, pend: f.pend, brk: f.brk, inc: f.inc, rec: f.rec });
+  const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal, audit: f.aud, birthday: f.bday, prp: f.prp, msg: f.msg, pend: f.pend, brk: f.brk, inc: f.inc, sb: f.sb, rr: f.rr, rec: f.rec });
   function open(which){ f.main.classList.add('sub-off'); const all = subs(); Object.keys(all).forEach(k => all[k].classList.toggle('sub-off', k !== which)); toTop(); }
   function close(){ const all = subs(); Object.keys(all).forEach(k => all[k].classList.add('sub-off')); f.main.classList.remove('sub-off'); }
 
@@ -8176,6 +8416,8 @@ const Home = (() => {
     else if (t === 'pend') { open('pend'); Pend.paint(); }
     else if (t === 'brk') { open('brk'); Breaks.open(); }
     else if (t === 'inc') { open('inc'); Inc.open(); }
+    else if (t === 'sb') { open('sb'); ShiftBoard.open(); }
+    else if (t === 'rr') { open('rr'); RepeatReasons.open(); }
     else if (t === 'rec') { open('rec'); Record.open(); }
     else if (t === 'shift') { Nav.go('roster'); Nav.pick('roster', 'myRoster'); }
     else if (t === 'leave') { Nav.go('roster'); Nav.pick('roster', 'myReq'); }
@@ -8191,6 +8433,8 @@ const Home = (() => {
   f.brkBack.addEventListener('click', close);
   f.recBack.addEventListener('click', close);
   f.incBack.addEventListener('click', close);
+  f.sbBack.addEventListener('click', close);
+  f.rrBack.addEventListener('click', close);
 
   function init(me){
     close(); paintQuote(); loadShift(me);
@@ -8722,7 +8966,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-13.3';
+const BUILD = '2026-12-16.1';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
