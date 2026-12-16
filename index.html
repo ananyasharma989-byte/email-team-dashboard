@@ -392,6 +392,15 @@
   .rr-n{min-width:0}
   .rr-pill{font-weight:700;font-size:13px;padding:3px 10px;border-radius:99px;background:#ECE8F8;color:#4B3F8F}
   .rr-pill.hot{background:#FFE1DC;color:#B8402E}
+  .pf-head{margin-top:16px}
+  .pf-head h3{margin:0;font-size:22px}
+  .pf-head p{margin:2px 0;font-size:15px}
+  .pf-head small{color:var(--muted)}
+  .pf-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .pf-bad b{color:#B8402E}
+  .pf-f{background:#FFE1DC;color:#B8402E}
+  .pf-rep{color:#B8402E;font-weight:600}
+  .rr-w{font-size:13.5px;color:var(--muted)}
   .rr-s{margin:2px 0 6px;font-size:14px;color:var(--muted)}
   .tr-grp ul{list-style:none;margin:0;padding:0 0 8px}
   .tr-grp li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid #ECE8F8;font-size:15.5px}
@@ -849,7 +858,11 @@
       </button>
       <button type="button" class="htile t-coral" id="tileRR" data-t="rr" hidden>
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h12M4 12h16M4 17h10"/><path d="M19 5l2 2-2 2"/></svg></span>
-        <b>Repeat reasons</b><small id="tileRRSub">Same reason again and again</small>
+        <b>Target missed</b><small id="tileRRSub">Numbers and reasons</small>
+      </button>
+      <button type="button" class="htile t-sky" id="tilePF" data-t="pf" hidden>
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span>
+        <b>Associate file</b><small id="tilePFSub">Search a name, see everything</small>
       </button>
       <button type="button" class="htile t-plum" id="tileInc" data-t="inc" hidden>
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg></span>
@@ -1151,6 +1164,7 @@
     <section class="card admin-card" aria-labelledby="hSB" style="margin-top:12px">
       <div class="tv-head"><h2 id="hSB">Shift board</h2><button type="button" class="linkbtn" id="sbRefresh">Refresh</button></div>
       <div class="tr-chips" id="sbChips" role="group" aria-label="Day"></div>
+      <div class="pp-chips" id="sbShifts" role="group" aria-label="Shift"></div>
       <div class="pp-chips" id="sbTeams" role="group" aria-label="Team"></div>
       <div class="tr-tiles" id="sbTiles"></div>
       <div id="sbList"></div>
@@ -1163,14 +1177,27 @@
     <div id="homeRR" class="sub-off">
     <button type="button" class="backbtn" id="rrBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
     <section class="card admin-card" aria-labelledby="hRR" style="margin-top:12px">
-      <div class="tv-head"><h2 id="hRR">Repeat reasons</h2><button type="button" class="linkbtn" id="rrRefresh">Refresh</button></div>
-      <p class="hint">Low productivity reasons that are written again and again.</p>
+      <div class="tv-head"><h2 id="hRR">Target missed</h2><button type="button" class="linkbtn" id="rrRefresh">Refresh</button></div>
+      <p class="hint">Who missed the target in these days, with the numbers and the reason they gave.</p>
       <div class="pp-chips" id="rrRange" role="group" aria-label="Days"><button type="button" class="pp-chip" data-r="7" aria-pressed="false">7 days</button><button type="button" class="pp-chip" data-r="15" aria-pressed="true">15 days</button><button type="button" class="pp-chip" data-r="30" aria-pressed="false">30 days</button></div>
       <div class="pp-chips" id="rrTeams" role="group" aria-label="Team"></div>
       <p class="note" id="rrStat"></p>
       <div id="rrTop"></div>
       <div id="rrList"></div>
       <p class="note" id="rrNote" role="status" aria-live="polite"></p>
+    </section>
+    </div>
+
+    <div id="homePF" class="sub-off">
+    <button type="button" class="backbtn" id="pfBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
+    <section class="card admin-card" aria-labelledby="hPF" style="margin-top:12px">
+      <h2 id="hPF">Associate file</h2>
+      <p class="hint">Type a name or ID. You will see target, updates not shared, incidents, breaks and audits in one place.</p>
+      <input id="pfSearch" type="search" maxlength="40" placeholder="Type a name or ID" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search an associate" style="width:100%;padding:12px 14px;border:1.5px solid #D9D4EE;border-radius:12px;font-size:16px;margin-top:10px">
+      <div class="inc-picks" id="pfPick"></div>
+      <div class="pp-chips" id="pfRange" role="group" aria-label="Days"><button type="button" class="pp-chip" data-r="15" aria-pressed="true">15 days</button><button type="button" class="pp-chip" data-r="30" aria-pressed="false">30 days</button><button type="button" class="pp-chip" data-r="60" aria-pressed="false">60 days</button></div>
+      <div id="pfOut"></div>
+      <p class="upd-msg" id="pfMsg" role="status" aria-live="polite"></p>
     </section>
     </div>
 
@@ -1741,6 +1768,7 @@ function showHome(me){
   Inc.init(me);
   ShiftBoard.init(me);
   RepeatReasons.init(me);
+  PersonFile.init(me);
   Record.init(me);
   TeamRoster.init(me);
   AllRoster.init(me);
@@ -2902,11 +2930,11 @@ const TeamRoster = (() => {
    ===================================================================== */
 const ShiftBoard = (() => {
   const g = id => document.getElementById(id);
-  const f = { tile: g('tileSB'), sub: g('tileSBSub'), teams: g('sbTeams'), chips: g('sbChips'), tiles: g('sbTiles'), list: g('sbList'), note: g('sbNote'), refresh: g('sbRefresh'), share: g('sbShare'), msg: g('sbMsg') };
+  const f = { tile: g('tileSB'), sub: g('tileSBSub'), teams: g('sbTeams'), shifts: g('sbShifts'), chips: g('sbChips'), tiles: g('sbTiles'), list: g('sbList'), note: g('sbNote'), refresh: g('sbRefresh'), share: g('sbShare'), msg: g('sbMsg') };
   const esc = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   const BANDS = [['morning', 'Morning', '5 AM to 11 AM start'], ['day', 'Day', '11 AM to 3 PM start'], ['evening', 'Evening', '3 PM to 8 PM start'], ['night', 'Night', '8 PM to 5 AM start']];
   const OTHERS = [['wo', 'Week off'], ['leave', 'Leave'], ['holiday', 'Holiday'], ['compoff', 'Comp off'], ['absent', 'Absent'], ['other', 'Other']];
-  let me = null, date = '', team = 'All', seq = 0, last = null, cache = null;
+  let me = null, date = '', team = 'All', sh = 'All', seq = 0, last = null, full = null;
   const visible = () => !!me && !g('homeSB').classList.contains('sub-off');
 
   /* Pure: people + that day's rows -> bands in display order */
@@ -2949,11 +2977,17 @@ const ShiftBoard = (() => {
       if (on && b.scrollIntoView) { try { f.chips.scrollTo({ left: Math.max(0, b.offsetLeft - f.chips.offsetLeft - 110) }); } catch (e) {} }
     });
   }
+  const SHCH = [['All', 'All shifts'], ['morning', 'Morning'], ['day', 'Day'], ['evening', 'Evening'], ['night', 'Night'], ['off', 'Off and leave']];
+  function shiftChips(gr){
+    const n = k => k === 'All' ? gr.working : k === 'off' ? gr.others.reduce((a, x) => a + x.items.length, 0) : (gr.bands.find(x => x.k === k) || { items: [] }).items.length;
+    f.shifts.innerHTML = SHCH.map(([k, l]) => `<button type="button" class="pp-chip" data-s="${k}" aria-pressed="${k === sh}">${l} ${n(k)}</button>`).join('');
+  }
+  const view = gr => sh === 'All' ? gr : { bands: sh === 'off' ? [] : gr.bands.filter(x => x.k === sh), others: sh === 'off' ? gr.others : [], none: sh === 'off' ? gr.none : [], working: gr.working };
   const li = (x, showTeam) => `<li><span>${esc(x.p.name)}${showTeam && x.p.team ? ` <small class="sb-t">${esc(x.p.team)}</small>` : ''}</span><span class="sb-c">${esc(Shift.kind(x.c) === 'shift' ? Shift.label(x.c) : '')}${Shift.isExtended(x.c) ? ' · 12 hrs' : ''}${x.moved ? ' · changed' : ''}</span></li>`;
   function draw(gr){
     last = gr;
-    const n = k => (gr.others.find(x => x.k === k) || { items: [] }).items.length;
-    f.tiles.innerHTML = [['Working', gr.working], ['Week off', n('wo')], ['Leave', n('leave')]].map(([t, v]) => `<div class="tile"><b>${v}</b><span>${t}</span></div>`).join('');
+    const n = k => ((full || gr).others.find(x => x.k === k) || { items: [] }).items.length;
+    f.tiles.innerHTML = [['Working', (full || gr).working], ['Week off', n('wo')], ['Leave', n('leave')]].map(([t, v]) => `<div class="tile"><b>${v}</b><span>${t}</span></div>`).join('');
     const sec = (x, open) => `<details class="tr-grp"${open ? ' open' : ''}><summary${x.shift ? ` class="b-${x.k}"` : ''}>${esc(x.label)}${x.hint ? ` <small class="sb-h">${esc(x.hint)}</small>` : ''}<span>${x.items.length}</span></summary><ul>${x.items.map(i => li(i, team === 'All')).join('')}</ul></details>`;
     f.list.innerHTML = gr.bands.map(x => sec(x, true)).join('') + gr.others.map(x => sec(x, false)).join('')
       + (gr.none.length ? `<details class="tr-grp"><summary>No roster entry<span>${gr.none.length}</span></summary><ul>${gr.none.map(p => `<li><span>${esc(p.name)}</span></li>`).join('')}</ul></details>` : '');
@@ -2984,23 +3018,24 @@ const ShiftBoard = (() => {
       const people = all.filter(p => team === 'All' || p.team === team);
       const rows = r.data || [];
       f.sub.textContent = 'Who works which shift';
-      if (!rows.length) { last = null; f.tiles.innerHTML = ''; f.share.hidden = true; f.list.innerHTML = '<p class="hint" style="margin-top:14px">No roster has been uploaded for this day yet.</p>'; f.note.textContent = ''; return; }
+      if (!rows.length) { last = null; full = null; f.shifts.innerHTML = ''; f.tiles.innerHTML = ''; f.share.hidden = true; f.list.innerHTML = '<p class="hint" style="margin-top:14px">No roster has been uploaded for this day yet.</p>'; f.note.textContent = ''; return; }
       const mv = new Map(rows.map(x => [x.associate_id, !!x.moved]));
       const gr = group(people, rows);
       [...gr.bands, ...gr.others].forEach(b => b.items.forEach(i => { i.moved = mv.get(i.p.id); }));
-      draw(gr); f.note.textContent = '';
+      full = gr; shiftChips(gr); draw(view(gr)); f.note.textContent = '';
     } catch (e) { if (my === seq) { f.list.innerHTML = ''; f.note.textContent = "Couldn't load the shift board. Check your connection and try again."; } }
   }
   f.chips.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b && b.dataset.d !== date) { date = b.dataset.d; mark(); load(); } });
   f.teams.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { team = b.dataset.k; load(); } });
+  f.shifts.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b && full) { sh = b.dataset.s; shiftChips(full); draw(view(full)); } });
   f.refresh.addEventListener('click', load); f.share.addEventListener('click', shareIt);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && visible()) load(); });
   function init(person){
     me = person; const staff = me.role === 'admin' || me.role === 'supervisor';
-    f.tile.hidden = !staff; team = 'All'; if (!staff) return;
+    f.tile.hidden = !staff; team = 'All'; sh = 'All'; if (!staff) return;
     date = istDate(0); buildChips();
   }
-  function open(){ date = istDate(0); team = 'All'; buildChips(); load(); }
+  function open(){ date = istDate(0); team = 'All'; sh = 'All'; buildChips(); load(); }
   return { init, open, group };
 })();
 
@@ -3031,32 +3066,37 @@ const RepeatReasons = (() => {
   }
   function build(){
     const by = new Map();
-    rows.forEach(r => { if (!by.has(r.associate_id)) by.set(r.associate_id, []); by.get(r.associate_id).push({ d: r.entry_date, t: String(r.shortfall_reason || '').replace(/\s+/g, ' ').trim() }); });
+    rows.forEach(r => {
+      const a = Number(r.emails_actioned) || 0, t = Number(r.email_target) || 0, why = String(r.shortfall_reason || '').replace(/\s+/g, ' ').trim();
+      const miss = t > 0 && a < t; if (!miss && !why) return;
+      if (!by.has(r.associate_id)) by.set(r.associate_id, []);
+      by.get(r.associate_id).push({ d: r.entry_date, t: why, a, tg: t, miss });
+    });
     const out = [];
     by.forEach((list, id) => {
       const p = people.get(id); if (!p || (team !== 'All' && p.team !== team)) return;
-      const cl = cluster(list); if (!cl.length) return;
+      const cl = cluster(list.filter(x => x.t));
       const n = cl.reduce((s, c) => s + c.items.length, 0);
-      out.push({ p, n, top: cl[0], clusters: cl });
+      out.push({ p, list: list.sort((x, y) => String(y.d).localeCompare(String(x.d))), missed: list.filter(x => x.miss).length, n, top: cl[0] || { sample: '', items: [] }, clusters: cl });
     });
-    return out.sort((a, b) => b.top.items.length - a.top.items.length || b.n - a.n || a.p.name.localeCompare(b.p.name));
+    return out.sort((a, b) => b.top.items.length - a.top.items.length || b.missed - a.missed || a.p.name.localeCompare(b.p.name));
   }
   const dShort = d => fmtDay(d, { day: 'numeric', month: 'short' });
   function draw(){
     const res = build();
     const rep = res.filter(x => x.top.items.length >= REPEAT_MIN), rest = res.filter(x => x.top.items.length < REPEAT_MIN);
-    const total = res.reduce((s, x) => s + x.n, 0);
-    f.stat.textContent = res.length ? `${rep.length} of ${res.length} associates gave the same reason ${REPEAT_MIN} or more times in the last ${days} days. ${total} reasons in all.` : '';
-    /* team wide: the same clustering over everybody's reasons */
+    const missedAll = res.reduce((s, x) => s + x.missed, 0);
+    f.stat.textContent = res.length ? `Last ${days} days: ${res.length} associates missed the target on ${missedAll} days. ${rep.length} gave the same reason ${REPEAT_MIN} or more times.` : '';
     const all = []; res.forEach(x => x.clusters.forEach(c => c.items.forEach(i => all.push({ d: i.d, t: i.t, who: x.p.id }))));
     const tc = cluster(all).slice(0, 5).map(c => ({ sample: c.sample, n: c.items.length, who: new Set(c.items.map(i => i.who)).size }));
     f.top.innerHTML = tc.length ? `<div class="inc-note"><b>Most common reasons</b>${tc.map(c => `<div class="rr-row"><span>${esc(c.sample)}</span><b>${c.n} times, ${c.who} ${c.who === 1 ? 'person' : 'people'}</b></div>`).join('')}</div>` : '';
-    const card = x => `<details class="tr-grp rr-p"><summary><span class="rr-n">${esc(x.p.name)}${x.p.team ? ` <small class="sb-t">${esc(x.p.team)}</small>` : ''}</span><span class="rr-pill${x.top.items.length >= REPEAT_MIN ? ' hot' : ''}">${x.top.items.length} of ${x.n}</span></summary>`
-      + `<p class="rr-s">Same reason ${x.top.items.length} of ${x.n} days: "${esc(x.top.sample)}"</p><ul>${x.clusters.map(c => c.items.map(i => `<li><span>${esc(i.t)}</span><span class="sb-c">${esc(dShort(i.d))}</span></li>`).join('')).join('')}</ul></details>`;
+    const line = i => `<li><span><b>${i.tg ? `${i.a}/${i.tg}` : i.a}</b>${i.tg ? ` <small class="sb-t">${Math.round(i.a / i.tg * 100)}%</small>` : ''}<br><small class="rr-w">${i.t ? esc(i.t) : '<i>No reason written</i>'}</small></span><span class="sb-c">${esc(dShort(i.d))}${i.miss ? '' : ' · target met'}</span></li>`;
+    const card = x => `<details class="tr-grp rr-p"><summary><span class="rr-n">${esc(x.p.name)}${x.p.team ? ` <small class="sb-t">${esc(x.p.team)}</small>` : ''}</span><span class="rr-pill${x.top.items.length >= REPEAT_MIN ? ' hot' : ''}">Missed ${x.missed} ${x.missed === 1 ? 'day' : 'days'}</span></summary>`
+      + `<p class="rr-s">${x.top.items.length >= 2 ? `Same reason ${x.top.items.length} of ${x.n}: "${esc(x.top.sample)}"` : (x.n ? `${x.n} ${x.n === 1 ? 'reason' : 'reasons'} written, all different` : 'No reason written')}${x.missed > x.n ? `. ${x.missed - Math.min(x.missed, x.n)} without a reason` : ''}</p><ul>${x.list.map(line).join('')}</ul></details>`;
     f.list.innerHTML = (rep.length ? '<h3 class="rr-h">Repeating the same reason</h3>' + rep.map(card).join('') : '')
-      + (rest.length ? '<h3 class="rr-h">Different reasons each time</h3>' + rest.map(card).join('') : '');
-    f.note.textContent = res.length ? '' : `No low productivity reasons in the last ${days} days.`;
-    f.sub.textContent = rep.length ? `${rep.length} repeating the same reason` : 'Same reason again and again';
+      + (rest.length ? '<h3 class="rr-h">Other associates who missed the target</h3>' + rest.map(card).join('') : '');
+    f.note.textContent = res.length ? '' : `Nobody missed the target in the last ${days} days.`;
+    f.sub.textContent = rep.length ? `${rep.length} repeating the same reason` : 'Target missed and reasons';
   }
   function teamChips(){
     const cnt = new Map(); people.forEach(p => cnt.set(p.team, (cnt.get(p.team) || 0) + 1));
@@ -3071,11 +3111,11 @@ const RepeatReasons = (() => {
       const from = istDate(-(days - 1));
       const [a, r] = await Promise.all([
         sb.from('associates').select('id,name,team,active').eq('active', true).limit(2000),
-        sb.from('productivity_entries').select('associate_id,entry_date,shortfall_reason').gte('entry_date', from).not('shortfall_reason', 'is', null).limit(5000)
+        sb.from('productivity_entries').select('associate_id,entry_date,emails_actioned,email_target,shortfall_reason').gte('entry_date', from).limit(10000)
       ]);
       if (my !== seq) return;
       if (a.error) throw a.error; if (r.error) throw r.error;
-      people = new Map((a.data || []).map(p => [p.id, p])); rows = (r.data || []).filter(x => String(x.shortfall_reason || '').trim());
+      people = new Map((a.data || []).map(p => [p.id, p])); rows = r.data || [];
       teamChips(); draw();
     } catch (e) { if (my === seq) { f.list.innerHTML = ''; f.top.innerHTML = ''; f.stat.textContent = ''; f.note.textContent = "Couldn't load the reasons. Check your connection and try again."; } }
   }
@@ -3086,6 +3126,107 @@ const RepeatReasons = (() => {
   function init(person){ me = person; f.tile.hidden = !(me.role === 'admin' || me.role === 'supervisor'); team = 'All'; days = 15; }
   function open(){ days = 15; team = 'All'; load(); }
   return { init, open, cluster };
+})();
+
+/* =====================================================================
+   ASSOCIATE FILE  (home tile for admin and supervisor: search a name, see the whole report on one screen)
+   ===================================================================== */
+const PersonFile = (() => {
+  const g = id => document.getElementById(id);
+  const f = { tile: g('tilePF'), q: g('pfSearch'), pick: g('pfPick'), range: g('pfRange'), out: g('pfOut'), msg: g('pfMsg') };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const MISSED_FROM = '2026-12-04';          /* the pending rule starts from this day, same as the Record card */
+  let me = null, all = null, who = null, days = 15, seq = 0;
+  const digits = v => String(v || '').replace(/\D/g, '');
+  const dS = d => fmtDay(d, { day: 'numeric', month: 'short' });
+  const dL = d => fmtDay(d, { weekday: 'short', day: 'numeric', month: 'short' });
+  const num = v => { const r = Math.round(Number(v) * 10) / 10; return String(r % 1 ? r.toFixed(1) : r); };
+
+  /* Pure: the roster days (already with the actual shift) that need a productivity update but have none */
+  function pendingDays(roster, entries, marks, nowIstMs){
+    const have = new Set(entries.map(e => e.entry_date)), marked = new Set(marks.map(m => m.att_date));
+    return roster.filter(r => {
+      const m = /^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/.exec(r.code || ''); if (!m || r.roster_date < MISSED_FROM) return false;
+      const s = +m[1] * 60 + +m[2]; let e = +m[3] * 60 + +m[4]; if (e <= s) e += 1440;
+      const y = +r.roster_date.slice(0, 4), mo = +r.roster_date.slice(5, 7) - 1, d = +r.roster_date.slice(8, 10);
+      return Date.UTC(y, mo, d) + (e + 30) * 60000 <= nowIstMs && !have.has(r.roster_date) && !marked.has(r.roster_date);
+    }).map(r => r.roster_date).sort().reverse();
+  }
+  /* Pure: numbers shown at the top */
+  function summarize(d){
+    const miss = d.entries.filter(e => Number(e.email_target) > 0 && Number(e.emails_actioned) < Number(e.email_target));
+    const withT = d.entries.filter(e => Number(e.email_target) > 0);
+    const reasons = miss.filter(e => String(e.shortfall_reason || '').trim());
+    const au = d.audits.length ? d.audits.reduce((s, x) => s + Number(x.score), 0) / d.audits.length : null;
+    return { miss, entered: d.entries.length, avg: withT.length ? withT.reduce((s, e) => s + Number(e.emails_actioned), 0) / withT.length : null, reasons, pending: d.pending, inc: d.incidents, breaks: d.breaks, au, audits: d.audits, leaves: d.leaves, fatals: d.audits.filter(x => x.fatal).length };
+  }
+
+  async function people(){
+    if (all) return all;
+    const r = await sb.from('associates').select('id,emp_id,name,team,lob,role,active,does_productivity').eq('active', true).order('name', { ascending: true }).limit(2000);
+    if (r.error) throw r.error;
+    all = (r.data || []).filter(p => p.role !== 'admin'); return all;
+  }
+  async function paintPick(){
+    const t = f.q.value.trim().toLowerCase();
+    if (t.length < 2) { f.pick.innerHTML = t.length ? '<p class="note">Type at least 2 letters.</p>' : ''; return; }
+    try {
+      const l = (await people()).filter(p => p.name.toLowerCase().includes(t) || String(p.emp_id || '').toLowerCase().includes(t)).slice(0, 8);
+      f.pick.innerHTML = l.length ? l.map(p => `<button type="button" data-id="${esc(p.id)}">${esc(p.name)} <small>${esc(p.emp_id || '')}${p.team ? ' · ' + esc(p.team) : ''}${p.role === 'supervisor' ? ' · Supervisor' : ''}</small></button>`).join('') : '<p class="note">Nobody found with that name.</p>';
+    } catch (e) { f.pick.innerHTML = ''; f.msg.textContent = "Couldn't load the people list. Check your connection."; }
+  }
+
+  async function load(){
+    if (!who) return; const my = ++seq; f.msg.textContent = ''; f.out.innerHTML = '<p class="note">Loading…</p>';
+    const from = istDate(-(days - 1)), to = istDate(0), no = digits(who.emp_id), id = who.id;
+    const q = (p, label) => p.then(r => { if (r.error) throw Object.assign(r.error, { label }); return r.data || []; });
+    try {
+      const [entries, ros, ovr, marks, inc, brk, aud, lv] = await Promise.all([
+        q(sb.from('productivity_entries').select('entry_date,emails_actioned,email_target,shortfall_reason').eq('associate_id', id).gte('entry_date', from).lte('entry_date', to).limit(400), 'productivity'),
+        q(sb.from('roster_days').select('roster_date,code').eq('associate_id', id).gte('roster_date', from).lte('roster_date', to).limit(400), 'roster'),
+        sb.from('shift_overrides').select('work_date,code').eq('associate_id', id).gte('work_date', from).lte('work_date', to).limit(400).then(r => r.error ? [] : (r.data || [])),
+        sb.from('attendance_marks').select('att_date').eq('associate_id', id).gte('att_date', from).lte('att_date', to).limit(400).then(r => r.error ? [] : (r.data || [])),
+        sb.from('incidents').select('inc_date,inc_type,remarks,voided_at').eq('associate_id', id).gte('inc_date', from).lte('inc_date', to).limit(400).then(r => r.error ? [] : (r.data || []).filter(x => !x.voided_at)),
+        no ? sb.from('break_log').select('login_date,over_min,not_ready_min,limit_min,reason').eq('emp_no', no).gte('login_date', from).lte('login_date', to).limit(400).then(r => r.error ? [] : (r.data || [])) : [],
+        no ? sb.from('audits').select('audit_date,score,rag,fatal,fatal_type,improvements').eq('emp_no', no).gte('audit_date', from).lte('audit_date', to).limit(400).then(r => r.error ? [] : (r.data || [])) : [],
+        sb.from('leave_requests').select('kind,status,from_date,to_date,reason').eq('associate_id', id).gte('to_date', from).lte('from_date', to).limit(200).then(r => r.error ? [] : (r.data || []))
+      ]);
+      if (my !== seq) return;
+      const om = new Map(ovr.map(o => [o.work_date, o.code]));
+      const roster = ros.map(r => ({ roster_date: r.roster_date, code: om.get(r.roster_date) || r.code }));
+      const pending = who.does_productivity ? pendingDays(roster, entries, marks, Date.now() + 19800000) : [];
+      paint(summarize({ entries, pending, incidents: inc, breaks: brk, audits: aud, leaves: lv }), from, to);
+    } catch (e) { if (my === seq) { f.out.innerHTML = ''; f.msg.textContent = "Couldn't load the report. Check your connection and try again."; } }
+  }
+
+  function paint(s, from, to){
+    const sec = (title, n, body, open) => `<details class="tr-grp"${open && n ? ' open' : ''}><summary>${esc(title)}<span>${n}</span></summary>${n ? body : '<p class="rr-s">Nothing in these days.</p>'}</details>`;
+    const tile = (v, t, bad) => `<div class="tile${bad ? ' pf-bad' : ''}"><b>${v}</b><span>${t}</span></div>`;
+    const rs = RepeatReasons.cluster(s.reasons.map(e => ({ d: e.entry_date, t: String(e.shortfall_reason).replace(/\s+/g, ' ').trim() })));
+    const top = rs[0], repeat = top && top.items.length >= 2 ? `<p class="rr-s pf-rep">Same reason ${top.items.length} of ${s.reasons.length} times: "${esc(top.sample)}"${s.miss.length > s.reasons.length ? `. ${s.miss.length - s.reasons.length} missed days have no reason.` : ''}</p>` : (s.miss.length > s.reasons.length ? `<p class="rr-s pf-rep">${s.miss.length - s.reasons.length} missed ${s.miss.length - s.reasons.length === 1 ? 'day has' : 'days have'} no reason.</p>` : '');
+    const missRows = s.miss.slice().sort((a, b) => b.entry_date.localeCompare(a.entry_date)).map(e => `<li><span><b>${e.emails_actioned}/${e.email_target}</b> <small class="sb-t">${Math.round(e.emails_actioned / e.email_target * 100)}%</small><br><small class="rr-w">${String(e.shortfall_reason || '').trim() ? esc(e.shortfall_reason) : '<i>No reason written</i>'}</small></span><span class="sb-c">${esc(dS(e.entry_date))}</span></li>`).join('');
+    const incRows = s.inc.slice().sort((a, b) => b.inc_date.localeCompare(a.inc_date)).map(x => `<li><span><b>${esc(x.inc_type)}</b><br><small class="rr-w">${esc(x.remarks || '')}</small></span><span class="sb-c">${esc(dS(x.inc_date))}</span></li>`).join('');
+    const brRows = s.breaks.slice().sort((a, b) => b.login_date.localeCompare(a.login_date)).map(x => `<li><span><b>Over by ${num(x.over_min)} min</b> <small class="sb-t">${num(x.not_ready_min)} of ${x.limit_min}</small><br><small class="rr-w">${x.reason ? esc(x.reason) : '<i>No reason written</i>'}</small></span><span class="sb-c">${esc(dS(x.login_date))}</span></li>`).join('');
+    const auRows = s.audits.slice().sort((a, b) => b.audit_date.localeCompare(a.audit_date)).map(x => `<li><span><b>${num(x.score)}</b>${x.rag ? ` <small class="sb-t">${esc(x.rag)}</small>` : ''}${x.fatal ? ' <small class="sb-t pf-f">Fatal' + (x.fatal_type ? ': ' + esc(x.fatal_type) : '') + '</small>' : ''}${x.improvements ? `<br><small class="rr-w">${esc(String(x.improvements).slice(0, 160))}</small>` : ''}</span><span class="sb-c">${esc(dS(x.audit_date))}</span></li>`).join('');
+    const lvRows = s.leaves.slice().sort((a, b) => b.from_date.localeCompare(a.from_date)).map(x => `<li><span><b>${esc(x.kind || 'leave')}</b>${x.status ? ` <small class="sb-t">${esc(x.status)}</small>` : ''}${x.reason ? `<br><small class="rr-w">${esc(x.reason)}</small>` : ''}</span><span class="sb-c">${esc(dS(x.from_date))}${x.to_date && x.to_date !== x.from_date ? ' to ' + esc(dS(x.to_date)) : ''}</span></li>`).join('');
+    const pend = s.pending.map(d => `<li><span>${esc(dL(d))}</span><span class="sb-c">update not shared</span></li>`).join('');
+    f.out.innerHTML = `<div class="pf-head"><h3>${esc(who.name)}</h3><p>${esc(who.emp_id || '')}${who.team ? ' · ' + esc(who.team) : ''}${who.lob ? ' · ' + esc(who.lob) : ''}</p><small>${esc(dS(from))} to ${esc(dS(to))} (${days} days)</small></div>`
+      + `<div class="tr-tiles pf-tiles">${tile(s.miss.length, 'Target missed', s.miss.length)}${tile(s.pending.length, 'Update not shared', s.pending.length)}${tile(s.inc.length, 'Incidents', s.inc.length)}${tile(s.breaks.length, 'Break exceeded', s.breaks.length)}${tile(s.au == null ? '–' : num(s.au), s.audits.length ? `Audit average (${s.audits.length})` : 'Audit average')}${tile(s.leaves.length, 'Leave requests')}</div>`
+      + `<p class="rr-s">Productivity shared on ${s.entered} ${s.entered === 1 ? 'day' : 'days'}${s.avg == null ? '' : `, average ${Math.round(s.avg)} emails a day`}.</p>`
+      + sec('Target missed', s.miss.length, repeat + `<ul>${missRows}</ul>`, true)
+      + sec('Update not shared', s.pending.length, `<ul>${pend}</ul>`, true)
+      + sec('Incidents', s.inc.length, `<ul>${incRows}</ul>`, true)
+      + sec('Break exceeded', s.breaks.length, `<ul>${brRows}</ul>`, true)
+      + sec('Audits', s.audits.length, `<ul>${auRows}</ul>`, true)
+      + sec('Leave requests', s.leaves.length, `<ul>${lvRows}</ul>`, false);
+  }
+
+  f.q.addEventListener('input', paintPick);
+  f.pick.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; who = all.find(p => p.id === b.dataset.id) || null; if (!who) return; f.q.value = who.name; f.pick.innerHTML = ''; load(); });
+  f.range.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; days = +b.dataset.r; f.range.querySelectorAll('[data-r]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); load(); });
+  function init(person){ me = person; f.tile.hidden = !(me.role === 'admin' || me.role === 'supervisor'); all = null; who = null; days = 15; }
+  function open(){ who = null; days = 15; f.q.value = ''; f.pick.innerHTML = ''; f.out.innerHTML = ''; f.msg.textContent = ''; f.range.querySelectorAll('[data-r]').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.r === 15))); people().catch(() => {}); }
+  return { init, open, pendingDays, summarize };
 })();
 
 /* caption sent with every shared photo, so group members see what the photo is */
@@ -8311,7 +8452,7 @@ const LeaveBalance = (() => {
    ===================================================================== */
 const Home = (() => {
   const g = id => document.getElementById(id);
-  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), bal: g('homeBalance'), balBack: g('balBack'), aud: g('homeAudit'), audBack: g('auBack'), bday: g('homeBirthday'), bdayBack: g('bdBack'), prp: g('homePrp'), prpBack: g('prpBack'), msg: g('homeMsg'), msgBack: g('msgBack'), pend: g('homePend'), pendBack: g('pendBack'), brk: g('homeBreaks'), brkBack: g('brkBack'), inc: g('homeInc'), incBack: g('incBack'), sb: g('homeSB'), sbBack: g('sbBack'), rr: g('homeRR'), rrBack: g('rrBack'), rec: g('homeRecord'), recBack: g('recBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
+  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), bal: g('homeBalance'), balBack: g('balBack'), aud: g('homeAudit'), audBack: g('auBack'), bday: g('homeBirthday'), bdayBack: g('bdBack'), prp: g('homePrp'), prpBack: g('prpBack'), msg: g('homeMsg'), msgBack: g('msgBack'), pend: g('homePend'), pendBack: g('pendBack'), brk: g('homeBreaks'), brkBack: g('brkBack'), inc: g('homeInc'), incBack: g('incBack'), sb: g('homeSB'), sbBack: g('sbBack'), rr: g('homeRR'), rrBack: g('rrBack'), pf: g('homePF'), pfBack: g('pfBack'), rec: g('homeRecord'), recBack: g('recBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
   const QUOTES = [
     ['Small steps every day add up to big results.', ''],
     ['You have the right to do your work, not to the fruits of it. So do it well and let go.', 'Bhagavad Gita'],
@@ -8399,7 +8540,7 @@ const Home = (() => {
       f.shift.textContent = shiftText(ov0 || (r.data && r.data[0] && r.data[0].code));
     } catch (e) { f.shift.textContent = 'Check your roster'; }
   }
-  const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal, audit: f.aud, birthday: f.bday, prp: f.prp, msg: f.msg, pend: f.pend, brk: f.brk, inc: f.inc, sb: f.sb, rr: f.rr, rec: f.rec });
+  const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal, audit: f.aud, birthday: f.bday, prp: f.prp, msg: f.msg, pend: f.pend, brk: f.brk, inc: f.inc, sb: f.sb, rr: f.rr, pf: f.pf, rec: f.rec });
   function open(which){ f.main.classList.add('sub-off'); const all = subs(); Object.keys(all).forEach(k => all[k].classList.toggle('sub-off', k !== which)); toTop(); }
   function close(){ const all = subs(); Object.keys(all).forEach(k => all[k].classList.add('sub-off')); f.main.classList.remove('sub-off'); }
 
@@ -8418,6 +8559,7 @@ const Home = (() => {
     else if (t === 'inc') { open('inc'); Inc.open(); }
     else if (t === 'sb') { open('sb'); ShiftBoard.open(); }
     else if (t === 'rr') { open('rr'); RepeatReasons.open(); }
+    else if (t === 'pf') { open('pf'); PersonFile.open(); }
     else if (t === 'rec') { open('rec'); Record.open(); }
     else if (t === 'shift') { Nav.go('roster'); Nav.pick('roster', 'myRoster'); }
     else if (t === 'leave') { Nav.go('roster'); Nav.pick('roster', 'myReq'); }
@@ -8435,6 +8577,7 @@ const Home = (() => {
   f.incBack.addEventListener('click', close);
   f.sbBack.addEventListener('click', close);
   f.rrBack.addEventListener('click', close);
+  f.pfBack.addEventListener('click', close);
 
   function init(me){
     close(); paintQuote(); loadShift(me);
@@ -8966,7 +9109,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-16.1';
+const BUILD = '2026-12-16.2';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
