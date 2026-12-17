@@ -6396,7 +6396,7 @@ const Prp = (() => {
   const g = id => document.getElementById(id);
   const f = { tile: g('tilePrp'), sub: g('tilePrpSub'), badge: g('prpBadge'), nw: g('prpNew'), form: g('prpForm'), ft: g('prpFormTitle'), who: g('prpWho'), search: g('prpSearch'), pick: g('prpPick'), type: g('prpType'), note: g('prpNote'), date: g('prpDate'), days: g('prpDays'), dn: g('prpDaysN'), when: g('prpWhen'), save: g('prpSave'), cancel: g('prpCancel'), msg: g('prpMsg'), list: g('prpList'), cbox: g('prpClosedBox'), closed: g('prpClosed') };
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  let me = null, staff = false, isAdmin = false, rows = [], people = [], parent = null, type = 'performance', days = 30, busy = false, armed = null, seq = 0, shown = false;
+  let me = null, staff = false, isAdmin = false, rows = [], people = [], parent = null, editing = null, type = 'performance', days = 30, busy = false, armed = null, seq = 0, shown = false;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
   const utc = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d); };
@@ -6436,7 +6436,7 @@ const Prp = (() => {
       <div class="hint" style="margin-top:6px">Issued ${fmt(r.issue_date)} by ${esc(r.issued_by_name)} · Review ${fmt(r.review_date)} (${r.review_days} days)</div>
       <div class="prp-st ${s.k}">${esc(s.text)}</div>
       ${r.note ? `<div class="prp-note">${esc(r.note)}</div>` : ''}
-      <div class="prp-b">${open ? `<button type="button" class="go" data-close="${esc(r.id)}">Close: improved</button><button type="button" data-second="${esc(r.id)}">Issue second PRP</button>` : r.status === 'closed' ? `<button type="button" class="go" data-reopen="${esc(r.id)}">Reopen</button>` : ''}${isAdmin ? `<button type="button" class="rm" data-del="${esc(r.id)}">Remove</button>` : ''}</div></div>`;
+      <div class="prp-b">${open ? `<button type="button" class="go" data-close="${esc(r.id)}">Close: improved</button><button type="button" data-second="${esc(r.id)}">Issue second PRP</button><button type="button" data-edit="${esc(r.id)}">Edit</button>` : r.status === 'closed' ? `<button type="button" class="go" data-reopen="${esc(r.id)}">Reopen</button><button type="button" data-edit="${esc(r.id)}">Edit</button>` : `<button type="button" data-edit="${esc(r.id)}">Edit</button>`}${isAdmin ? `<button type="button" class="rm" data-del="${esc(r.id)}">Remove</button>` : ''}</div></div>`;
   }
   function paint(){
     if (!staff) return;
@@ -6446,15 +6446,15 @@ const Prp = (() => {
     f.cbox.hidden = !done.length; f.closed.innerHTML = done.map(card).join('');
   }
   function whenText(){ const d = f.date.value, n = +f.dn.value || days; f.when.textContent = d && n ? `Review on ${fmt(addDays(d, n))}` : ''; }
-  function openForm(par){
-    parent = par || null; f.form.hidden = false; f.nw.hidden = true; setMsg('');
-    f.ft.textContent = parent ? `Second PRP for ${parent.associate_name}` : 'New PRP';
-    f.who.hidden = !!parent; f.note.value = ''; f.date.value = today(); f.dn.value = '';
-    type = parent ? parent.reason_type : 'performance'; days = parent ? parent.review_days : 30;
+  function openForm(par, edit){
+    parent = par || null; editing = edit || null; f.form.hidden = false; f.nw.hidden = true; setMsg('');
+    f.ft.textContent = editing ? `Edit PRP for ${editing.associate_name}` : parent ? `Second PRP for ${parent.associate_name}` : 'New PRP';
+    f.who.hidden = !!(parent || editing); f.note.value = editing ? (editing.note || '') : ''; f.date.value = editing ? editing.issue_date : today(); f.dn.value = editing ? String(editing.review_days) : '';
+    type = editing ? editing.reason_type : parent ? parent.reason_type : 'performance'; days = editing ? editing.review_days : parent ? parent.review_days : 30;
     syncChips(); whenText(); if (!parent) { f.search.value = ''; fillPick(''); loadPeople(); }
     f.form.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
-  function closeForm(){ f.form.hidden = true; f.nw.hidden = false; parent = null; }
+  function closeForm(){ f.form.hidden = true; f.nw.hidden = false; parent = null; editing = null; }
   function syncChips(){ f.type.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.type === type)); f.days.querySelectorAll('button').forEach(b => b.classList.toggle('on', !f.dn.value && +b.dataset.d === days)); }
   async function loadPeople(){
     if (people.length) return fillPick(f.search.value);
@@ -6468,6 +6468,16 @@ const Prp = (() => {
   async function save(){
     if (busy) return;
     const d = f.date.value, n = +f.dn.value || days, note = f.note.value.trim();
+    if (editing) {
+      if (!d) { setMsg('Choose the issue date.'); return; }
+      if (!(n >= 1 && n <= 365)) { setMsg('Review days must be between 1 and 365.'); return; }
+      busy = true; f.save.disabled = true;
+      try {
+        const u = await sb.from('prps').update({ issue_date: d, reason_type: type, note: note || null, review_days: n, review_date: addDays(d, n) }).eq('id', editing.id); if (u.error) throw u.error;
+        closeForm(); setMsg('PRP updated.', true); await load();
+      } catch (e) { setMsg(errorText(e)); } finally { busy = false; f.save.disabled = false; }
+      return;
+    }
     let who = parent ? { id: parent.associate_id, emp_id: parent.emp_id, name: parent.associate_name, team: parent.team } : people.find(p => p.id === f.pick.value);
     if (!who) { Vf.bad(f.pick, 'Choose the associate.'); setMsg('Choose the associate.'); return; }
     if (!d) { setMsg('Choose the issue date.'); return; }
@@ -6500,6 +6510,7 @@ const Prp = (() => {
   const click = e => {
     const c = e.target.closest('[data-close]'); if (c) return closeIt(c);
     const ro = e.target.closest('[data-reopen]'); if (ro) return reopenIt(ro);
+    const ed = e.target.closest('[data-edit]'); if (ed) { const r = rows.find(x => x.id === ed.dataset.edit); if (r) openForm(null, r); return; }
     const s = e.target.closest('[data-second]'); if (s) { const r = rows.find(x => x.id === s.dataset.second); if (r) openForm(r); return; }
     const x = e.target.closest('[data-del]'); if (x) remove(x);
   };
@@ -9115,7 +9126,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-17.1';
+const BUILD = '2026-12-17.2';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
