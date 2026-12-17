@@ -6436,7 +6436,7 @@ const Prp = (() => {
       <div class="hint" style="margin-top:6px">Issued ${fmt(r.issue_date)} by ${esc(r.issued_by_name)} · Review ${fmt(r.review_date)} (${r.review_days} days)</div>
       <div class="prp-st ${s.k}">${esc(s.text)}</div>
       ${r.note ? `<div class="prp-note">${esc(r.note)}</div>` : ''}
-      <div class="prp-b">${open ? `<button type="button" class="go" data-close="${esc(r.id)}">Close: improved</button><button type="button" data-second="${esc(r.id)}">Issue second PRP</button>` : ''}${isAdmin ? `<button type="button" class="rm" data-del="${esc(r.id)}">Remove</button>` : ''}</div></div>`;
+      <div class="prp-b">${open ? `<button type="button" class="go" data-close="${esc(r.id)}">Close: improved</button><button type="button" data-second="${esc(r.id)}">Issue second PRP</button>` : r.status === 'closed' ? `<button type="button" class="go" data-reopen="${esc(r.id)}">Reopen</button>` : ''}${isAdmin ? `<button type="button" class="rm" data-del="${esc(r.id)}">Remove</button>` : ''}</div></div>`;
   }
   function paint(){
     if (!staff) return;
@@ -6486,6 +6486,11 @@ const Prp = (() => {
     try { const r = await sb.from('prps').update({ status: 'closed', closed_on: today(), closed_by: me.name }).eq('id', btn.dataset.close); if (r.error) throw r.error; setMsg('PRP closed.', true); await load(); }
     catch (e) { btn.disabled = false; setMsg(errorText(e)); }
   }
+  async function reopenIt(btn){
+    btn.disabled = true;
+    try { const r = await sb.from('prps').update({ status: 'open', closed_on: null, closed_by: null }).eq('id', btn.dataset.reopen).eq('status', 'closed'); if (r.error) throw r.error; setMsg('PRP reopened.', true); await load(); }
+    catch (e) { btn.disabled = false; setMsg(errorText(e)); }
+  }
   async function remove(btn){
     const id = btn.dataset.del;
     if (armed !== id) { armed = id; btn.textContent = 'Sure?'; setTimeout(() => { if (armed === id) { armed = null; if (btn.isConnected) btn.textContent = 'Remove'; } }, 3000); return; }
@@ -6494,6 +6499,7 @@ const Prp = (() => {
   }
   const click = e => {
     const c = e.target.closest('[data-close]'); if (c) return closeIt(c);
+    const ro = e.target.closest('[data-reopen]'); if (ro) return reopenIt(ro);
     const s = e.target.closest('[data-second]'); if (s) { const r = rows.find(x => x.id === s.dataset.second); if (r) openForm(r); return; }
     const x = e.target.closest('[data-del]'); if (x) remove(x);
   };
@@ -9109,7 +9115,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-16.2';
+const BUILD = '2026-12-17.1';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
