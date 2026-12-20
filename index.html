@@ -7380,9 +7380,9 @@ const Breaks = (() => {
     if (!file) return; setMsg('Reading the report…', true);
     try {
       const rep = await parseFile(await file.arrayBuffer());
-      const a = await sb.from('associates').select('emp_id,name,team,active').limit(3000);
+      const a = await sb.from('associates').select('id,emp_id,name,team,lob,active').limit(3000);
       if (a.error) throw a.error;
-      const app = new Map((a.data || []).filter(x => x.active !== false).map(x => [digits(x.emp_id), { name: x.name, team: String(x.team || '').trim() }]));
+      const app = new Map((a.data || []).filter(x => x.active !== false).map(x => [digits(x.emp_id), { name: x.name, team: String(x.team || '').trim(), id: x.id, emp: x.emp_id, lob: x.lob || null }]));
       const from = rep.dates.length ? (rep.dates[rep.dates.length - 1] > istDate(-3) ? (rep.dates.filter(d => d >= istDate(-3))[0] || rep.dates[rep.dates.length - 1]) : rep.dates[rep.dates.length - 1]) : istDate(-1);
       parsed = { rep, app, from, name: file.name };
       renderPreview(); setMsg('');
@@ -7409,6 +7409,22 @@ const Breaks = (() => {
     f.prev.hidden = false; f.save.disabled = !p.ok.length;
     const fi = g('brkFrom'); if (fi) fi.addEventListener('change', () => { if (fi.value) { parsed.from = fi.value; renderPreview(); } });
   }
+  /* Every exceeded break in the file (any date) also becomes a 'Break Exceeded' incident. Never twice for the same person and day, and never again after someone removed it. */
+  async function addIncidents(rep, app){
+    try {
+      const isVoice = x => { const t = String((app.get(x.emp_no) || {}).team || '').trim().toLowerCase(); return !!t && BREAK_TEAMS.indexOf(t) < 0; };
+      const list = rep.exceeded.filter(x => app.has(x.emp_no) && !isVoice(x) && app.get(x.emp_no).id);
+      if (!list.length) return 0;
+      const ds = list.map(x => x.login_date).sort();
+      const ex = await sb.from('incidents').select('associate_id,inc_date').eq('inc_type', 'Break Exceeded').gte('inc_date', ds[0]).lte('inc_date', ds[ds.length - 1]).limit(10000);
+      if (ex.error) throw ex.error;
+      const have = new Set((ex.data || []).map(x => x.associate_id + '|' + x.inc_date));
+      const n1 = v => String(Math.round(Number(v) * 10) / 10);
+      const recs = list.filter(x => !have.has(app.get(x.emp_no).id + '|' + x.login_date)).map(x => { const p = app.get(x.emp_no); return { inc_date: x.login_date, associate_id: p.id, emp_id: p.emp || x.emp_id, name: p.name, lob: p.lob, inc_type: 'Break Exceeded', remarks: `Break exceeded by ${n1(x.over_min)} min. Not Ready ${n1(x.not_ready_min)} min, limit ${x.limit_min} min. Added from the break report.`, mail_client: 'No', created_by: me.id, created_by_name: me.name }; });
+      for (let i = 0; i < recs.length; i += 100) { const r = await sb.from('incidents').insert(recs.slice(i, i + 100)); if (r.error) throw r.error; }
+      return recs.length;
+    } catch (e) { return null; }
+  }
   async function saveReport(){
     if (busy || !parsed) return;
     const p = picked(); if (!p.ok.length) return;
@@ -7416,8 +7432,9 @@ const Breaks = (() => {
     try {
       const out = p.ok.map(x => ({ emp_no: x.emp_no, emp_id: x.emp_id, name: (parsed.app.get(x.emp_no) || {}).name || x.name, login_date: x.login_date, not_ready_min: x.not_ready_min, limit_min: x.limit_min, over_min: x.over_min, roster: x.roster || null }));
       for (let i = 0; i < out.length; i += 100) { const r = await sb.from('break_log').upsert(out.slice(i, i + 100), { onConflict: 'emp_no,login_date' }); if (r.error) throw r.error; }
+      const added = await addIncidents(parsed.rep, parsed.app);
       const last = out.map(x => x.login_date).sort().pop(); parsed = null; f.file.value = ''; f.prev.hidden = true;
-      sel = last; tab = 'day'; setMsg(`${out.length} exceeded break${out.length === 1 ? '' : 's'} saved.`, true); await load();
+      sel = last; tab = 'day'; setMsg(`${out.length} exceeded break${out.length === 1 ? '' : 's'} saved.` + (added == null ? ' Could not add them to the Incident tracker. Run the Step 45 and 46 SQL first.' : added ? ` ${added} added to the Incident tracker.` : ' Incidents were already there.'), true); await load();
     } catch (e) { setMsg(/break_log|relation|schema cache/i.test(String((e && e.message) || '')) ? 'Run the Step 28 SQL in Supabase first.' : e && e.code === '42501' ? "You don't have permission to add the report." : errorText(e)); }
     finally { busy = false; f.save.disabled = false; f.cancel.disabled = false; }
   }
@@ -7558,9 +7575,9 @@ const Inc = (() => {
               range: g('incRange'), range2: g('incRange2'), q: g('incQ'), typeF: g('incTypeF'), stat: g('incStat'), list: g('incList'), xl: g('incXl'), xl2: g('incXl2'),
               aq: g('incAQ'), alist: g('incAList'), prof: g('incProf'), dash: g('incDash'), msg: g('incMsg'),
               histSub: g('incHistSub'), histFilter: g('incHistFilter'), histAct: g('incHistAct'), histQ: g('incHistQ'), histList: g('incHistList') };
-  const TYPES = ['Unplanned Leave', 'Late Coming', 'Absent / No Show', 'Early Leaving', 'Access card missing', 'Shift Change (not reported for actual shift)', 'System got logged out', 'Cab Delay', 'Improper attire / Casuals on Weekday', 'Sent to Sick room / Services removed'];
+  const TYPES = ['Unplanned Leave', 'Late Coming', 'Absent / No Show', 'Early Leaving', 'Access card missing', 'Shift Change (not reported for actual shift)', 'System got logged out', 'Cab Delay', 'Improper attire / Casuals on Weekday', 'Sent to Sick room / Services removed', 'Break Exceeded'];
   const OTHER = 'Other', SHIFT_CHANGE = TYPES[5];
-  const COLOR = { 'Unplanned Leave': 'F4B084', 'Late Coming': 'FFE699', 'Absent / No Show': 'FF9B9B', 'Early Leaving': 'CDB4DB', 'Access card missing': 'BDD7EE', [SHIFT_CHANGE]: 'C6E0B4', 'System got logged out': '9DC3E6', 'Cab Delay': 'F8CBAD', 'Improper attire / Casuals on Weekday': 'D9EAD3', 'Sent to Sick room / Services removed': 'F9C6D4', Other: 'D9D9D9' };
+  const COLOR = { 'Unplanned Leave': 'F4B084', 'Late Coming': 'FFE699', 'Absent / No Show': 'FF9B9B', 'Early Leaving': 'CDB4DB', 'Access card missing': 'BDD7EE', [SHIFT_CHANGE]: 'C6E0B4', 'System got logged out': '9DC3E6', 'Cab Delay': 'F8CBAD', 'Improper attire / Casuals on Weekday': 'D9EAD3', 'Sent to Sick room / Services removed': 'F9C6D4', 'Break Exceeded': 'FCE4A8', Other: 'D9D9D9' };
   const colorOf = t => COLOR[t] || COLOR.Other;
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -9126,7 +9143,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-17.2';
+const BUILD = '2026-12-20.1';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
