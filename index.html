@@ -7136,6 +7136,7 @@ const Breaks = (() => {
   const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const DAY = 86400000, GRACE = 1, COLS = 'id,emp_no,emp_id,name,login_date,not_ready_min,limit_min,over_min,roster,reason,reason_by,reason_at';
   const BREAK_TEAMS = ['email', 'emails', 'cdm', 'gtr', 'marsha'];
+  const INC_BREAK_TEAMS = ['email', 'emails'];   /* only the Email team gets a Break Exceeded incident */
   let teamOf = new Map(), tf = '', me = null, staff = false, myNo = '', rows = [], sel = '', tab = 'day', parsed = null, busy = false, seq = 0, photoBlob = null, photoUrl = '', target = null, textNow = '';
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -7409,11 +7410,11 @@ const Breaks = (() => {
     f.prev.hidden = false; f.save.disabled = !p.ok.length;
     const fi = g('brkFrom'); if (fi) fi.addEventListener('change', () => { if (fi.value) { parsed.from = fi.value; renderPreview(); } });
   }
-  /* Every exceeded break in the file (any date) also becomes a 'Break Exceeded' incident. Never twice for the same person and day, and never again after someone removed it. */
-  async function addIncidents(rep, app){
+  /* Every exceeded break of the Email team, from the chosen 'Save from date', also becomes a 'Break Exceeded' incident. Never twice for the same person and day, and never again after someone removed it. */
+  async function addIncidents(rep, app, from){
     try {
       const isVoice = x => { const t = String((app.get(x.emp_no) || {}).team || '').trim().toLowerCase(); return !!t && BREAK_TEAMS.indexOf(t) < 0; };
-      const list = rep.exceeded.filter(x => app.has(x.emp_no) && !isVoice(x) && app.get(x.emp_no).id);
+      const list = rep.exceeded.filter(x => x.login_date >= from && app.has(x.emp_no) && !isVoice(x) && app.get(x.emp_no).id && INC_BREAK_TEAMS.indexOf(String(app.get(x.emp_no).team).toLowerCase()) >= 0);
       if (!list.length) return 0;
       const ds = list.map(x => x.login_date).sort();
       const ex = await sb.from('incidents').select('associate_id,inc_date').eq('inc_type', 'Break Exceeded').gte('inc_date', ds[0]).lte('inc_date', ds[ds.length - 1]).limit(10000);
@@ -7432,7 +7433,7 @@ const Breaks = (() => {
     try {
       const out = p.ok.map(x => ({ emp_no: x.emp_no, emp_id: x.emp_id, name: (parsed.app.get(x.emp_no) || {}).name || x.name, login_date: x.login_date, not_ready_min: x.not_ready_min, limit_min: x.limit_min, over_min: x.over_min, roster: x.roster || null }));
       for (let i = 0; i < out.length; i += 100) { const r = await sb.from('break_log').upsert(out.slice(i, i + 100), { onConflict: 'emp_no,login_date' }); if (r.error) throw r.error; }
-      const added = await addIncidents(parsed.rep, parsed.app);
+      const added = await addIncidents(parsed.rep, parsed.app, parsed.from);
       const last = out.map(x => x.login_date).sort().pop(); parsed = null; f.file.value = ''; f.prev.hidden = true;
       sel = last; tab = 'day'; setMsg(`${out.length} exceeded break${out.length === 1 ? '' : 's'} saved.` + (added == null ? ' Could not add them to the Incident tracker. Run the Step 45 and 46 SQL first.' : added ? ` ${added} added to the Incident tracker.` : ' Incidents were already there.'), true); await load();
     } catch (e) { setMsg(/break_log|relation|schema cache/i.test(String((e && e.message) || '')) ? 'Run the Step 28 SQL in Supabase first.' : e && e.code === '42501' ? "You don't have permission to add the report." : errorText(e)); }
@@ -7622,14 +7623,15 @@ const Inc = (() => {
     const byDow = WD3.map((d, i) => [d, list.filter(x => dowMon(x.inc_date) === i).length]);
     const shift = ['Morning', 'Evening', 'Night'].map(k => [k, list.filter(x => shiftBucket(x.shift_start) === k).length]);
     const hours = tally(list.filter(x => hourOf(x.shift_start) >= 0), x => String(hourOf(x.shift_start)).padStart(2, '0') + ':00');
-    const notice = NOTICE.map(([k, d]) => [k, d, list.filter(x => noticeCat(x.advance_hours) === k).length]);
+    const noticeList = list.filter(x => x.inc_type !== 'Break Exceeded');   /* notice does not apply to a break that ran over */
+    const notice = NOTICE.map(([k, d]) => [k, d, noticeList.filter(x => noticeCat(x.advance_hours) === k).length]);
     const months = []; for (let i = 5; i >= 0; i--) { const d = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1 - i, 1)); months.push(d.toISOString().slice(0, 7)); }
     const trend = months.map((k, i) => { const n = list.filter(x => monthKey(x.inc_date) === k).length; return [k, n]; }).map((m, i, a) => [m[0], m[1], i === 0 ? '' : m[1] > a[i - 1][1] ? 'Up' : m[1] < a[i - 1][1] ? 'Down' : 'Same']);
     const byLob = tally(list, x => x.lob).map(([k, n]) => [k, n, total ? n / total : 0, rating(total ? n * 100 / total : 0)]);
     return {
       total, month: list.filter(x => monthKey(x.inc_date) === mk).length, people: people.length,
       weekend: list.filter(x => isWeekend(x.inc_date)).length, mailed: list.filter(x => x.mail_client === 'Yes').length,
-      avgPer: people.length ? r1(total / people.length) : 0, noNotice: list.filter(x => noticeCat(x.advance_hours) === 'No Notice').length,
+      avgPer: people.length ? r1(total / people.length) : 0, noNotice: noticeList.filter(x => noticeCat(x.advance_hours) === 'No Notice').length,
       byType: tally(list, x => x.inc_type), byLob, top: people.slice(0, 10), repeat: people.filter(p => p.n >= 2).slice(0, 10),
       best: people.filter(p => p.advN > 0).map(p => Object.assign({ avg: r1(p.adv / p.advN) }, p)).sort((a, b) => b.avg - a.avg || b.n - a.n).slice(0, 5),
       byMonth: tally(list, x => monthKey(x.inc_date)).sort((a, b) => a[0] < b[0] ? -1 : 1), byDow, shift, hours, notice, trend
@@ -7719,7 +7721,7 @@ const Inc = (() => {
     const sDate = st({ va: 't', al: 'c', bd: true, fmt: 'dd-mmm-yyyy' }), sDateW = st({ va: 't', al: 'c', bd: true, fmt: 'dd-mmm-yyyy', bg: 'FCE4EC' }), sDayW = st({ va: 't', al: 'c', bd: true, bg: 'FCE4EC', b: 1 });
     const heads = ['Date', 'Day', 'LOB', 'Employee Name', 'Emp ID', 'Incident Type', 'Shift Start', 'Shift End', 'In-Time', 'Out-Time', 'Advance notice (hours)', 'Remarks / Reason', 'Updated by + Time stamp', 'Mail marked to client'];
     const sorted = list.slice().sort((a, b) => a.inc_date < b.inc_date ? 1 : a.inc_date > b.inc_date ? -1 : 0);
-    const I = [heads.map(h => ({ v: h, s: sH }))].concat(sorted.map(x => { const we = isWeekend(x.inc_date), nc = noticeCat(x.advance_hours); return [
+    const I = [heads.map(h => ({ v: h, s: sH }))].concat(sorted.map(x => { const we = isWeekend(x.inc_date), nc = x.inc_type === 'Break Exceeded' ? '' : noticeCat(x.advance_hours); return [
       { v: serial(x.inc_date), s: we ? sDateW : sDate }, { v: dayName(x.inc_date), s: we ? sDayW : sC }, { v: x.lob || '', s: sC }, { v: x.name, s: sB }, { v: x.emp_id, s: sC },
       { v: x.inc_type, s: st({ va: 't', wrap: true, bd: true, bg: colorOf(x.inc_type), b: 1 }) }, { v: x.shift_start || '', s: sC }, { v: x.shift_end || '', s: sC }, { v: x.in_time || '', s: sC }, { v: x.out_time || '', s: sC },
       { v: x.advance_hours == null || x.advance_hours === '' ? '' : Number(x.advance_hours), s: st({ va: 't', al: 'c', bd: true, bg: NOTICE_COLOR[nc] }) }, { v: x.remarks || '', s: sB },
@@ -9143,7 +9145,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-20.1';
+const BUILD = '2026-12-21.1';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
