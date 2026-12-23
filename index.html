@@ -392,6 +392,7 @@
   .rr-n{min-width:0}
   .rr-pill{font-weight:700;font-size:13px;padding:3px 10px;border-radius:99px;background:#ECE8F8;color:#4B3F8F}
   .rr-pill.hot{background:#FFE1DC;color:#B8402E}
+  .pf-bad-n{color:#B8402E;font-size:18px}
   .pf-head{margin-top:16px}
   .pf-head h3{margin:0;font-size:22px}
   .pf-head p{margin:2px 0;font-size:15px}
@@ -799,6 +800,7 @@
     </div></div>
     <section class="prodbar" id="lmBar" hidden aria-label="Leave email not sent"><b>Leave email not sent</b><p id="lmTxt"></p><button type="button" id="lmGo">Send email now</button></section>
     <section class="prodbar" id="bkBar" hidden aria-label="Backup due"><b>Backup due</b><p id="bkBarTxt"></p><button type="button" id="bkBarGo">Back up now</button></section>
+    <section class="prodbar" id="ncBar" hidden aria-label="Number check"><b>Number check</b><p id="ncBarTxt"></p><button type="button" id="ncBarGo">Give the reason</button></section>
     <section class="prodbar" id="brkBar" hidden aria-label="Break exceeded"><b>Break exceeded</b><p id="brkBarTxt"></p><button type="button" id="brkBarGo">Give the reason</button></section>
 
     <div class="hgrid" id="homeTiles">
@@ -863,6 +865,10 @@
       <button type="button" class="htile t-sky" id="tilePF" data-t="pf" hidden>
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span>
         <b>Associate file</b><small id="tilePFSub">Search a name, see everything</small>
+      </button>
+      <button type="button" class="htile t-coral" id="tileNC" data-t="nc" hidden>
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4 10-10"/><path d="M4 20h16"/></svg></span>
+        <b>Number check</b><small id="tileNCSub">Written vs system report</small>
       </button>
       <button type="button" class="htile t-plum" id="tileInc" data-t="inc" hidden>
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg></span>
@@ -1198,6 +1204,28 @@
       <div class="pp-chips" id="pfRange" role="group" aria-label="Days"><button type="button" class="pp-chip" data-r="15" aria-pressed="true">15 days</button><button type="button" class="pp-chip" data-r="30" aria-pressed="false">30 days</button><button type="button" class="pp-chip" data-r="60" aria-pressed="false">60 days</button></div>
       <div id="pfOut"></div>
       <p class="upd-msg" id="pfMsg" role="status" aria-live="polite"></p>
+    </section>
+    </div>
+
+    <div id="homeNC" class="sub-off">
+    <button type="button" class="backbtn" id="ncBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
+    <section class="card admin-card" id="ncStaff" aria-labelledby="hNC" style="margin-top:12px">
+      <h2 id="hNC">Number check</h2>
+      <p class="hint">Upload the UserProdRealtime report. A difference of up to 3 emails is fine. Anyone who wrote more than the system can be asked why in one tap.</p>
+      <input type="file" id="ncFile" accept=".csv,text/csv" aria-label="Choose the system report" style="margin-top:10px;max-width:100%">
+      <p class="note" id="ncPrev"></p>
+      <button type="button" class="inc-btn go" id="ncSave" hidden>Save report</button>
+      <div class="tr-chips" id="ncChips" role="group" aria-label="Day" style="margin-top:14px"></div>
+      <p class="note" id="ncStat"></p>
+      <div class="inc-actions"><button type="button" class="inc-btn go" id="ncAskAll" hidden>Ask all</button><button type="button" class="inc-btn" id="ncPhoto" hidden>Share photo</button></div>
+      <div id="ncList"></div>
+      <p class="upd-msg" id="ncMsg" role="status" aria-live="polite"></p>
+    </section>
+    <section class="card admin-card" id="ncMine" aria-labelledby="hNC2" style="margin-top:12px" hidden>
+      <h2 id="hNC2">Number check</h2>
+      <p class="hint">Your number and the system number are different. Please tell us why.</p>
+      <div id="ncMineList"></div>
+      <p class="upd-msg" id="ncMineMsg" role="status" aria-live="polite"></p>
     </section>
     </div>
 
@@ -1769,6 +1797,7 @@ function showHome(me){
   ShiftBoard.init(me);
   RepeatReasons.init(me);
   PersonFile.init(me);
+  NumberCheck.init(me);
   Record.init(me);
   TeamRoster.init(me);
   AllRoster.init(me);
@@ -1963,7 +1992,7 @@ const Shift = (() => {
 /* ---------- Vf: shows clearly on screen why a field is not accepted ---------- */
 const Vf = (() => {
   const norm = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
-  const MINS = [['#absWhy', 3, 'reason'], ['#absTo', 2, 'name'], ['#incRem', 3, 'remarks'], ['[data-srem]', 3, 'remarks'], ['[data-rmwhy]', 5, 'reason'], ['#brkReasonText', 3, 'reason'], ['#incOther', 2, 'incident name'], ['#addName', 2, 'name'], ['[data-f=name]', 2, 'name'], ['#prpNote', 3, 'note'], ['#msgText', 2, 'message'], ['[data-reply]', 2, 'message'], ['#brTitle', 2, 'title'], ['#brBody', 3, 'message']];
+  const MINS = [['#absWhy', 3, 'reason'], ['#absTo', 2, 'name'], ['#incRem', 3, 'remarks'], ['[data-srem]', 3, 'remarks'], ['[data-rmwhy]', 5, 'reason'], ['#brkReasonText', 3, 'reason'], ['#incOther', 2, 'incident name'], ['#addName', 2, 'name'], ['[data-f=name]', 2, 'name'], ['#prpNote', 3, 'note'], ['#msgText', 2, 'message'], ['[data-reply]', 2, 'message'], ['#brTitle', 2, 'title'], ['#brBody', 3, 'message'], ['[data-ncr]', 3, 'reason']];
   function hintOf(el, make){
     let h = el.nextElementSibling;
     if (h && h.classList.contains('vf-hint')) return h;
@@ -3181,7 +3210,7 @@ const PersonFile = (() => {
     const from = istDate(-(days - 1)), to = istDate(0), no = digits(who.emp_id), id = who.id;
     const q = (p, label) => p.then(r => { if (r.error) throw Object.assign(r.error, { label }); return r.data || []; });
     try {
-      const [entries, ros, ovr, marks, inc, brk, aud, lv, prp] = await Promise.all([
+      const [entries, ros, ovr, marks, inc, brk, aud, lv, prp, nmx] = await Promise.all([
         q(sb.from('productivity_entries').select('entry_date,emails_actioned,email_target,shortfall_reason').eq('associate_id', id).gte('entry_date', from).lte('entry_date', to).limit(400), 'productivity'),
         q(sb.from('roster_days').select('roster_date,code').eq('associate_id', id).gte('roster_date', from).lte('roster_date', to).limit(400), 'roster'),
         sb.from('shift_overrides').select('work_date,code').eq('associate_id', id).gte('work_date', from).lte('work_date', to).limit(400).then(r => r.error ? [] : (r.data || [])),
@@ -3190,13 +3219,14 @@ const PersonFile = (() => {
         no ? sb.from('break_log').select('login_date,over_min,not_ready_min,limit_min,reason').eq('emp_no', no).gte('login_date', from).lte('login_date', to).limit(400).then(r => r.error ? [] : (r.data || [])) : [],
         no ? sb.from('audits').select('audit_date,score,rag,fatal,fatal_type,improvements').eq('emp_no', no).gte('audit_date', from).lte('audit_date', to).limit(400).then(r => r.error ? [] : (r.data || [])) : [],
         sb.from('leave_requests').select('kind,status,from_date,to_date,reason').eq('associate_id', id).gte('to_date', from).lte('from_date', to).limit(200).then(r => r.error ? [] : (r.data || [])),
-        sb.from('prps').select('issue_date,reason_type,status,parent_id,review_date').eq('associate_id', id).order('issue_date', { ascending: false }).limit(20).then(r => r.error ? [] : (r.data || []))
+        sb.from('prps').select('issue_date,reason_type,status,parent_id,review_date').eq('associate_id', id).order('issue_date', { ascending: false }).limit(20).then(r => r.error ? [] : (r.data || [])),
+        sb.from('prod_mismatch').select('check_date,written,system_count,answer,verdict').eq('associate_id', id).gte('check_date', from).lte('check_date', to).order('check_date', { ascending: false }).limit(60).then(r => r.error ? [] : (r.data || []))
       ]);
       if (my !== seq) return;
       const om = new Map(ovr.map(o => [o.work_date, o.code]));
       const roster = ros.map(r => ({ roster_date: r.roster_date, code: om.get(r.roster_date) || r.code }));
       const pending = who.does_productivity ? pendingDays(roster, entries, marks, Date.now() + 19800000) : [];
-      paint(Object.assign(summarize({ entries, pending, incidents: inc, breaks: brk, audits: aud, leaves: lv }), { prps: prp }), from, to);
+      paint(Object.assign(summarize({ entries, pending, incidents: inc, breaks: brk, audits: aud, leaves: lv }), { prps: prp, nmx }), from, to);
     } catch (e) { if (my === seq) { f.out.innerHTML = ''; f.msg.textContent = "Couldn't load the report. Check your connection and try again."; } }
   }
 
@@ -3211,6 +3241,7 @@ const PersonFile = (() => {
     const auRows = s.audits.slice().sort((a, b) => b.audit_date.localeCompare(a.audit_date)).map(x => `<li><span><b>${num(x.score)}</b>${x.rag ? ` <small class="sb-t">${esc(x.rag)}</small>` : ''}${x.fatal ? ' <small class="sb-t pf-f">Fatal' + (x.fatal_type ? ': ' + esc(x.fatal_type) : '') + '</small>' : ''}${x.improvements ? `<br><small class="rr-w">${esc(String(x.improvements).slice(0, 160))}</small>` : ''}</span><span class="sb-c">${esc(dS(x.audit_date))}</span></li>`).join('');
     const lvRows = s.leaves.slice().sort((a, b) => b.from_date.localeCompare(a.from_date)).map(x => `<li><span><b>${esc(x.kind || 'leave')}</b>${x.status ? ` <small class="sb-t">${esc(x.status)}</small>` : ''}${x.reason ? `<br><small class="rr-w">${esc(x.reason)}</small>` : ''}</span><span class="sb-c">${esc(dS(x.from_date))}${x.to_date && x.to_date !== x.from_date ? ' to ' + esc(dS(x.to_date)) : ''}</span></li>`).join('');
     const prpRows = (s.prps || []).map(x => `<li><span><b>${x.parent_id ? 'Second PRP' : 'PRP'}</b> <small class="sb-t">${x.reason_type === 'discipline' ? 'Discipline' : 'Performance'}</small></span><span class="sb-c">${esc(dS(x.issue_date))}</span></li>`).join('');
+    const nmRows = (s.nmx || []).map(x => `<li><span><b>Wrote ${x.written}, system ${x.system_count}</b>${x.verdict ? ` <small class="sb-t${x.verdict === 'not_accepted' ? ' pf-f' : ''}">${x.verdict === 'accepted' ? 'Accepted' : 'Not accepted'}</small>` : ''}<br><small class="rr-w">${x.answer ? esc(x.answer) : '<i>Not answered yet</i>'}</small></span><span class="sb-c">${esc(dS(x.check_date))}</span></li>`).join('');
     const pend = s.pending.map(d => `<li><span>${esc(dL(d))}</span><span class="sb-c">update not shared</span></li>`).join('');
     f.out.innerHTML = `<div class="pf-head"><h3>${esc(who.name)}</h3><p>${esc(who.emp_id || '')}${who.team ? ' · ' + esc(who.team) : ''}${who.lob ? ' · ' + esc(who.lob) : ''}</p><small>${esc(dS(from))} to ${esc(dS(to))} (${days} days)</small></div>`
       + `<div class="tr-tiles pf-tiles">${tile(s.miss.length, 'Target missed', s.miss.length)}${tile(s.pending.length, 'Update not shared', s.pending.length)}${tile(s.inc.length, 'Incidents', s.inc.length)}${tile(s.breaks.length, 'Break exceeded', s.breaks.length)}${tile(s.au == null ? '–' : num(s.au), s.audits.length ? `Audit average (${s.audits.length})` : 'Audit average')}${tile(s.leaves.length, 'Leave requests')}</div>`
@@ -3220,6 +3251,7 @@ const PersonFile = (() => {
       + sec('Incidents', s.inc.length, `<ul>${incRows}</ul>`, true)
       + sec('Break exceeded', s.breaks.length, `<ul>${brRows}</ul>`, true)
       + sec('Audits', s.audits.length, `<ul>${auRows}</ul>`, true)
+      + sec('Number mismatch', (s.nmx || []).length, `<ul>${nmRows}</ul>`, true)
       + sec('PRP issued (all time)', (s.prps || []).length, `<ul>${prpRows}</ul>`, true)
       + sec('Leave requests', s.leaves.length, `<ul>${lvRows}</ul>`, false);
   }
@@ -3230,6 +3262,174 @@ const PersonFile = (() => {
   function init(person){ me = person; f.tile.hidden = !(me.role === 'admin' || me.role === 'supervisor'); all = null; who = null; days = 15; }
   function open(){ who = null; days = 15; f.q.value = ''; f.pick.innerHTML = ''; f.out.innerHTML = ''; f.msg.textContent = ''; f.range.querySelectorAll('[data-r]').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.r === 15))); people().catch(() => {}); }
   return { init, open, pendingDays, summarize };
+})();
+
+/* =====================================================================
+   NUMBER CHECK  (the Genesys "UserProdRealtime" report is compared with the number each associate wrote)
+   Staff: upload the report, see who wrote more than the system, ask everyone in one click, share the list as a photo.
+   Associate: sees the question on the home screen and answers it.
+   ===================================================================== */
+const NumberCheck = (() => {
+  const g = id => document.getElementById(id);
+  const f = { tile: g('tileNC'), sub: g('tileNCSub'), bar: g('ncBar'), barTxt: g('ncBarTxt'), barGo: g('ncBarGo'), staff: g('ncStaff'), mine: g('ncMine'),
+    file: g('ncFile'), prev: g('ncPrev'), save: g('ncSave'), chips: g('ncChips'), stat: g('ncStat'), list: g('ncList'), askAll: g('ncAskAll'), photo: g('ncPhoto'), msg: g('ncMsg'), mineList: g('ncMineList'), mineMsg: g('ncMineMsg') };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const TOL = 3;                                   /* up to 3 emails of difference is accepted */
+  const EMAIL = /^emails?(\b|$)/i;
+  let me = null, staff = false, date = '', people = [], sys = new Map(), ent = new Map(), mm = new Map(), items = [], parsed = null, seq = 0, photoUrl = '';
+  const idKey = v => String(v || '').trim().toUpperCase();
+  const digits = v => String(v || '').replace(/\D/g, '');
+  const dS = d => fmtDay(d, { day: 'numeric', month: 'short' });
+  const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
+
+  /* Pure: CSV text -> { date, rows:[{id,name,n}], bad } . The Genesys file has DATE, AgentId, AgentName, OutGoingInteraction */
+  function parseCsv(text){
+    const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
+    const cells = l => { const out = []; let cur = '', q = false; for (let i = 0; i < l.length; i++) { const c = l[i]; if (q) { if (c === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; } else if (c === '"') q = true; else if (c === ',') { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out.map(x => x.trim()); };
+    if (!lines.length) return { date: '', rows: [], bad: 0, error: 'The file is empty.' };
+    const head = cells(lines[0]).map(h => h.toLowerCase().replace(/[^a-z]/g, ''));
+    const ci = k => head.indexOf(k);
+    const iD = ci('date'), iI = ci('agentid'), iN = ci('agentname'), iO = ci('outgoinginteraction');
+    if (iD < 0 || iI < 0 || iO < 0) return { date: '', rows: [], bad: 0, error: 'This does not look like the UserProdRealtime report. It needs DATE, AgentId and OutGoingInteraction.' };
+    const iso = v => { let m = /^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/.exec(v); if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v); return m ? m[0] : ''; };
+    const rows = []; let bad = 0; const dates = new Map(); const seen = new Set();
+    lines.slice(1).forEach(l => {
+      const c = cells(l), d = iso(c[iD] || ''), id = idKey(c[iI]), n = parseInt(c[iO], 10);
+      if (!d || !id || !(n >= 0)) { bad++; return; }
+      dates.set(d, (dates.get(d) || 0) + 1);
+      const k = d + '|' + id; if (seen.has(k)) { const r = rows.find(x => x.d === d && x.id === id); if (r) r.n = Math.max(r.n, n); return; } seen.add(k);
+      rows.push({ d, id, name: iN >= 0 ? String(c[iN] || '').trim() : '', n });
+    });
+    const top = [...dates.entries()].sort((a, b) => b[1] - a[1])[0];
+    return { date: top ? top[0] : '', rows: rows.filter(r => !top || r.d === top[0]), bad, error: rows.length ? '' : 'No usable rows were found in this file.' };
+  }
+  /* Pure: who wrote how much, against the system. assocs: [{id,emp_id,name}], written: Map id -> number, system: Map ID -> number */
+  function compare(assocs, written, system){
+    const byDigits = new Map(); system.forEach((n, k) => { const d = digits(k); byDigits.set(d, byDigits.has(d) ? null : n); });
+    return assocs.filter(a => written.has(a.id)).map(a => {
+      const k = idKey(a.emp_id); let s = system.has(k) ? system.get(k) : (byDigits.get(digits(a.emp_id)) != null ? byDigits.get(digits(a.emp_id)) : 0);
+      const w = Number(written.get(a.id)) || 0, diff = w - s;
+      return { a, written: w, system: s, diff, kind: diff > TOL ? 'more' : diff < -TOL ? 'less' : 'match' };
+    });
+  }
+
+  /* ----- staff side ----- */
+  function chips(){
+    const days = []; for (let i = 0; i < 10; i++) days.push(istDate(-i)); if (date && !days.includes(date)) days.push(date);
+    f.chips.innerHTML = days.sort().reverse().map(d => `<button type="button" class="chip${d === date ? ' on' : ''}" data-d="${d}" aria-pressed="${d === date}"><b>${d === istDate(0) ? 'Today' : esc(fmtDay(d, { weekday: 'short' }))}</b><small>${esc(dS(d))}</small></button>`).join('');
+  }
+  async function loadStaff(){
+    if (!staff) return; const my = ++seq; f.list.innerHTML = '<p class="note">Loading…</p>';
+    try {
+      if (!date) { const l = await sb.from('prod_system_report').select('report_date').order('report_date', { ascending: false }).limit(1); if (l.error) throw l.error; date = (l.data && l.data[0] && l.data[0].report_date) || istDate(0); }
+      chips();
+      const [a, r, e, m] = await Promise.all([
+        sb.from('associates').select('id,emp_id,name,team,role,active').eq('active', true).limit(3000),
+        sb.from('prod_system_report').select('agent_id,agent_name,outgoing').eq('report_date', date).limit(3000),
+        sb.from('productivity_entries').select('associate_id,emails_actioned').eq('entry_date', date).limit(3000),
+        sb.from('prod_mismatch').select('*').eq('check_date', date).limit(3000)
+      ]);
+      if (my !== seq) return; [a, r, e, m].forEach(x => { if (x.error) throw x.error; });
+      people = (a.data || []).filter(p => p.role === 'associate' && EMAIL.test(String(p.team || '').trim()));
+      sys = new Map((r.data || []).map(x => [idKey(x.agent_id), x.outgoing])); ent = new Map((e.data || []).map(x => [x.associate_id, x.emails_actioned]));
+      mm = new Map((m.data || []).map(x => [x.associate_id, x]));
+      items = compare(people, ent, sys); paintStaff(!(r.data || []).length);
+    } catch (e) { if (my === seq) { f.list.innerHTML = ''; f.stat.textContent = ''; setMsg(/prod_system_report|prod_mismatch|schema cache|does not exist/i.test(String(e && e.message)) ? 'Run the Step 50 SQL in Supabase first.' : "Couldn't load. Check your internet and try again."); } }
+  }
+  const nm = x => String(x.a.name || '').replace(/\s+/g, ' ').trim();
+  function paintStaff(noReport){
+    const more = items.filter(x => x.kind === 'more').sort((a, b) => b.diff - a.diff), less = items.filter(x => x.kind === 'less'), ok = items.filter(x => x.kind === 'match');
+    const todayNote = date === istDate(0) ? ' The day is still running, so the system number may grow.' : '';
+    f.stat.textContent = noReport ? `No system report is saved for ${dS(date)} yet. Upload it above.` : `${dS(date)}: ${ok.length} matched, ${more.length} wrote more than the system, ${less.length} system is higher.${todayNote}`;
+    f.sub.textContent = noReport ? 'Upload the system report' : `${more.length} wrote more than the system`;
+    const open = more.filter(x => !mm.get(x.a.id)).length;
+    f.askAll.hidden = !open; f.askAll.textContent = `Ask all (${open})`; f.photo.hidden = !more.length;
+    const status = x => { const q = mm.get(x.a.id); if (!q) return ''; if (!q.answer) return '<p class="rr-s">Asked. No answer yet.</p>'; return `<p class="rr-s"><b>Answer:</b> ${esc(q.answer)}${q.verdict ? ` <small class="sb-t${q.verdict === 'not_accepted' ? ' pf-f' : ''}">${q.verdict === 'accepted' ? 'Accepted' : 'Not accepted'}</small>` : ''}</p>${q.verdict ? '' : `<div class="inc-actions"><button type="button" class="inc-btn go" data-v="accepted" data-id="${esc(q.id)}">Accept</button><button type="button" class="inc-btn bad" data-v="not_accepted" data-id="${esc(q.id)}">Not accepted</button></div>`}`; };
+    const card = x => `<div class="inc-card"><div class="rr-row"><span><b>${esc(nm(x))}</b><br><small class="rr-w">Wrote ${x.written} · System ${x.system}</small></span><b class="pf-bad-n">+${x.diff}</b></div>${status(x)}${mm.get(x.a.id) ? '' : `<div class="inc-actions"><button type="button" class="inc-btn go" data-ask="${esc(x.a.id)}">Ask why</button></div>`}</div>`;
+    f.list.innerHTML = (more.length ? more.map(card).join('') : (noReport ? '' : '<p class="note">Nobody wrote more than the system for this day.</p>'))
+      + (less.length ? `<details class="tr-grp"><summary>System is higher<span>${less.length}</span></summary><ul>${less.sort((a, b) => a.diff - b.diff).map(x => `<li><span>${esc(nm(x))}</span><span class="sb-c">Wrote ${x.written} · System ${x.system}</span></li>`).join('')}</ul></details><p class="note">The system number is higher when the report was taken after the update, so these are not asked.</p>` : '');
+  }
+  async function ask(list){
+    if (!list.length) return; setMsg('Asking…', true);
+    try {
+      const recs = list.map(x => ({ associate_id: x.a.id, check_date: date, written: x.written, system_count: x.system, asked_by_name: me.name }));
+      const r = await sb.from('prod_mismatch').upsert(recs, { onConflict: 'associate_id,check_date', ignoreDuplicates: true }).select('id'); if (r.error) throw r.error;
+      setMsg(`${(r.data || []).length} associate${(r.data || []).length === 1 ? '' : 's'} asked. They will see the question in the app.`, true); await loadStaff();
+    } catch (e) { setMsg(/prod_mismatch|schema cache|does not exist/i.test(String(e && e.message)) ? 'Run the Step 50 SQL in Supabase first.' : "Couldn't ask. Check your internet and try again."); }
+  }
+  async function verdict(id, v){
+    try { const r = await sb.from('prod_mismatch').update({ verdict: v, verdict_by_name: me.name, verdict_at: new Date().toISOString() }).eq('id', id); if (r.error) throw r.error; await loadStaff(); }
+    catch (e) { setMsg("Couldn't save. Check your internet and try again."); }
+  }
+  async function sharePhoto(){
+    const more = items.filter(x => x.kind === 'more').sort((a, b) => b.diff - a.diff); if (!more.length) return;
+    setMsg('Making the photo…', true);
+    try {
+      const blob = await CardImage.renderList({ title: 'Number mismatch', color: '#FF7A6B', sub: `${Cap.d(date)}  ·  ${more.length} associate${more.length === 1 ? '' : 's'}  ·  written vs system`,
+        sections: [{ heading: 'Wrote more than the system', color: '#FF7A6B', rows: more.map(x => ({ name: nm(x), small: `Wrote ${x.written}  ·  System ${x.system}${mm.get(x.a.id) && mm.get(x.a.id).answer ? '  ·  answered' : ''}`, right: '+' + x.diff, rightColor: '#FF7A6B', warn: true })) }],
+        foot: 'Please give the reason in the app.' });
+      if (photoUrl) URL.revokeObjectURL(photoUrl); photoUrl = URL.createObjectURL(blob);
+      const file = new File([blob], `number-mismatch-${date}.png`, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text: Cap.text('⚠️', 'NUMBER MISMATCH', Cap.d(date), 'Please give the reason in the app.') }); setMsg(''); return; } catch (e) { if (e && e.name === 'AbortError') { setMsg(''); return; } } }
+      const a = document.createElement('a'); a.href = photoUrl; a.download = file.name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setMsg('Photo saved to your phone. Open WhatsApp and attach it.', true);
+    } catch (e) { setMsg('Could not make the photo. Try again.'); }
+  }
+  async function onFile(){
+    const file = f.file.files && f.file.files[0]; parsed = null; f.save.hidden = true; f.prev.textContent = ''; if (!file) return;
+    try {
+      const p = parseCsv(await file.text()); if (p.error) { f.prev.textContent = p.error; return; }
+      const mine = new Set(people.map(x => idKey(x.emp_id)));
+      parsed = p; const inApp = p.rows.filter(x => mine.has(x.id)).length;
+      f.prev.textContent = `Report for ${dS(p.date)}: ${p.rows.length} agents${p.bad ? `, ${p.bad} lines skipped` : ''}. ${people.length ? inApp + ' of them are in your Email team.' : ''} ${p.date === istDate(0) ? 'This is today, so the numbers may still grow.' : ''}`.trim();
+      f.save.hidden = false;
+    } catch (e) { f.prev.textContent = 'Could not read this file.'; }
+  }
+  async function saveReport(){
+    if (!parsed) return; f.save.disabled = true; setMsg('Saving…', true);
+    try {
+      const recs = parsed.rows.map(x => ({ report_date: parsed.date, agent_id: x.id, agent_name: x.name || null, outgoing: x.n, uploaded_by: me.name }));
+      for (let i = 0; i < recs.length; i += 200) { const r = await sb.from('prod_system_report').upsert(recs.slice(i, i + 200), { onConflict: 'report_date,agent_id' }); if (r.error) throw r.error; }
+      date = parsed.date; parsed = null; f.file.value = ''; f.save.hidden = true; f.prev.textContent = ''; setMsg('Report saved.', true); await loadStaff();
+    } catch (e) { setMsg(/prod_system_report|schema cache|does not exist/i.test(String(e && e.message)) ? 'Run the Step 50 SQL in Supabase first.' : "Couldn't save. Check your internet and try again."); }
+    finally { f.save.disabled = false; }
+  }
+
+  /* ----- associate side ----- */
+  let open1 = [];
+  async function loadMine(quiet){
+    if (!me || staff) { f.bar.hidden = true; return; }
+    try {
+      const r = await sb.rpc('my_open_mismatch'); if (r.error) throw r.error; open1 = r.data || [];
+      if (!open1.length) { f.bar.hidden = true; f.mineList.innerHTML = '<p class="note">Nothing is waiting for you.</p>'; return; }
+      const x = open1[0];
+      f.barTxt.textContent = `${open1.length > 1 ? open1.length + ' days need an answer. Latest: ' : ''}On ${dS(x.check_date)} you wrote ${x.written} but the system shows ${x.system_count}. Please tell us why.`; f.bar.hidden = false;
+      f.mineList.innerHTML = open1.map(q => `<div class="inc-card"><b>${esc(dS(q.check_date))}</b><p class="rr-s">You wrote <b>${q.written}</b>. The system shows <b>${q.system_count}</b>.</p><label class="fld"><span>Why is there a difference?</span><textarea data-ncr="${esc(q.id)}" rows="3" maxlength="400" placeholder="Write the reason"></textarea></label><div class="inc-actions"><button type="button" class="inc-btn go" data-nca="${esc(q.id)}">Send</button></div></div>`).join('');
+    } catch (e) { f.bar.hidden = true; }
+  }
+  async function answer(id, btn){
+    const ta = f.mineList.querySelector(`[data-ncr="${CSS.escape(id)}"]`); if (!Vf.check(ta, 3, 'reason')) { f.mineMsg.textContent = 'Please write the reason.'; return; }
+    btn.disabled = true; f.mineMsg.textContent = '';
+    try { const r = await sb.rpc('answer_mismatch', { p_id: id, p_reason: ta.value.trim() }); if (r.error) throw r.error; f.mineMsg.textContent = 'Sent. Thank you.'; f.mineMsg.classList.add('ok'); await loadMine(); }
+    catch (e) { btn.disabled = false; f.mineMsg.classList.remove('ok'); f.mineMsg.textContent = "Couldn't send. Check your internet and try again."; }
+  }
+
+  f.file.addEventListener('change', onFile); f.save.addEventListener('click', saveReport);
+  f.chips.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b && b.dataset.d !== date) { date = b.dataset.d; loadStaff(); } });
+  f.list.addEventListener('click', e => {
+    const a = e.target.closest('[data-ask]'); if (a) return ask(items.filter(x => x.a.id === a.dataset.ask && x.kind === 'more'));
+    const v = e.target.closest('[data-v]'); if (v) verdict(v.dataset.id, v.dataset.v);
+  });
+  f.askAll.addEventListener('click', () => ask(items.filter(x => x.kind === 'more' && !mm.get(x.a.id)))); f.photo.addEventListener('click', sharePhoto);
+  f.mineList.addEventListener('click', e => { const b = e.target.closest('[data-nca]'); if (b) answer(b.dataset.nca, b); });
+  f.barGo.addEventListener('click', () => { const t = g('tileNC'); if (t) t.click(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && me && !staff) loadMine(); });
+  function init(person){
+    me = person; staff = me.role === 'admin' || me.role === 'supervisor'; f.tile.hidden = !staff; date = ''; items = []; parsed = null; f.bar.hidden = true;
+    if (!staff) loadMine(); else f.sub.textContent = 'Written vs system report';
+  }
+  function open(){ f.staff.hidden = !staff; f.mine.hidden = staff; f.mineMsg.textContent = ''; if (staff) { date = ''; setMsg(''); loadStaff(); } else loadMine(); }
+  return { init, open, parseCsv, compare };
 })();
 
 /* caption sent with every shared photo, so group members see what the photo is */
@@ -8504,7 +8704,7 @@ const LeaveBalance = (() => {
    ===================================================================== */
 const Home = (() => {
   const g = id => document.getElementById(id);
-  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), bal: g('homeBalance'), balBack: g('balBack'), aud: g('homeAudit'), audBack: g('auBack'), bday: g('homeBirthday'), bdayBack: g('bdBack'), prp: g('homePrp'), prpBack: g('prpBack'), msg: g('homeMsg'), msgBack: g('msgBack'), pend: g('homePend'), pendBack: g('pendBack'), brk: g('homeBreaks'), brkBack: g('brkBack'), inc: g('homeInc'), incBack: g('incBack'), sb: g('homeSB'), sbBack: g('sbBack'), rr: g('homeRR'), rrBack: g('rrBack'), pf: g('homePF'), pfBack: g('pfBack'), rec: g('homeRecord'), recBack: g('recBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
+  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), bal: g('homeBalance'), balBack: g('balBack'), aud: g('homeAudit'), audBack: g('auBack'), bday: g('homeBirthday'), bdayBack: g('bdBack'), prp: g('homePrp'), prpBack: g('prpBack'), msg: g('homeMsg'), msgBack: g('msgBack'), pend: g('homePend'), pendBack: g('pendBack'), brk: g('homeBreaks'), brkBack: g('brkBack'), inc: g('homeInc'), incBack: g('incBack'), sb: g('homeSB'), sbBack: g('sbBack'), rr: g('homeRR'), rrBack: g('rrBack'), pf: g('homePF'), pfBack: g('pfBack'), nc: g('homeNC'), ncBack: g('ncBack'), rec: g('homeRecord'), recBack: g('recBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
   const QUOTES = [
     ['Small steps every day add up to big results.', ''],
     ['You have the right to do your work, not to the fruits of it. So do it well and let go.', 'Bhagavad Gita'],
@@ -8592,7 +8792,7 @@ const Home = (() => {
       f.shift.textContent = shiftText(ov0 || (r.data && r.data[0] && r.data[0].code));
     } catch (e) { f.shift.textContent = 'Check your roster'; }
   }
-  const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal, audit: f.aud, birthday: f.bday, prp: f.prp, msg: f.msg, pend: f.pend, brk: f.brk, inc: f.inc, sb: f.sb, rr: f.rr, pf: f.pf, rec: f.rec });
+  const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal, audit: f.aud, birthday: f.bday, prp: f.prp, msg: f.msg, pend: f.pend, brk: f.brk, inc: f.inc, sb: f.sb, rr: f.rr, pf: f.pf, nc: f.nc, rec: f.rec });
   function open(which){ f.main.classList.add('sub-off'); const all = subs(); Object.keys(all).forEach(k => all[k].classList.toggle('sub-off', k !== which)); toTop(); }
   function close(){ const all = subs(); Object.keys(all).forEach(k => all[k].classList.add('sub-off')); f.main.classList.remove('sub-off'); }
 
@@ -8612,6 +8812,7 @@ const Home = (() => {
     else if (t === 'sb') { open('sb'); ShiftBoard.open(); }
     else if (t === 'rr') { open('rr'); RepeatReasons.open(); }
     else if (t === 'pf') { open('pf'); PersonFile.open(); }
+    else if (t === 'nc') { open('nc'); NumberCheck.open(); }
     else if (t === 'rec') { open('rec'); Record.open(); }
     else if (t === 'shift') { Nav.go('roster'); Nav.pick('roster', 'myRoster'); }
     else if (t === 'leave') { Nav.go('roster'); Nav.pick('roster', 'myReq'); }
@@ -8630,6 +8831,7 @@ const Home = (() => {
   f.sbBack.addEventListener('click', close);
   f.rrBack.addEventListener('click', close);
   f.pfBack.addEventListener('click', close);
+  f.ncBack.addEventListener('click', close);
 
   function init(me){
     close(); paintQuote(); loadShift(me);
@@ -9161,7 +9363,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-23.3';
+const BUILD = '2026-12-23.4';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
