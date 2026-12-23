@@ -7751,19 +7751,24 @@ const Inc = (() => {
 
   /* ----- loading ----- */
   const needSql = t => /incidents|incident_log|voided|void_reason|relation|schema cache|does not exist/i.test(String(t || ''));
+  let emailEmp = null;
+  const EMAIL_TEAM = /^emails?(\b|$)/i;
   const sqlMsg = e => needSql(e && e.message) ? 'Run the Step 45 and Step 46 SQL in Supabase first.' : null;
   const fresh = () => { f.sub.textContent = rows.length ? `${summarize(rows, istDate(0)).month} in ${monthTill(istDate(0))}` : 'Log and review incidents'; };
   async function load(){
     if (!staff) return;
     const my = ++seq;
     try {
-      const [r, p] = await Promise.all([
-        sb.from('incidents').select(COLS).order('inc_date', { ascending: false }).order('created_at', { ascending: false }).limit(5000),
-        sb.from('associates').select('id,emp_id,name,team,lob,role,active').in('role', ['associate', 'supervisor']).eq('active', true).order('name').limit(1000)
-      ]);
+      /* the server gives at most 1000 rows a call, so read the incidents page by page */
+      const pages = async () => { let out = []; for (let k = 0; k < 20; k++) { const r = await sb.from('incidents').select(COLS).order('inc_date', { ascending: false }).order('created_at', { ascending: false }).order('id', { ascending: true }).range(k * 1000, k * 1000 + 999); if (r.error) return { error: r.error }; out = out.concat(r.data || []); if ((r.data || []).length < 1000) break; } return { data: out }; };
+      const [r, p] = await Promise.all([pages(), sb.from('associates').select('id,emp_id,name,team,lob,role,active').order('name').limit(3000)]);
       if (my !== seq) return;
       if (r.error) throw r.error; if (p.error) throw p.error;
-      const all = r.data || []; rows = all.filter(x => !x.voided_at); removed = all.filter(x => x.voided_at); people = p.data || []; setMsg('');
+      /* the Incident tracker is for the Email team only: other teams are left out of every list, suggestion and count */
+      const emailIds = new Set((p.data || []).filter(x => EMAIL_TEAM.test(String(x.team || '').trim())).map(x => x.id));
+      const all = (r.data || []).filter(x => emailIds.has(x.associate_id)); rows = all.filter(x => !x.voided_at); removed = all.filter(x => x.voided_at);
+      emailEmp = new Set((p.data || []).filter(x => emailIds.has(x.id)).map(x => x.emp_id));
+      people = (p.data || []).filter(x => emailIds.has(x.id) && x.active && (x.role === 'associate' || x.role === 'supervisor')); setMsg('');
       fresh(); paint(); badge();
     } catch (e) { setMsg(sqlMsg(e) || "Couldn't load incidents. Check your internet and try again."); }
   }
@@ -8032,7 +8037,7 @@ const Inc = (() => {
     try {
       const r = await sb.from('incident_log').select('id,incident_id,action,by_name,at,person,emp_id,inc_type,inc_date,summary').order('at', { ascending: false }).limit(300);
       if (my !== histSeq) return; if (r.error) throw r.error;
-      hist = r.data || []; paintHist();
+      hist = (r.data || []).filter(x => !emailEmp || emailEmp.has(x.emp_id)); paintHist();
     } catch (e) { if (my === histSeq) f.histList.innerHTML = `<p class="sub">${esc(sqlMsg(e) || "Couldn't load the history. Check your internet and try again.")}</p>`; }
   }
   function paintHist(){
@@ -9156,7 +9161,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-23.2';
+const BUILD = '2026-12-23.3';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
