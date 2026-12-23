@@ -3276,7 +3276,7 @@ const NumberCheck = (() => {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const TOL = 3;                                   /* up to 3 emails of difference is accepted */
   const EMAIL = /^emails?(\b|$)/i;
-  let me = null, staff = false, date = '', people = [], sys = new Map(), ent = new Map(), mm = new Map(), items = [], parsed = null, seq = 0, photoUrl = '';
+  let me = null, staff = false, date = '', people = [], sys = new Map(), ent = new Map(), mm = new Map(), nightIds = new Set(), nightSkipped = 0, items = [], parsed = null, seq = 0, photoUrl = '';
   const idKey = v => String(v || '').trim().toUpperCase();
   const digits = v => String(v || '').replace(/\D/g, '');
   const dS = d => fmtDay(d, { day: 'numeric', month: 'short' });
@@ -3323,24 +3323,32 @@ const NumberCheck = (() => {
     try {
       if (!date) { const l = await sb.from('prod_system_report').select('report_date').order('report_date', { ascending: false }).limit(1); if (l.error) throw l.error; date = (l.data && l.data[0] && l.data[0].report_date) || istDate(0); }
       chips();
-      const [a, r, e, m] = await Promise.all([
+      const prevD = new Date(date + 'T00:00:00Z'); prevD.setUTCDate(prevD.getUTCDate() - 1); const prev = prevD.toISOString().slice(0, 10);
+      const [a, r, e, m, ro, rp] = await Promise.all([
         sb.from('associates').select('id,emp_id,name,team,role,active').eq('active', true).limit(3000),
         sb.from('prod_system_report').select('agent_id,agent_name,outgoing').eq('report_date', date).limit(3000),
         sb.from('productivity_entries').select('associate_id,emails_actioned').eq('entry_date', date).limit(3000),
-        sb.from('prod_mismatch').select('*').eq('check_date', date).limit(3000)
+        sb.from('prod_mismatch').select('*').eq('check_date', date).limit(3000),
+        sb.from('roster_days').select('associate_id,code').eq('roster_date', date).limit(5000),
+        sb.from('roster_days').select('associate_id,code').eq('roster_date', prev).limit(5000)
       ]);
       if (my !== seq) return; [a, r, e, m].forEach(x => { if (x.error) throw x.error; });
+      /* night people are left out: a night shift (8 PM to 5 AM start) or a shift from last night that runs past midnight is split between two dates in the report */
+      const rd = ro.error ? [] : (ro.data || []), rpd = rp.error ? [] : (rp.data || []);
+      try { await Ovr.fix(rd, date); } catch (x) {}
+      nightIds = new Set(rd.filter(x => Shift.band(x.code) === 'night').map(x => x.associate_id));
+      rpd.forEach(x => { const mm2 = /^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/.exec(x.code || ''); if (mm2 && (+mm2[3] * 60 + +mm2[4]) <= (+mm2[1] * 60 + +mm2[2])) nightIds.add(x.associate_id); });
       people = (a.data || []).filter(p => p.role === 'associate' && EMAIL.test(String(p.team || '').trim()));
       sys = new Map((r.data || []).map(x => [idKey(x.agent_id), x.outgoing])); ent = new Map((e.data || []).map(x => [x.associate_id, x.emails_actioned]));
       mm = new Map((m.data || []).map(x => [x.associate_id, x]));
-      items = compare(people, ent, sys); paintStaff(!(r.data || []).length);
+      items = compare(people, ent, sys); nightSkipped = items.filter(x => nightIds.has(x.a.id)).length; items = items.filter(x => !nightIds.has(x.a.id)); paintStaff(!(r.data || []).length);
     } catch (e) { if (my === seq) { f.list.innerHTML = ''; f.stat.textContent = ''; setMsg(/prod_system_report|prod_mismatch|schema cache|does not exist/i.test(String(e && e.message)) ? 'Run the Step 50 SQL in Supabase first.' : "Couldn't load. Check your internet and try again."); } }
   }
   const nm = x => String(x.a.name || '').replace(/\s+/g, ' ').trim();
   function paintStaff(noReport){
     const more = items.filter(x => x.kind === 'more').sort((a, b) => b.diff - a.diff), less = items.filter(x => x.kind === 'less'), ok = items.filter(x => x.kind === 'match');
     const todayNote = date === istDate(0) ? ' The day is still running, so the system number may grow.' : '';
-    f.stat.textContent = noReport ? `No system report is saved for ${dS(date)} yet. Upload it above.` : `${dS(date)}: ${ok.length} matched, ${more.length} wrote more than the system, ${less.length} system is higher.${todayNote}`;
+    f.stat.textContent = noReport ? `No system report is saved for ${dS(date)} yet. Upload it above.` : `${dS(date)}: ${ok.length} matched, ${more.length} wrote more than the system, ${less.length} system is higher.${nightSkipped ? ` ${nightSkipped} night-shift left out.` : ''}${todayNote}`;
     f.sub.textContent = noReport ? 'Upload the system report' : `${more.length} wrote more than the system`;
     const open = more.filter(x => !mm.get(x.a.id)).length;
     f.askAll.hidden = !open; f.askAll.textContent = `Ask all (${open})`; f.photo.hidden = !more.length;
@@ -9363,7 +9371,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-23.4';
+const BUILD = '2026-12-23.5';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
