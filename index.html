@@ -3375,10 +3375,10 @@ const NumberCheck = (() => {
     try {
       const blob = await CardImage.renderList({ title: 'Productivity mismatch', color: '#FF7A6B', sub: `${Cap.d(date)}  ·  ${more.length} associate${more.length === 1 ? '' : 's'}  ·  written vs actual`,
         sections: [{ heading: 'Wrote more than the actual', color: '#FF7A6B', rows: more.map(x => ({ name: nm(x), small: `Wrote ${x.written}  ·  Actual ${x.system}${mm.get(x.a.id) && mm.get(x.a.id).answer ? '  ·  answered' : ''}`, right: '+' + x.diff, rightColor: '#FF7A6B', warn: true })) }],
-        foot: 'Please give the reason in the app.' });
+        foot: 'Warning: please update your productivity accurately.' });
       if (photoUrl) URL.revokeObjectURL(photoUrl); photoUrl = URL.createObjectURL(blob);
       const file = new File([blob], `number-mismatch-${date}.png`, { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text: Cap.text('⚠️', 'PRODUCTIVITY MISMATCH', Cap.d(date), 'Please give the reason in the app.') }); setMsg(''); return; } catch (e) { if (e && e.name === 'AbortError') { setMsg(''); return; } } }
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text: Cap.text('⚠️', 'PRODUCTIVITY MISMATCH', Cap.d(date), 'Warning: please update your productivity accurately.') }); setMsg(''); return; } catch (e) { if (e && e.name === 'AbortError') { setMsg(''); return; } } }
       const a = document.createElement('a'); a.href = photoUrl; a.download = file.name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setMsg('Photo saved to your phone. Open WhatsApp and attach it.', true);
     } catch (e) { setMsg('Could not make the photo. Try again.'); }
@@ -9371,7 +9371,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-23.7';
+const BUILD = '2026-12-23.8';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
