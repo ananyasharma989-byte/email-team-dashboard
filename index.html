@@ -3181,7 +3181,7 @@ const PersonFile = (() => {
     const from = istDate(-(days - 1)), to = istDate(0), no = digits(who.emp_id), id = who.id;
     const q = (p, label) => p.then(r => { if (r.error) throw Object.assign(r.error, { label }); return r.data || []; });
     try {
-      const [entries, ros, ovr, marks, inc, brk, aud, lv] = await Promise.all([
+      const [entries, ros, ovr, marks, inc, brk, aud, lv, prp] = await Promise.all([
         q(sb.from('productivity_entries').select('entry_date,emails_actioned,email_target,shortfall_reason').eq('associate_id', id).gte('entry_date', from).lte('entry_date', to).limit(400), 'productivity'),
         q(sb.from('roster_days').select('roster_date,code').eq('associate_id', id).gte('roster_date', from).lte('roster_date', to).limit(400), 'roster'),
         sb.from('shift_overrides').select('work_date,code').eq('associate_id', id).gte('work_date', from).lte('work_date', to).limit(400).then(r => r.error ? [] : (r.data || [])),
@@ -3189,13 +3189,14 @@ const PersonFile = (() => {
         sb.from('incidents').select('inc_date,inc_type,remarks,voided_at').eq('associate_id', id).gte('inc_date', from).lte('inc_date', to).limit(400).then(r => r.error ? [] : (r.data || []).filter(x => !x.voided_at)),
         no ? sb.from('break_log').select('login_date,over_min,not_ready_min,limit_min,reason').eq('emp_no', no).gte('login_date', from).lte('login_date', to).limit(400).then(r => r.error ? [] : (r.data || [])) : [],
         no ? sb.from('audits').select('audit_date,score,rag,fatal,fatal_type,improvements').eq('emp_no', no).gte('audit_date', from).lte('audit_date', to).limit(400).then(r => r.error ? [] : (r.data || [])) : [],
-        sb.from('leave_requests').select('kind,status,from_date,to_date,reason').eq('associate_id', id).gte('to_date', from).lte('from_date', to).limit(200).then(r => r.error ? [] : (r.data || []))
+        sb.from('leave_requests').select('kind,status,from_date,to_date,reason').eq('associate_id', id).gte('to_date', from).lte('from_date', to).limit(200).then(r => r.error ? [] : (r.data || [])),
+        sb.from('prps').select('issue_date,reason_type,status,parent_id,review_date').eq('associate_id', id).order('issue_date', { ascending: false }).limit(20).then(r => r.error ? [] : (r.data || []))
       ]);
       if (my !== seq) return;
       const om = new Map(ovr.map(o => [o.work_date, o.code]));
       const roster = ros.map(r => ({ roster_date: r.roster_date, code: om.get(r.roster_date) || r.code }));
       const pending = who.does_productivity ? pendingDays(roster, entries, marks, Date.now() + 19800000) : [];
-      paint(summarize({ entries, pending, incidents: inc, breaks: brk, audits: aud, leaves: lv }), from, to);
+      paint(Object.assign(summarize({ entries, pending, incidents: inc, breaks: brk, audits: aud, leaves: lv }), { prps: prp }), from, to);
     } catch (e) { if (my === seq) { f.out.innerHTML = ''; f.msg.textContent = "Couldn't load the report. Check your connection and try again."; } }
   }
 
@@ -3209,6 +3210,7 @@ const PersonFile = (() => {
     const brRows = s.breaks.slice().sort((a, b) => b.login_date.localeCompare(a.login_date)).map(x => `<li><span><b>Over by ${num(x.over_min)} min</b> <small class="sb-t">${num(x.not_ready_min)} of ${x.limit_min}</small><br><small class="rr-w">${x.reason ? esc(x.reason) : '<i>No reason written</i>'}</small></span><span class="sb-c">${esc(dS(x.login_date))}</span></li>`).join('');
     const auRows = s.audits.slice().sort((a, b) => b.audit_date.localeCompare(a.audit_date)).map(x => `<li><span><b>${num(x.score)}</b>${x.rag ? ` <small class="sb-t">${esc(x.rag)}</small>` : ''}${x.fatal ? ' <small class="sb-t pf-f">Fatal' + (x.fatal_type ? ': ' + esc(x.fatal_type) : '') + '</small>' : ''}${x.improvements ? `<br><small class="rr-w">${esc(String(x.improvements).slice(0, 160))}</small>` : ''}</span><span class="sb-c">${esc(dS(x.audit_date))}</span></li>`).join('');
     const lvRows = s.leaves.slice().sort((a, b) => b.from_date.localeCompare(a.from_date)).map(x => `<li><span><b>${esc(x.kind || 'leave')}</b>${x.status ? ` <small class="sb-t">${esc(x.status)}</small>` : ''}${x.reason ? `<br><small class="rr-w">${esc(x.reason)}</small>` : ''}</span><span class="sb-c">${esc(dS(x.from_date))}${x.to_date && x.to_date !== x.from_date ? ' to ' + esc(dS(x.to_date)) : ''}</span></li>`).join('');
+    const prpRows = (s.prps || []).map(x => `<li><span><b>${x.parent_id ? 'Second PRP' : 'PRP'}</b> <small class="sb-t">${x.reason_type === 'discipline' ? 'Discipline' : 'Performance'}</small></span><span class="sb-c">${esc(dS(x.issue_date))}</span></li>`).join('');
     const pend = s.pending.map(d => `<li><span>${esc(dL(d))}</span><span class="sb-c">update not shared</span></li>`).join('');
     f.out.innerHTML = `<div class="pf-head"><h3>${esc(who.name)}</h3><p>${esc(who.emp_id || '')}${who.team ? ' · ' + esc(who.team) : ''}${who.lob ? ' · ' + esc(who.lob) : ''}</p><small>${esc(dS(from))} to ${esc(dS(to))} (${days} days)</small></div>`
       + `<div class="tr-tiles pf-tiles">${tile(s.miss.length, 'Target missed', s.miss.length)}${tile(s.pending.length, 'Update not shared', s.pending.length)}${tile(s.inc.length, 'Incidents', s.inc.length)}${tile(s.breaks.length, 'Break exceeded', s.breaks.length)}${tile(s.au == null ? '–' : num(s.au), s.audits.length ? `Audit average (${s.audits.length})` : 'Audit average')}${tile(s.leaves.length, 'Leave requests')}</div>`
@@ -3218,6 +3220,7 @@ const PersonFile = (() => {
       + sec('Incidents', s.inc.length, `<ul>${incRows}</ul>`, true)
       + sec('Break exceeded', s.breaks.length, `<ul>${brRows}</ul>`, true)
       + sec('Audits', s.audits.length, `<ul>${auRows}</ul>`, true)
+      + sec('PRP issued (all time)', (s.prps || []).length, `<ul>${prpRows}</ul>`, true)
       + sec('Leave requests', s.leaves.length, `<ul>${lvRows}</ul>`, false);
   }
 
@@ -7583,9 +7586,9 @@ const Inc = (() => {
               range: g('incRange'), range2: g('incRange2'), q: g('incQ'), typeF: g('incTypeF'), stat: g('incStat'), list: g('incList'), xl: g('incXl'), xl2: g('incXl2'),
               aq: g('incAQ'), alist: g('incAList'), prof: g('incProf'), dash: g('incDash'), msg: g('incMsg'),
               histSub: g('incHistSub'), histFilter: g('incHistFilter'), histAct: g('incHistAct'), histQ: g('incHistQ'), histList: g('incHistList') };
-  const TYPES = ['Unplanned Leave', 'Late Coming', 'Absent / No Show', 'Early Leaving', 'Access card missing', 'Shift Change (not reported for actual shift)', 'System got logged out', 'Cab Delay', 'Improper attire / Casuals on Weekday', 'Sent to Sick room / Services removed', 'Break Exceeded'];
+  const TYPES = ['Unplanned Leave', 'Late Coming', 'Absent / No Show', 'Early Leaving', 'Access card missing', 'Shift Change (not reported for actual shift)', 'System got logged out', 'Cab Delay', 'Improper attire / Casuals on Weekday', 'Sent to Sick room / Services removed', 'Break Exceeded', 'PRP Issued'];
   const OTHER = 'Other', SHIFT_CHANGE = TYPES[5];
-  const COLOR = { 'Unplanned Leave': 'F4B084', 'Late Coming': 'FFE699', 'Absent / No Show': 'FF9B9B', 'Early Leaving': 'CDB4DB', 'Access card missing': 'BDD7EE', [SHIFT_CHANGE]: 'C6E0B4', 'System got logged out': '9DC3E6', 'Cab Delay': 'F8CBAD', 'Improper attire / Casuals on Weekday': 'D9EAD3', 'Sent to Sick room / Services removed': 'F9C6D4', 'Break Exceeded': 'FCE4A8', Other: 'D9D9D9' };
+  const COLOR = { 'Unplanned Leave': 'F4B084', 'Late Coming': 'FFE699', 'Absent / No Show': 'FF9B9B', 'Early Leaving': 'CDB4DB', 'Access card missing': 'BDD7EE', [SHIFT_CHANGE]: 'C6E0B4', 'System got logged out': '9DC3E6', 'Cab Delay': 'F8CBAD', 'Improper attire / Casuals on Weekday': 'D9EAD3', 'Sent to Sick room / Services removed': 'F9C6D4', 'Break Exceeded': 'FCE4A8', 'PRP Issued': 'D9C2F0', Other: 'D9D9D9' };
   const colorOf = t => COLOR[t] || COLOR.Other;
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -7630,7 +7633,7 @@ const Inc = (() => {
     const byDow = WD3.map((d, i) => [d, list.filter(x => dowMon(x.inc_date) === i).length]);
     const shift = ['Morning', 'Evening', 'Night'].map(k => [k, list.filter(x => shiftBucket(x.shift_start) === k).length]);
     const hours = tally(list.filter(x => hourOf(x.shift_start) >= 0), x => String(hourOf(x.shift_start)).padStart(2, '0') + ':00');
-    const noticeList = list.filter(x => x.inc_type !== 'Break Exceeded');   /* notice does not apply to a break that ran over */
+    const noticeList = list.filter(x => x.inc_type !== 'Break Exceeded' && x.inc_type !== 'PRP Issued');   /* notice does not apply to a break that ran over */
     const notice = NOTICE.map(([k, d]) => [k, d, noticeList.filter(x => noticeCat(x.advance_hours) === k).length]);
     const months = []; for (let i = 5; i >= 0; i--) { const d = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1 - i, 1)); months.push(d.toISOString().slice(0, 7)); }
     const trend = months.map((k, i) => { const n = list.filter(x => monthKey(x.inc_date) === k).length; return [k, n]; }).map((m, i, a) => [m[0], m[1], i === 0 ? '' : m[1] > a[i - 1][1] ? 'Up' : m[1] < a[i - 1][1] ? 'Down' : 'Same']);
@@ -7728,7 +7731,7 @@ const Inc = (() => {
     const sDate = st({ va: 't', al: 'c', bd: true, fmt: 'dd-mmm-yyyy' }), sDateW = st({ va: 't', al: 'c', bd: true, fmt: 'dd-mmm-yyyy', bg: 'FCE4EC' }), sDayW = st({ va: 't', al: 'c', bd: true, bg: 'FCE4EC', b: 1 });
     const heads = ['Date', 'Day', 'LOB', 'Employee Name', 'Emp ID', 'Incident Type', 'Shift Start', 'Shift End', 'In-Time', 'Out-Time', 'Advance notice (hours)', 'Remarks / Reason', 'Updated by + Time stamp', 'Mail marked to client'];
     const sorted = list.slice().sort((a, b) => a.inc_date < b.inc_date ? 1 : a.inc_date > b.inc_date ? -1 : 0);
-    const I = [heads.map(h => ({ v: h, s: sH }))].concat(sorted.map(x => { const we = isWeekend(x.inc_date), nc = x.inc_type === 'Break Exceeded' ? '' : noticeCat(x.advance_hours); return [
+    const I = [heads.map(h => ({ v: h, s: sH }))].concat(sorted.map(x => { const we = isWeekend(x.inc_date), nc = x.inc_type === 'Break Exceeded' || x.inc_type === 'PRP Issued' ? '' : noticeCat(x.advance_hours); return [
       { v: serial(x.inc_date), s: we ? sDateW : sDate }, { v: dayName(x.inc_date), s: we ? sDayW : sC }, { v: x.lob || '', s: sC }, { v: x.name, s: sB }, { v: x.emp_id, s: sC },
       { v: x.inc_type, s: st({ va: 't', wrap: true, bd: true, bg: colorOf(x.inc_type), b: 1 }) }, { v: x.shift_start || '', s: sC }, { v: x.shift_end || '', s: sC }, { v: x.in_time || '', s: sC }, { v: x.out_time || '', s: sC },
       { v: x.advance_hours == null || x.advance_hours === '' ? '' : Number(x.advance_hours), s: st({ va: 't', al: 'c', bd: true, bg: NOTICE_COLOR[nc] }) }, { v: x.remarks || '', s: sB },
@@ -9152,7 +9155,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-22.1';
+const BUILD = '2026-12-23.1';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
