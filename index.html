@@ -800,7 +800,7 @@
     </div></div>
     <section class="prodbar" id="lmBar" hidden aria-label="Leave email not sent"><b>Leave email not sent</b><p id="lmTxt"></p><button type="button" id="lmGo">Send email now</button></section>
     <section class="prodbar" id="bkBar" hidden aria-label="Backup due"><b>Backup due</b><p id="bkBarTxt"></p><button type="button" id="bkBarGo">Back up now</button></section>
-    <section class="prodbar" id="ncBar" hidden aria-label="Number check"><b>Number check</b><p id="ncBarTxt"></p><button type="button" id="ncBarGo">Give the reason</button></section>
+    <section class="prodbar" id="ncBar" hidden aria-label="Productivity check"><b>Productivity check</b><p id="ncBarTxt"></p><button type="button" id="ncBarGo">Give the reason</button></section>
     <section class="prodbar" id="brkBar" hidden aria-label="Break exceeded"><b>Break exceeded</b><p id="brkBarTxt"></p><button type="button" id="brkBarGo">Give the reason</button></section>
 
     <div class="hgrid" id="homeTiles">
@@ -868,7 +868,7 @@
       </button>
       <button type="button" class="htile t-coral" id="tileNC" data-t="nc" hidden>
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4 10-10"/><path d="M4 20h16"/></svg></span>
-        <b>Number check</b><small id="tileNCSub">Written vs actual productivity</small>
+        <b>Productivity check</b><small id="tileNCSub">Written vs actual productivity</small>
       </button>
       <button type="button" class="htile t-plum" id="tileInc" data-t="inc" hidden>
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg></span>
@@ -1210,7 +1210,7 @@
     <div id="homeNC" class="sub-off">
     <button type="button" class="backbtn" id="ncBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
     <section class="card admin-card" id="ncStaff" aria-labelledby="hNC" style="margin-top:12px">
-      <h2 id="hNC">Number check</h2>
+      <h2 id="hNC">Productivity check</h2>
       <p class="hint">Upload the UserProdRealtime report. A difference of up to 3 emails is fine. Anyone who wrote more than the actual can be asked why in one tap.</p>
       <input type="file" id="ncFile" accept=".csv,text/csv" aria-label="Choose the actual productivity report" style="margin-top:10px;max-width:100%">
       <p class="note" id="ncPrev"></p>
@@ -1222,7 +1222,7 @@
       <p class="upd-msg" id="ncMsg" role="status" aria-live="polite"></p>
     </section>
     <section class="card admin-card" id="ncMine" aria-labelledby="hNC2" style="margin-top:12px" hidden>
-      <h2 id="hNC2">Number check</h2>
+      <h2 id="hNC2">Productivity check</h2>
       <p class="hint">Your number and the actual productivity are different. Please tell us why.</p>
       <div id="ncMineList"></div>
       <p class="upd-msg" id="ncMineMsg" role="status" aria-live="polite"></p>
@@ -3251,7 +3251,7 @@ const PersonFile = (() => {
       + sec('Incidents', s.inc.length, `<ul>${incRows}</ul>`, true)
       + sec('Break exceeded', s.breaks.length, `<ul>${brRows}</ul>`, true)
       + sec('Audits', s.audits.length, `<ul>${auRows}</ul>`, true)
-      + sec('Number mismatch', (s.nmx || []).length, `<ul>${nmRows}</ul>`, true)
+      + sec('Productivity mismatch', (s.nmx || []).length, `<ul>${nmRows}</ul>`, true)
       + sec('PRP issued (all time)', (s.prps || []).length, `<ul>${prpRows}</ul>`, true)
       + sec('Leave requests', s.leaves.length, `<ul>${lvRows}</ul>`, false);
   }
@@ -3373,12 +3373,12 @@ const NumberCheck = (() => {
     const more = items.filter(x => x.kind === 'more').sort((a, b) => b.diff - a.diff); if (!more.length) return;
     setMsg('Making the photo…', true);
     try {
-      const blob = await CardImage.renderList({ title: 'Number mismatch', color: '#FF7A6B', sub: `${Cap.d(date)}  ·  ${more.length} associate${more.length === 1 ? '' : 's'}  ·  written vs actual`,
+      const blob = await CardImage.renderList({ title: 'Productivity mismatch', color: '#FF7A6B', sub: `${Cap.d(date)}  ·  ${more.length} associate${more.length === 1 ? '' : 's'}  ·  written vs actual`,
         sections: [{ heading: 'Wrote more than the actual', color: '#FF7A6B', rows: more.map(x => ({ name: nm(x), small: `Wrote ${x.written}  ·  Actual ${x.system}${mm.get(x.a.id) && mm.get(x.a.id).answer ? '  ·  answered' : ''}`, right: '+' + x.diff, rightColor: '#FF7A6B', warn: true })) }],
         foot: 'Please give the reason in the app.' });
       if (photoUrl) URL.revokeObjectURL(photoUrl); photoUrl = URL.createObjectURL(blob);
       const file = new File([blob], `number-mismatch-${date}.png`, { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text: Cap.text('⚠️', 'NUMBER MISMATCH', Cap.d(date), 'Please give the reason in the app.') }); setMsg(''); return; } catch (e) { if (e && e.name === 'AbortError') { setMsg(''); return; } } }
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text: Cap.text('⚠️', 'PRODUCTIVITY MISMATCH', Cap.d(date), 'Please give the reason in the app.') }); setMsg(''); return; } catch (e) { if (e && e.name === 'AbortError') { setMsg(''); return; } } }
       const a = document.createElement('a'); a.href = photoUrl; a.download = file.name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setMsg('Photo saved to your phone. Open WhatsApp and attach it.', true);
     } catch (e) { setMsg('Could not make the photo. Try again.'); }
@@ -9371,7 +9371,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-23.6';
+const BUILD = '2026-12-23.7';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
