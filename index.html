@@ -7625,6 +7625,7 @@ const Inc = (() => {
   const noticeCat = h => { const n = Number(h) || 0; return n <= 0 ? 'No Notice' : n < 2 ? 'Short' : n < 8 ? 'Moderate' : n <= 24 ? 'Good' : 'Excellent'; };
   const NOTICE_COLOR = { 'No Notice': 'F4B6B6', Short: 'FFE699', Moderate: 'FFF2CC', Good: 'C6E0B4', Excellent: 'A9D08E' };
   const rating = share => share >= 40 ? 'Critical' : share >= 15 ? 'High' : share >= 5 ? 'Medium' : 'Low';
+  const monthTill = today => `${fmtDay(today, { month: 'long' })} (till ${fmtDay(today, { day: 'numeric', month: 'short' })})`;
   function summarize(list, today){
     const mk = monthKey(today), total = list.length;
     const per = new Map();
@@ -7691,7 +7692,7 @@ const Inc = (() => {
     const sKL = st({ b: 1, sz: 10, color: 'BFD3EA', bg: TILE, al: 'c' }), sKV = st({ b: 1, sz: 24, color: 'FFFFFF', bg: TILE, al: 'c' });
     put(1, 0, 'INCIDENT TRACKER: ANALYTICS DASHBOARD', sBan); for (let c = 1; c < 14; c++) put(1, c, '', sBan); merges.push('A1:N1');
     put(2, 0, `${title}  |  Generated ${dmy(today)}`, sSub); merges.push('A2:N2');
-    const tiles = [[0, 1, 'TOTAL INCIDENTS', s.total], [2, 3, 'EMPLOYEES AFFECTED', s.people], [5, 6, 'THIS MONTH', s.month], [7, 8, 'WEEKEND ISSUES', s.weekend], [10, 11, 'AVG PER EMPLOYEE', s.avgPer], [12, 13, 'NO NOTICE GIVEN', s.noNotice]];
+    const tiles = [[0, 1, 'TOTAL INCIDENTS', s.total], [2, 3, 'EMPLOYEES AFFECTED', s.people], [5, 6, monthTill(today).replace(/^\w+/, m => m.toUpperCase()), s.month], [7, 8, 'WEEKEND ISSUES', s.weekend], [10, 11, 'AVG PER EMPLOYEE', s.avgPer], [12, 13, 'NO NOTICE GIVEN', s.noNotice]];
     tiles.forEach(([a, b, l, v]) => { put(4, a, l, sKL); put(4, b, '', sKL); put(5, a, v, sKV); put(5, b, '', sKV); merges.push(`${Xl.colName(a)}4:${Xl.colName(b)}4`, `${Xl.colName(a)}5:${Xl.colName(b)}5`); });
     const cell = (i, o) => st(Object.assign({ bd: true, bg: i % 2 ? 'FFFFFF' : BAND, va: 'c' }, o || {}));
     /* a block: title row, header row, data rows. returns [firstDataRow, lastDataRow] (1-based) */
@@ -7751,7 +7752,7 @@ const Inc = (() => {
   /* ----- loading ----- */
   const needSql = t => /incidents|incident_log|voided|void_reason|relation|schema cache|does not exist/i.test(String(t || ''));
   const sqlMsg = e => needSql(e && e.message) ? 'Run the Step 45 and Step 46 SQL in Supabase first.' : null;
-  const fresh = () => { f.sub.textContent = rows.length ? `${summarize(rows, istDate(0)).month} this month` : 'Log and review incidents'; };
+  const fresh = () => { f.sub.textContent = rows.length ? `${summarize(rows, istDate(0)).month} in ${monthTill(istDate(0))}` : 'Log and review incidents'; };
   async function load(){
     if (!staff) return;
     const my = ++seq;
@@ -7981,7 +7982,7 @@ const Inc = (() => {
     const mine = rows.filter(x => x.associate_id === id).sort((a, b) => a.inc_date < b.inc_date ? 1 : -1), s = summarize(mine, istDate(0));
     const keep = g('incLinks') ? g('incLinks').textContent : 'Attendance, breaks and leave (last 90 days): loading…';
     f.prof.innerHTML = `<button type="button" class="inc-btn" data-back="1" style="margin-top:12px">All people</button><h3 style="margin:12px 0 0">${esc(p.name)}</h3><div class="sub">${esc(p.emp_id)}${p.lob ? ' · ' + esc(p.lob) : ''}</div>
-      <div class="kpis"><div><b>${s.total}</b><small>Incidents</small></div><div><b>${s.month}</b><small>This month</small></div></div>
+      <div class="kpis"><div><b>${s.total}</b><small>Incidents</small></div><div><b>${s.month}</b><small>${monthTill(istDate(0))}</small></div></div>
       ${s.byType.map(([k, n]) => `<div class="ib"><span>${esc(k)}</span><i style="width:${Math.max(4, Math.round(n / s.byType[0][1] * 100))}%;background:#${colorOf(k)}"></i><b>${n}</b></div>`).join('')}
       ${s.byMonth.length ? `<p class="sub" style="margin-top:10px">By month: ${s.byMonth.map(([k, n]) => `${esc(monthLabel(k))} ${n}`).join(', ')}</p>` : ''}
       <p class="sub" id="incLinks" style="margin-top:10px">${esc(keep)}</p>
@@ -8012,7 +8013,7 @@ const Inc = (() => {
     const bars = (arr, color) => arr.length ? arr.map(([k, n]) => bar(k, n, arr[0][1], color ? color(k) : '')).join('') : '<p class="sub">Nothing yet.</p>';
     const H = t => `<h3 style="margin:18px 0 0">${t}</h3>`;
     const mxD = Math.max.apply(null, s.byDow.map(x => x[1]).concat([1])), mxT = Math.max.apply(null, s.trend.map(x => x[1]).concat([1]));
-    f.dash.innerHTML = `<div class="kpis"><div><b>${s.total}</b><small>Incidents</small></div><div><b>${s.month}</b><small>This month</small></div><div><b>${s.people}</b><small>People affected</small></div><div><b>${s.weekend}</b><small>On Sat or Sun</small></div><div><b>${s.avgPer}</b><small>Average per person</small></div><div><b>${s.noNotice}</b><small>No notice given</small></div></div>
+    f.dash.innerHTML = `<div class="kpis"><div><b>${s.total}</b><small>Incidents</small></div><div><b>${s.month}</b><small>${monthTill(istDate(0))}</small></div><div><b>${s.people}</b><small>People affected</small></div><div><b>${s.weekend}</b><small>On Sat or Sun</small></div><div><b>${s.avgPer}</b><small>Average per person</small></div><div><b>${s.noNotice}</b><small>No notice given</small></div></div>
       ${H('By type')}${bars(s.byType, colorOf)}
       ${H('Day of week')}${s.byDow.map(([k, n], i) => bar(k, n, mxD, i >= 5 ? 'F8CBAD' : '9DC3E6')).join('')}
       ${H('Shift timing')}${s.shift.map(([k, n]) => bar(k, n, Math.max.apply(null, s.shift.map(x => x[1]).concat([1])), k === 'Morning' ? 'FFE699' : k === 'Evening' ? 'F4B084' : '9DC3E6')).join('')}
@@ -9155,7 +9156,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-23.1';
+const BUILD = '2026-12-23.2';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
