@@ -392,6 +392,17 @@
   .rr-n{min-width:0}
   .rr-pill{font-weight:700;font-size:13px;padding:3px 10px;border-radius:99px;background:#ECE8F8;color:#4B3F8F}
   .rr-pill.hot{background:#FFE1DC;color:#B8402E}
+  .hol-hero{background:#E3F5EC;border-radius:14px;padding:16px;margin:14px 0 10px;text-align:center;color:#14573F}
+  .hol-hero small{font-size:12px}.hol-hero b{display:block;font-size:20px;font-weight:600;margin:2px 0}.hol-hero p{margin:2px 0;font-size:13px}
+  .hol-e{font-size:38px;line-height:1.2;margin-top:6px}.hol-lw{font-size:12px!important;margin-top:8px!important}
+  .hol-stats{display:flex;gap:8px;margin-bottom:4px}.hol-stats div{flex:1;background:#F3F1FA;border-radius:10px;padding:8px 6px;text-align:center}.hol-stats b{display:block;font-size:18px}.hol-stats small{font-size:11px;color:#6B6585}
+  .hol-mo{font-size:12px;color:#6B6585;margin:14px 0 2px}
+  .hol-r{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #EEEAF7}.hol-r.past{opacity:.55}
+  .hol-d{width:40px;text-align:center;flex:none}.hol-d b{display:block;font-size:18px;line-height:1.1}.hol-d small{font-size:11px;color:#6B6585}
+  .hol-ic{font-size:22px;flex:none}.hol-n{flex:1;font-size:15px}.hol-n small{font-size:11px;color:#6B6585}
+  .hol-tg{font-size:11px;padding:2px 8px;border-radius:6px;margin-left:6px;white-space:nowrap}
+  .hol-tg.lw{background:#E3F5EC;color:#14573F}.hol-tg.we{background:#F0EEF6;color:#5B5675}.hol-tg.te{background:#FFF1D6;color:#7A5200}
+  .hol-ac{display:flex;gap:6px;flex:none}
   .pf-bad-n{color:#B8402E;font-size:18px}
   .pf-head{margin-top:16px}
   .pf-head h3{margin:0;font-size:22px}
@@ -866,6 +877,10 @@
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span>
         <b>Associate file</b><small id="tilePFSub">Search a name, see everything</small>
       </button>
+      <button type="button" class="htile t-mint" id="tileHol" data-t="hol">
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>
+        <b>Holidays</b><small id="tileHolSub">Holiday list</small>
+      </button>
       <button type="button" class="htile t-coral" id="tileNC" data-t="nc" hidden>
         <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4 10-10"/><path d="M4 20h16"/></svg></span>
         <b>Productivity check</b><small id="tileNCSub">Written vs actual productivity</small>
@@ -1226,6 +1241,27 @@
       <p class="hint">Your number and the actual productivity are different. Please tell us why.</p>
       <div id="ncMineList"></div>
       <p class="upd-msg" id="ncMineMsg" role="status" aria-live="polite"></p>
+    </section>
+    </div>
+
+    <div id="homeHol" class="sub-off">
+    <button type="button" class="backbtn" id="holBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
+    <section class="card admin-card" aria-labelledby="hHol" style="margin-top:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 id="hHol">Holidays</h2><button type="button" class="inc-btn" id="holPhoto" hidden>Share photo</button></div>
+      <div class="pp-chips" id="holYear" role="group" aria-label="Year"></div>
+      <div id="holHero" class="hol-hero" hidden></div>
+      <div id="holStats" class="hol-stats"></div>
+      <div id="holList"></div>
+      <button type="button" class="inc-btn go" id="holAdd" hidden style="margin-top:12px">Add a holiday</button>
+      <div id="holForm" class="inc-card" hidden style="margin-top:12px">
+        <b id="holFTitle">Add a holiday</b>
+        <label class="fld"><span>Date</span><input type="date" id="holFDate"></label>
+        <label class="fld"><span>Name</span><input type="text" id="holFName" maxlength="80" placeholder="Holiday name"></label>
+        <label class="fld"><span>Emoji</span><input type="text" id="holFEmoji" maxlength="8" placeholder="Optional"></label>
+        <label class="fld" style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" id="holFTent"><span>Date is tentative</span></label>
+        <div class="inc-actions"><button type="button" class="inc-btn go" id="holFSave">Save</button><button type="button" class="inc-btn" id="holFCancel">Cancel</button></div>
+      </div>
+      <p class="upd-msg" id="holMsg" role="status" aria-live="polite"></p>
     </section>
     </div>
 
@@ -1798,6 +1834,7 @@ function showHome(me){
   RepeatReasons.init(me);
   PersonFile.init(me);
   NumberCheck.init(me);
+  Holidays.init(me);
   Record.init(me);
   TeamRoster.init(me);
   AllRoster.init(me);
@@ -3438,6 +3475,90 @@ const NumberCheck = (() => {
   }
   function open(){ f.staff.hidden = !staff; f.mine.hidden = staff; f.mineMsg.textContent = ''; if (staff) { date = ''; setMsg(''); loadStaff(); } else loadMine(); }
   return { init, open, parseCsv, compare };
+})();
+
+/* =====================================================================
+   HOLIDAYS  (everyone sees the list; only admin adds, edits or removes)
+   ===================================================================== */
+const Holidays = (() => {
+  const g = id => document.getElementById(id);
+  const f = { tile: g('tileHol'), sub: g('tileHolSub'), hero: g('holHero'), stats: g('holStats'), list: g('holList'), yr: g('holYear'), photo: g('holPhoto'), add: g('holAdd'),
+    form: g('holForm'), fDate: g('holFDate'), fName: g('holFName'), fEmoji: g('holFEmoji'), fTent: g('holFTent'), fSave: g('holFSave'), fCancel: g('holFCancel'), fTitle: g('holFTitle'), msg: g('holMsg') };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let me = null, admin = false, rows = [], year = 0, editId = '', photoUrl = '';
+  const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const dow = d => new Date(d + 'T12:00:00Z').getUTCDay();                 /* 0 Sun .. 6 Sat */
+  const daysTo = d => Math.round((Date.parse(d + 'T00:00:00Z') - Date.parse(istDate(0) + 'T00:00:00Z')) / 86400000);
+  const kindOf = d => { const w = dow(d); return w === 5 ? 'long' : (w === 0 || w === 6) ? 'weekend' : 'week'; };
+  const setMsg = (t, ok) => { f.msg.textContent = t || ''; f.msg.classList.toggle('ok', !!ok); };
+  const shortDay = d => fmtDay(d, { weekday: 'short' });
+  const longDay = d => fmtDay(d, { weekday: 'long', day: 'numeric', month: 'short' });
+  const tags = r => `${kindOf(r.hol_date) === 'long' ? '<span class="hol-tg lw">Long weekend</span>' : ''}${kindOf(r.hol_date) === 'weekend' ? '<span class="hol-tg we">Weekend</span>' : ''}${r.tentative ? '<span class="hol-tg te">Tentative</span>' : ''}`;
+
+  /* Pure: numbers for the top row */
+  function stats(list){ return { all: list.length, week: list.filter(r => kindOf(r.hol_date) !== 'weekend').length, long: list.filter(r => kindOf(r.hol_date) === 'long').length }; }
+
+  function paint(){
+    const list = rows.filter(r => +r.hol_date.slice(0, 4) === year).sort((a, b) => a.hol_date < b.hol_date ? -1 : 1);
+    const years = [...new Set(rows.map(r => +r.hol_date.slice(0, 4)))].sort(); if (!years.includes(year)) years.push(year);
+    f.yr.innerHTML = years.sort().map(y => `<button type="button" class="pp-chip" data-y="${y}" aria-pressed="${y === year}">${y}</button>`).join('');
+    const t = istDate(0), nxt = rows.filter(r => r.hol_date >= t).sort((a, b) => a.hol_date < b.hol_date ? -1 : 1)[0];
+    if (nxt) { const n = daysTo(nxt.hol_date); f.hero.hidden = false;
+      f.hero.innerHTML = `<small>Next holiday</small><div class="hol-e">${esc(nxt.emoji || '📅')}</div><b>${esc(nxt.name)}</b><p>${esc(longDay(nxt.hol_date))} · ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : 'in ' + n + ' days'}</p>${kindOf(nxt.hol_date) === 'long' ? '<p class="hol-lw">Long weekend: Fri to Sun</p>' : ''}`;
+      f.sub.textContent = `${nxt.name}, ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : 'in ' + n + ' days'}`;
+    } else { f.hero.hidden = true; f.sub.textContent = 'Holiday list'; }
+    const s = stats(list);
+    f.stats.innerHTML = list.length ? `<div><b>${s.all}</b><small>Holidays</small></div><div><b>${s.week}</b><small>On weekdays</small></div><div><b>${s.long}</b><small>Long weekends</small></div>` : '';
+    let last = -1, html = '';
+    list.forEach(r => { const m = +r.hol_date.slice(5, 7) - 1; if (m !== last) { html += `<div class="hol-mo">${MON[m]}</div>`; last = m; }
+      const past = r.hol_date < t;
+      html += `<div class="hol-r${past ? ' past' : ''}"><div class="hol-d"><b>${+r.hol_date.slice(8, 10)}</b><small>${esc(shortDay(r.hol_date))}</small></div><span class="hol-ic">${esc(r.emoji || '📅')}</span><div class="hol-n">${esc(r.name)}${tags(r)}${r.note ? `<br><small>${esc(r.note)}</small>` : ''}</div>${admin ? `<span class="hol-ac"><button type="button" class="inc-btn" data-e="${esc(r.id)}">Edit</button><button type="button" class="inc-btn bad" data-x="${esc(r.id)}">Remove</button></span>` : ''}</div>`; });
+    f.list.innerHTML = html || '<p class="note">No holidays saved for this year yet.</p>';
+    f.photo.hidden = !list.length;
+  }
+  async function load(){
+    f.list.innerHTML = '<p class="note">Loading…</p>';
+    try { const r = await sb.from('holidays').select('*').order('hol_date', { ascending: true }).limit(500); if (r.error) throw r.error; rows = r.data || [];
+      const t = istDate(0), ys = rows.map(x => +x.hol_date.slice(0, 4)); if (!year) year = ys.includes(+t.slice(0, 4)) && rows.some(x => x.hol_date >= t && +x.hol_date.slice(0, 4) === +t.slice(0, 4)) ? +t.slice(0, 4) : (ys.filter(y => y >= +t.slice(0, 4))[0] || +t.slice(0, 4));
+      paint();
+    } catch (e) { f.list.innerHTML = ''; setMsg(/holidays|schema cache|does not exist/i.test(String(e && e.message)) ? 'Run the Step 51 SQL in Supabase first.' : "Couldn't load. Check your internet and try again."); }
+  }
+  function openForm(r){ editId = r ? r.id : ''; f.fTitle.textContent = r ? 'Edit holiday' : 'Add a holiday'; f.fDate.value = r ? r.hol_date : ''; f.fName.value = r ? r.name : ''; f.fEmoji.value = r ? (r.emoji || '') : ''; f.fTent.checked = !!(r && r.tentative); f.form.hidden = false; f.fDate.focus(); }
+  async function save(){
+    const name = f.fName.value.trim();
+    if (!f.fDate.value) { Vf.bad(f.fDate, 'Choose the date.'); return; }
+    if (!Vf.check(f.fName, 2, 'name')) return;
+    f.fSave.disabled = true; setMsg('Saving…', true);
+    const rec = { hol_date: f.fDate.value, name, emoji: f.fEmoji.value.trim() || null, tentative: f.fTent.checked };
+    try { const r = editId ? await sb.from('holidays').update(rec).eq('id', editId) : await sb.from('holidays').insert(rec); if (r.error) throw r.error;
+      f.form.hidden = true; editId = ''; year = +rec.hol_date.slice(0, 4); setMsg('Saved.', true); await load(); }
+    catch (e) { setMsg(/duplicate|unique/i.test(String(e && e.message)) ? 'A holiday is already saved on that date.' : "Couldn't save. Check your internet and try again."); }
+    finally { f.fSave.disabled = false; }
+  }
+  async function remove(id){
+    const r0 = rows.find(x => x.id === id); if (!r0 || !confirm(`Remove ${r0.name}?`)) return;
+    try { const r = await sb.from('holidays').delete().eq('id', id); if (r.error) throw r.error; setMsg('Removed.', true); await load(); } catch (e) { setMsg("Couldn't remove. Try again."); }
+  }
+  async function sharePhoto(){
+    const list = rows.filter(r => +r.hol_date.slice(0, 4) === year).sort((a, b) => a.hol_date < b.hol_date ? -1 : 1); if (!list.length) return;
+    setMsg('Making the photo…', true);
+    try {
+      const blob = await CardImage.renderList({ title: `Holiday list ${year}`, color: '#3FA37F', sub: `Praxis  ·  ${list.length} holidays`,
+        sections: [{ heading: 'Holidays', color: '#3FA37F', rows: list.map(r => ({ name: `${r.emoji || ''} ${r.name}`.trim(), small: `${fmtDay(r.hol_date, { weekday: 'long' })}${r.tentative ? '  ·  Tentative' : ''}`, right: fmtDay(r.hol_date, { day: 'numeric', month: 'short' }), rightColor: '#3FA37F' })) }],
+        foot: 'Enjoy the days off. Timings stay as per roster.' });
+      if (photoUrl) URL.revokeObjectURL(photoUrl); photoUrl = URL.createObjectURL(blob);
+      const file = new File([blob], `holidays-${year}.png`, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text: Cap.text('🗓️', `HOLIDAY LIST ${year}`, '', '') }); setMsg(''); return; } catch (e) { if (e && e.name === 'AbortError') { setMsg(''); return; } } }
+      const a = document.createElement('a'); a.href = photoUrl; a.download = file.name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setMsg('Photo saved to your phone. Open WhatsApp and attach it.', true);
+    } catch (e) { setMsg('Could not make the photo. Try again.'); }
+  }
+  f.yr.addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (b) { year = +b.dataset.y; paint(); } });
+  f.list.addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (b) return openForm(rows.find(x => x.id === b.dataset.e)); const x = e.target.closest('[data-x]'); if (x) remove(x.dataset.x); });
+  f.add.addEventListener('click', () => openForm(null)); f.fCancel.addEventListener('click', () => { f.form.hidden = true; }); f.fSave.addEventListener('click', save); f.photo.addEventListener('click', sharePhoto);
+  function init(person){ me = person; admin = me.role === 'admin'; f.add.hidden = !admin; f.form.hidden = true; rows = []; year = 0; load(); }
+  function open(){ setMsg(''); load(); }
+  return { init, open, stats, kindOf };
 })();
 
 /* caption sent with every shared photo, so group members see what the photo is */
@@ -8712,7 +8833,7 @@ const LeaveBalance = (() => {
    ===================================================================== */
 const Home = (() => {
   const g = id => document.getElementById(id);
-  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), bal: g('homeBalance'), balBack: g('balBack'), aud: g('homeAudit'), audBack: g('auBack'), bday: g('homeBirthday'), bdayBack: g('bdBack'), prp: g('homePrp'), prpBack: g('prpBack'), msg: g('homeMsg'), msgBack: g('msgBack'), pend: g('homePend'), pendBack: g('pendBack'), brk: g('homeBreaks'), brkBack: g('brkBack'), inc: g('homeInc'), incBack: g('incBack'), sb: g('homeSB'), sbBack: g('sbBack'), rr: g('homeRR'), rrBack: g('rrBack'), pf: g('homePF'), pfBack: g('pfBack'), nc: g('homeNC'), ncBack: g('ncBack'), rec: g('homeRecord'), recBack: g('recBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
+  const f = { main: g('homeMain'), upd: g('homeUpdate'), brief: g('homeBrief'), briefBack: g('briefBack'), bal: g('homeBalance'), balBack: g('balBack'), aud: g('homeAudit'), audBack: g('auBack'), bday: g('homeBirthday'), bdayBack: g('bdBack'), prp: g('homePrp'), prpBack: g('prpBack'), msg: g('homeMsg'), msgBack: g('msgBack'), pend: g('homePend'), pendBack: g('pendBack'), brk: g('homeBreaks'), brkBack: g('brkBack'), inc: g('homeInc'), incBack: g('incBack'), sb: g('homeSB'), sbBack: g('sbBack'), rr: g('homeRR'), rrBack: g('rrBack'), pf: g('homePF'), pfBack: g('pfBack'), nc: g('homeNC'), ncBack: g('ncBack'), hol: g('homeHol'), holBack: g('holBack'), rec: g('homeRecord'), recBack: g('recBack'), qText: g('quoteText'), qBy: g('quoteBy'), tiles: g('homeTiles'), shift: g('tileShiftSub'), back: g('updBack') };
   const QUOTES = [
     ['Small steps every day add up to big results.', ''],
     ['You have the right to do your work, not to the fruits of it. So do it well and let go.', 'Bhagavad Gita'],
@@ -8800,7 +8921,7 @@ const Home = (() => {
       f.shift.textContent = shiftText(ov0 || (r.data && r.data[0] && r.data[0].code));
     } catch (e) { f.shift.textContent = 'Check your roster'; }
   }
-  const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal, audit: f.aud, birthday: f.bday, prp: f.prp, msg: f.msg, pend: f.pend, brk: f.brk, inc: f.inc, sb: f.sb, rr: f.rr, pf: f.pf, nc: f.nc, rec: f.rec });
+  const subs = () => ({ update: f.upd, brief: f.brief, balance: f.bal, audit: f.aud, birthday: f.bday, prp: f.prp, msg: f.msg, pend: f.pend, brk: f.brk, inc: f.inc, sb: f.sb, rr: f.rr, pf: f.pf, nc: f.nc, hol: f.hol, rec: f.rec });
   function open(which){ f.main.classList.add('sub-off'); const all = subs(); Object.keys(all).forEach(k => all[k].classList.toggle('sub-off', k !== which)); toTop(); }
   function close(){ const all = subs(); Object.keys(all).forEach(k => all[k].classList.add('sub-off')); f.main.classList.remove('sub-off'); }
 
@@ -8821,6 +8942,7 @@ const Home = (() => {
     else if (t === 'rr') { open('rr'); RepeatReasons.open(); }
     else if (t === 'pf') { open('pf'); PersonFile.open(); }
     else if (t === 'nc') { open('nc'); NumberCheck.open(); }
+    else if (t === 'hol') { open('hol'); Holidays.open(); }
     else if (t === 'rec') { open('rec'); Record.open(); }
     else if (t === 'shift') { Nav.go('roster'); Nav.pick('roster', 'myRoster'); }
     else if (t === 'leave') { Nav.go('roster'); Nav.pick('roster', 'myReq'); }
@@ -8840,6 +8962,7 @@ const Home = (() => {
   f.rrBack.addEventListener('click', close);
   f.pfBack.addEventListener('click', close);
   f.ncBack.addEventListener('click', close);
+  f.holBack.addEventListener('click', close);
 
   function init(me){
     close(); paintQuote(); loadShift(me);
@@ -9371,7 +9494,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-23.8';
+const BUILD = '2026-12-26.1';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
