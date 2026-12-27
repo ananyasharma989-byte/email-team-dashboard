@@ -407,16 +407,18 @@
   .ny.ny-out{opacity:0}.ny-cv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
   .ny-box{position:relative;max-width:340px;width:100%}
   .ny-hi{margin:0;font-size:15px;opacity:.9}
-  .ny-h{margin:6px 0 2px;font-size:56px;line-height:1.05;font-weight:800;letter-spacing:-1px;background:linear-gradient(90deg,#FFF3A8,#fff,#FFD34D,#fff,#FFF3A8);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:nyShine 3.5s linear infinite;filter:drop-shadow(0 2px 8px rgba(0,0,0,.25))}
-  .ny-s{margin:0 0 16px;font-size:20px;font-weight:600}
+  .ny-nm{margin:2px 0 0;font-size:54px;line-height:1.05;font-weight:800;color:#FFE066;text-shadow:0 0 14px rgba(255,224,102,.85),0 0 34px rgba(255,255,255,.45);animation:nyGlow 2.4s ease-in-out infinite;word-break:break-word}
+  .ny-h{margin:6px 0 2px;font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.5px;background:linear-gradient(90deg,#FFF3A8,#fff,#FFD34D,#fff,#FFF3A8);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:nyShine 3.5s linear infinite;filter:drop-shadow(0 2px 8px rgba(0,0,0,.25))}
+  .ny-s{margin:6px 0 16px;font-size:18px;font-weight:600}
   .ny-pill{display:inline-block;padding:8px 18px;border-radius:999px;background:rgba(255,255,255,.2);border:1.5px solid rgba(255,255,255,.7);font-weight:600;font-size:14px}
   .ny-q{margin:26px 4px 24px;font-size:17px;line-height:1.45;font-weight:500}
   .ny-go{border:0;border-radius:14px;padding:14px 34px;font-size:16px;font-weight:700;color:#3B1C8C;background:#FFE066;cursor:pointer;animation:nyPulse 1.8s ease-in-out infinite}
   .ny-go:focus-visible{outline:3px solid #fff;outline-offset:3px}
   @keyframes nyBg{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
   @keyframes nyShine{to{background-position:300% 0}}
+  @keyframes nyGlow{0%,100%{text-shadow:0 0 10px rgba(255,224,102,.6),0 0 24px rgba(255,255,255,.3)}50%{text-shadow:0 0 20px rgba(255,224,102,1),0 0 46px rgba(255,255,255,.7)}}
   @keyframes nyPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
-  @media (prefers-reduced-motion:reduce){.ny,.ny-h,.ny-go{animation:none}}
+  @media (prefers-reduced-motion:reduce){.ny,.ny-h,.ny-nm,.ny-go{animation:none}}
   .pf-bad-n{color:#B8402E;font-size:18px}
   .pf-head{margin-top:16px}
   .pf-head h3{margin:0;font-size:22px}
@@ -3628,16 +3630,31 @@ const NewYear = (() => {
     };
     step();
   }
+  /* a small soft chime made in the browser (no file); it plays only if the phone allows sound without a tap, otherwise on the first tap */
+  let ac = null;
+  function chime(){
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume();
+      const t0 = ac.currentTime + .02;
+      [[1318.5, 0], [1568, .13], [1975.5, .26], [2637, .42]].forEach(([fr, dt]) => {
+        const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = fr;
+        g.gain.setValueAtTime(0, t0 + dt); g.gain.linearRampToValueAtTime(.07, t0 + dt + .02); g.gain.exponentialRampToValueAtTime(.0001, t0 + dt + .9);
+        o.connect(g); g.connect(ac.destination); o.start(t0 + dt); o.stop(t0 + dt + 1);
+      });
+      return ac.state === 'running';
+    } catch (e) { return true; }
+  }
   function close(el){ cancelAnimationFrame(raf); el.classList.add('ny-out'); setTimeout(() => el.remove(), 350); document.removeEventListener('keydown', el._k); }
   function show(me, d){
     let used = []; try { used = JSON.parse(localStorage.getItem(key(me, d) + 'q') || '[]'); } catch (e) {}
     let pool = QUOTES.map((x, i) => i).filter(i => !used.includes(i)); if (!pool.length) { pool = QUOTES.map((x, i) => i); used = []; }
     const qi = pool[Math.floor(Math.random() * pool.length)]; try { localStorage.setItem(key(me, d) + 'q', JSON.stringify(used.concat(qi))); } catch (e) {}
-    const w = words(d), q = QUOTES[qi], still = reduce();
+    const w = words(d), q = QUOTES[qi], still = reduce(), n0 = daysTo(d) === 0;
     const el = document.createElement('div'); el.className = 'ny'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'New Year greeting'); el.setAttribute('aria-modal', 'true');
-    el.innerHTML = `<canvas class="ny-cv" aria-hidden="true"></canvas><div class="ny-box"><p class="ny-hi">${first(me.name) ? 'Hi ' + first(me.name).replace(/[&<>"]/g, '') : 'Hi'}</p><h1 class="ny-h">${w.head}</h1><p class="ny-s">${w.sub}</p><span class="ny-pill">${w.pill}</span><p class="ny-q">${q}</p><button type="button" class="ny-go">Let's go</button></div>`;
+    el.innerHTML = `<canvas class="ny-cv" aria-hidden="true"></canvas><div class="ny-box"><p class="ny-hi">Hi</p><h1 class="ny-nm">${first(me.name) ? first(me.name).replace(/[&<>"]/g, '') + ',' : 'Hey,'}</h1><h2 class="ny-h">${n0 ? 'Happy New Year!' : 'make 2027 yours'}</h2><p class="ny-s">${w.head === 'Happy New Year' ? '2027 is here' : '2027 ' + w.sub.replace(/^2027 /, '')}</p><span class="ny-pill">${w.pill}</span><p class="ny-q">${q}</p><button type="button" class="ny-go">Let's go</button></div>`;
     document.body.appendChild(el); bump(me, d);
     if (!still) fireworks(el.querySelector('canvas'));
+    let played = chime(); if (!played) { const once = () => { if (!played) { played = true; chime(); } el.removeEventListener('pointerdown', once); }; el.addEventListener('pointerdown', once); }
     const go = el.querySelector('.ny-go'); go.addEventListener('click', () => close(el)); el._k = e => { if (e.key === 'Escape') close(el); }; document.addEventListener('keydown', el._k); go.focus();
   }
   function init(me){
@@ -9582,7 +9599,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-27.2';
+const BUILD = '2026-12-27.3';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
