@@ -615,6 +615,7 @@
   .ib{display:grid;grid-template-columns:minmax(90px,38%) 1fr 34px;gap:8px;align-items:center;margin-top:6px;font-size:14px}.ib i{display:block;height:10px;border-radius:99px;background:var(--ink);min-width:2px}.ib b{text-align:right}
   .kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.kpis div{padding:12px;border:1.5px solid var(--line);border-radius:14px;background:#fff}.kpis b{display:block;font-size:22px}.kpis small{color:#6b6b7b}
   .bd-m button{padding:8px 13px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font-weight:600;font-size:14px}
+  .inc-mon{display:flex;align-items:center;gap:8px;padding:4px 12px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font-weight:600;font-size:14px}.inc-mon.on{border-color:var(--ink);background:#F1EEFB}.inc-mon input{border:0;background:transparent;font:inherit;padding:4px 0;width:auto}
   .bd-m button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
   .bd-g{display:flex;gap:12px;align-items:flex-start;padding:12px 2px;border-bottom:1px solid var(--line)}
   .bd-d{flex:0 0 48px;text-align:center}.bd-d b{display:block;font-size:21px;line-height:1.1}.bd-d small{color:var(--muted);font-size:12px}
@@ -8080,12 +8081,16 @@ const Inc = (() => {
   const r1 = n => Math.round(n * 10) / 10;
 
   /* ----- pure helpers (also used by the tests) ----- */
+  const isMon = r => /^\d{4}-\d{2}$/.test(String(r || ''));
+  const monEnd = r => new Date(Date.UTC(+r.slice(0, 4), +r.slice(5, 7), 0)).toISOString().slice(0, 10);
   function rangeStart(r, today){
     if (r === 'all') return '';
+    if (isMon(r)) return r + '-01';
     const y = +today.slice(0, 4), m = +today.slice(5, 7), back = r === '3m' ? 2 : 0;
     return new Date(Date.UTC(y, m - 1 - back, 1)).toISOString().slice(0, 10);
   }
-  const inRange = (all, r, today) => { const s = rangeStart(r, today); return all.filter(x => !s || x.inc_date >= s); };
+  const inRange = (all, r, today) => { const s = rangeStart(r, today), e = isMon(r) ? monEnd(r) : ''; return all.filter(x => (!s || x.inc_date >= s) && (!e || x.inc_date <= e)); };
+  const refDay = (r, today) => isMon(r) && monEnd(r) < today ? monEnd(r) : today;
   function tally(list, key){ const m = new Map(); list.forEach(x => { const k = key(x) || 'Other'; m.set(k, (m.get(k) || 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))); }
   const shiftOf = code => { const m = RE.exec(String(code || '')); return m ? { s: `${m[1]}:${m[2]}`, e: `${m[3]}:${m[4]}` } : null; };
   const hourOf = t => { const m = /^(\d{1,2}):/.exec(String(t || '')); return m ? +m[1] : -1; };
@@ -8216,7 +8221,7 @@ const Inc = (() => {
     return Xl.book([dash, chartSheet, inc, byp], sty);
   }
   function download(blob, name){ const url = URL.createObjectURL(new Blob([blob], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(url), 4000); }
-  const book = (list, title) => bookOf(list, title, istDate(0), people.length);
+  const book = (list, title, ref) => bookOf(list, title, ref || istDate(0), people.length);
 
   /* ----- loading ----- */
   const needSql = t => /incidents|incident_log|voided|void_reason|relation|schema cache|does not exist/i.test(String(t || ''));
@@ -8400,7 +8405,8 @@ const Inc = (() => {
   }
 
   /* ----- cards, list ----- */
-  function ranges(el){ el.innerHTML = [['month', 'This month'], ['3m', 'Last 3 months'], ['all', 'All']].map(([k, t]) => `<button type="button" data-r="${k}" class="${range === k ? 'on' : ''}">${t}</button>`).join(''); }
+  function ranges(el){ el.innerHTML = [['month', 'This month'], ['3m', 'Last 3 months'], ['all', 'All']].map(([k, t]) => `<button type="button" data-r="${k}" class="${range === k ? 'on' : ''}">${t}</button>`).join('')
+    + `<label class="inc-mon${isMon(range) ? ' on' : ''}"><span>Pick a month</span><input type="month" data-mon value="${isMon(range) ? range : ''}" max="${istDate(0).slice(0, 7)}" aria-label="Pick a month"></label>`; }
   function listRows(){
     const q = f.q.value.trim().toLowerCase(), t = f.typeF.value;
     return inRange(rows, range, istDate(0)).filter(x => (!t || (t === OTHER ? TYPES.indexOf(x.inc_type) < 0 : x.inc_type === t)) && (!q || lowerOk(x.name, q) || lowerOk(x.emp_id, q) || lowerOk(x.remarks, q)));
@@ -8482,7 +8488,7 @@ const Inc = (() => {
 
   /* ----- dashboard ----- */
   function paintDash(){
-    ranges(f.range2); const l = inRange(rows, range, istDate(0)), s = summarize(l, istDate(0));
+    ranges(f.range2); const l = inRange(rows, range, istDate(0)), s = summarize(l, refDay(range, istDate(0)));
     const bar = (label, n, max, color) => `<div class="ib"><span>${esc(label)}</span><i style="width:${Math.max(n ? 4 : 0, Math.round(n / (max || 1) * 100))}%${color ? ';background:#' + color : ''}"></i><b>${n}</b></div>`;
     const bars = (arr, color) => arr.length ? arr.map(([k, n]) => bar(k, n, arr[0][1], color ? color(k) : '')).join('') : '<p class="sub">Nothing yet.</p>';
     const H = t => `<h3 style="margin:18px 0 0">${t}</h3>`;
@@ -8550,6 +8556,7 @@ const Inc = (() => {
     const k = e.target.closest('[data-sskip]'); if (k) { sugSkip.add(sugDate + '|' + k.dataset.sskip); paintSug(); badge(); }
   });
   f.sugAll.addEventListener('click', () => addSug(sugVisible().map(s => s.key)));
+  [f.range, f.range2].forEach(el => el.addEventListener('change', e => { const m = e.target.closest('[data-mon]'); if (!m) return; range = m.value || 'month'; ranges(f.range); ranges(f.range2); if (tab === 'list') paintList(); else paintDash(); }));
   [f.range, f.range2].forEach(el => el.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; range = b.dataset.r; ranges(f.range); ranges(f.range2); if (tab === 'list') paintList(); else paintDash(); }));
   f.q.addEventListener('input', paintList); f.typeF.addEventListener('change', paintList);
   f.list.addEventListener('click', e => rowAction(e, paintList));
@@ -8568,8 +8575,8 @@ const Inc = (() => {
   f.histSub.addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (b) { histView = b.dataset.h; paintHist(); } });
   f.histList.addEventListener('click', e => rowAction(e, paintHist));
   f.histAct.addEventListener('change', paintHist); f.histQ.addEventListener('input', paintHist);
-  f.xl.addEventListener('click', () => { const l = listRows(); if (l.length) download(book(l, 'Incident report'), `incidents-${istDate(0)}.xlsx`); });
-  f.xl2.addEventListener('click', () => { const l = inRange(rows, range, istDate(0)); if (l.length) download(book(l, 'Incident report'), `incident-dashboard-${istDate(0)}.xlsx`); });
+  f.xl.addEventListener('click', () => { const l = listRows(); if (l.length) download(book(l, 'Incident report', refDay(range, istDate(0))), `incidents-${isMon(range) ? range : istDate(0)}.xlsx`); });
+  f.xl2.addEventListener('click', () => { const l = inRange(rows, range, istDate(0)); if (l.length) download(book(l, 'Incident report', refDay(range, istDate(0))), `incident-dashboard-${isMon(range) ? range : istDate(0)}.xlsx`); });
 
   function init(person){
     me = person; staff = !!person && (person.role === 'admin' || person.role === 'supervisor'); isAdmin = !!person && person.role === 'admin';
@@ -8578,7 +8585,7 @@ const Inc = (() => {
     if (staff) load().then(() => loadSug(istDate(0), true));
   }
   function open(){ if (!staff) return; tab = 'add'; resetForm(); f.date.value = istDate(0); f.date.max = istDate(0); paint(); load(); }
-  return { init, open, refresh: () => { if (staff && !g('homeInc').classList.contains('sub-off')) load(); }, TYPES, summarize, inRange, rangeStart, bookOf, suggest, noticeCat, shiftBucket, adviceFrom };
+  return { init, open, refresh: () => { if (staff && !g('homeInc').classList.contains('sub-off')) load(); }, TYPES, summarize, inRange, rangeStart, isMon, refDay, bookOf, suggest, noticeCat, shiftBucket, adviceFrom };
 })();
 
 /* =====================================================================
@@ -9634,7 +9641,7 @@ const RosterFix = (() => {
    AUTO UPDATE  (new version is picked up without signing out; the login stays)
    Bump BUILD on every release. The app compares it with the file on the server.
    ===================================================================== */
-const BUILD = '2026-12-28.2';
+const BUILD = '2027-01-01.1';
 const Updater = (() => {
   let bar = null, busy = false;
   const editing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
